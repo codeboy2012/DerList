@@ -268,7 +268,7 @@ describe.skipIf(!hasDatabase)('archived product detail access', () => {
 
     const clear = await assistantTools.executeTool(
       userA.id,
-      { tool: 'clear_wishlist', args: {} },
+      { tool: 'clear_wishlist', args: { wishlistId: collectionA.id } },
       permissions
     );
     expect(clear.success).toBe(true);

@@ -1,12 +1,15 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-
 import { requireUser } from '@/lib/auth';
-import { importProductFromUrl } from '@/lib/products';
 import { prisma } from '@/lib/prisma';
-import { confirmImportSchema, createManualProductSchema, importUrlSchema } from '@/lib/validations/product';
-
+import { isUniqueViolationOn } from '@/lib/prisma-errors';
+import { importProductFromUrl } from '@/lib/products';
+import {
+  confirmImportSchema,
+  createManualProductSchema,
+  importUrlSchema,
+} from '@/lib/validations/product';
 import type { ActionState } from '../../../(auth)/actions';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -48,7 +51,13 @@ export interface ImportPreviewState {
     availability: string | null;
     confidence: number;
     priceSource: string;
-    priceCandidates: Array<{ method: string; price: number; currency: string | null; confidence: number; reason: string }>;
+    priceCandidates: Array<{
+      method: string;
+      price: number;
+      currency: string | null;
+      confidence: number;
+      reason: string;
+    }>;
     needsReview: boolean;
   };
 }
@@ -59,7 +68,7 @@ export interface ImportPreviewState {
  */
 export async function fetchImportPreviewAction(
   _prevState: ImportPreviewState,
-  formData: FormData,
+  formData: FormData
 ): Promise<ImportPreviewState> {
   await requireUser();
 
@@ -83,7 +92,7 @@ export async function fetchImportPreviewAction(
 
 export async function confirmImportAction(
   _prevState: ActionState,
-  formData: FormData,
+  formData: FormData
 ): Promise<ActionState> {
   const user = await requireUser();
   const wishlistId = formData.get('wishlistId') as string;
@@ -107,7 +116,12 @@ export async function confirmImportAction(
     gallery: formData.get('gallery') || '[]',
     currentPrice: formData.get('currentPrice') || null,
     currency: formData.get('currency') || 'USD',
-    inStock: formData.get('inStock') === 'true' ? true : formData.get('inStock') === 'false' ? false : null,
+    inStock:
+      formData.get('inStock') === 'true'
+        ? true
+        : formData.get('inStock') === 'false'
+          ? false
+          : null,
     availability: formData.get('availability') || null,
   };
 
@@ -118,146 +132,63 @@ export async function confirmImportAction(
 
   const data = parsed.data;
 
-  // Duplicate detection: check if product with this canonical URL already exists
+  // ── Resolve the shared Product record ──
+  // Product rows are global, so an identifier or title match can point at a
+  // record another account added by hand. Only accounts that already track a
+  // product may refresh it from this form; otherwise the row is left untouched
+  // and only the price observation is appended.
+  const trackedByUser = {
+    wishlistItems: { some: { wishlist: { ownerId: user.id } } },
+  } as const;
+
   let product = await prisma.product.findUnique({
     where: { canonicalUrl: data.canonicalUrl },
     select: { id: true, currentPrice: true },
   });
 
-  // Enhanced duplicate detection: check SKU, GTIN, MPN
+  // Enhanced duplicate detection: check SKU, GTIN, MPN. These identifiers are
+  // not unique, so they are only matched inside this account's own collection.
   if (!product && data.sku && data.retailer) {
-    const bySku = await prisma.product.findFirst({
-      where: { sku: data.sku, retailer: data.retailer },
+    product = await prisma.product.findFirst({
+      where: { sku: data.sku, retailer: data.retailer, ...trackedByUser },
       select: { id: true, currentPrice: true },
     });
-    if (bySku) product = bySku;
   }
 
   if (!product && data.gtin) {
-    const byGtin = await prisma.product.findFirst({
-      where: { gtin: data.gtin },
+    product = await prisma.product.findFirst({
+      where: { gtin: data.gtin, ...trackedByUser },
       select: { id: true, currentPrice: true },
     });
-    if (byGtin) product = byGtin;
   }
 
   if (!product && data.mpn && data.brand) {
-    const byMpn = await prisma.product.findFirst({
-      where: { mpn: data.mpn, brand: data.brand },
+    product = await prisma.product.findFirst({
+      where: { mpn: data.mpn, brand: data.brand, ...trackedByUser },
       select: { id: true, currentPrice: true },
     });
-    if (byMpn) product = byMpn;
   }
 
   // Also try matching by normalized title + brand (fuzzy deduplication)
   if (!product && data.title && data.brand) {
-    const byTitleBrand = await prisma.product.findFirst({
+    product = await prisma.product.findFirst({
       where: {
         title: data.title,
         brand: data.brand,
         retailer: data.retailer,
+        ...trackedByUser,
       },
       select: { id: true, currentPrice: true },
     });
-    if (byTitleBrand) product = byTitleBrand;
   }
 
-  if (product) {
-    // Reuse existing product — update pricing if newer
-    const oldPrice = product.currentPrice;
-    const newPrice = data.currentPrice;
-
-    await prisma.product.update({
-      where: { id: product.id },
-      data: {
-        currentPrice: newPrice,
-        currency: data.currency,
-        inStock: data.inStock,
-        availability: data.availability,
-        lastFetchedAt: new Date(),
-      },
-    });
-
-    // Record price history and change if price differs
-    if (newPrice != null && String(oldPrice) !== String(newPrice)) {
-      await prisma.priceHistory.create({
-        data: {
-          productId: product.id,
-          price: newPrice,
-          currency: data.currency,
-          availability: data.availability,
-        },
-      });
-      await prisma.productChange.create({
-        data: {
-          productId: product.id,
-          changeType: 'PRICE',
-          oldValue: oldPrice != null ? String(oldPrice) : null,
-          newValue: String(newPrice),
-        },
-      });
-    }
-  } else {
-    // Create new product record
-    let gallery: string[] = [];
-    try {
-      gallery = JSON.parse(data.gallery);
-    } catch { /* ignore */ }
-
-    product = await prisma.product.create({
-      data: {
-        canonicalUrl: data.canonicalUrl,
-        normalizedUrl: data.normalizedUrl,
-        domain: data.domain,
-        retailer: data.retailer,
-        title: data.title,
-        description: data.description,
-        brand: data.brand,
-        sku: data.sku,
-        mpn: data.mpn,
-        gtin: data.gtin,
-        image: data.image || null,
-        gallery: gallery.length > 0 ? JSON.stringify(gallery) : null,
-        currentPrice: data.currentPrice,
-        currency: data.currency,
-        inStock: data.inStock,
-        availability: data.availability,
-        source: 'IMPORTED',
-        lastFetchedAt: new Date(),
-      },
-    });
-
-    // Record initial price history
-    if (data.currentPrice != null) {
-      await prisma.priceHistory.create({
-        data: {
-          productId: product.id,
-          price: data.currentPrice,
-          currency: data.currency,
-          availability: data.availability,
-        },
-      });
-    }
-  }
-
-  // Get next position in wishlist
-  const lastItem = await prisma.wishlistItem.findFirst({
-    where: { wishlistId },
-    orderBy: { position: 'desc' },
-    select: { position: true },
-  });
-  const position = (lastItem?.position ?? -1) + 1;
-
-  // ── Duplicate prevention: check if this product is already in this wishlist ──
+  // ── Duplicate prevention: before any product write ──
+  // Covers an item already linked to this product and a manual item with the
+  // same URL. Running it first means a rejected confirm writes nothing.
   const existingItem = await prisma.wishlistItem.findFirst({
     where: {
       wishlistId,
-      OR: [
-        // Same product record
-        { productId: product.id },
-        // Same URL (covers manual items linked to same URL)
-        ...(data.canonicalUrl ? [{ url: data.canonicalUrl }] : []),
-      ],
+      OR: [...(product ? [{ productId: product.id }] : []), { url: data.canonicalUrl }],
     },
     select: { id: true, title: true },
   });
@@ -269,30 +200,149 @@ export async function confirmImportAction(
     };
   }
 
-  // Add to wishlist
-  await prisma.wishlistItem.create({
-    data: {
-      wishlistId,
-      productId: product.id,
-      title: data.title,
-      description: data.description,
-      url: data.canonicalUrl,
-      image: data.image || null,
-      brand: data.brand,
-      retailer: data.retailer,
-      currentPrice: data.currentPrice,
-      currency: data.currency,
-      position,
-    },
+  const productExisted = product !== null;
+  let alreadyTracked = false;
+
+  if (product) {
+    alreadyTracked =
+      (await prisma.wishlistItem.findFirst({
+        where: { productId: product.id, wishlist: { ownerId: user.id } },
+        select: { id: true },
+      })) !== null;
+
+    // Reuse existing product — update pricing if newer. A product that only
+    // another account tracks is never rewritten from this form.
+    if (alreadyTracked) {
+      const oldPrice = product.currentPrice;
+      const newPrice = data.currentPrice;
+
+      await prisma.product.update({
+        where: { id: product.id },
+        data: {
+          currentPrice: newPrice,
+          currency: data.currency,
+          inStock: data.inStock,
+          availability: data.availability,
+          lastFetchedAt: new Date(),
+        },
+      });
+
+      // Record price history and change if price differs
+      if (newPrice != null && String(oldPrice) !== String(newPrice)) {
+        await prisma.priceHistory.create({
+          data: {
+            productId: product.id,
+            price: newPrice,
+            currency: data.currency,
+            availability: data.availability,
+          },
+        });
+        await prisma.productChange.create({
+          data: {
+            productId: product.id,
+            changeType: 'PRICE',
+            oldValue: oldPrice != null ? String(oldPrice) : null,
+            newValue: String(newPrice),
+          },
+        });
+      }
+    }
+  } else {
+    // Create new product record
+    let gallery: string[] = [];
+    try {
+      gallery = JSON.parse(data.gallery);
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      product = await prisma.product.create({
+        data: {
+          canonicalUrl: data.canonicalUrl,
+          normalizedUrl: data.normalizedUrl,
+          domain: data.domain,
+          retailer: data.retailer,
+          title: data.title,
+          description: data.description,
+          brand: data.brand,
+          sku: data.sku,
+          mpn: data.mpn,
+          gtin: data.gtin,
+          image: data.image || null,
+          gallery: gallery.length > 0 ? JSON.stringify(gallery) : null,
+          currentPrice: data.currentPrice,
+          currency: data.currency,
+          inStock: data.inStock,
+          availability: data.availability,
+          source: 'IMPORTED',
+          lastFetchedAt: new Date(),
+        },
+      });
+    } catch (error) {
+      // A concurrent confirm created this canonical URL first. Reuse that row
+      // instead of failing, and leave it untouched. Any other unique violation
+      // is a real error and must not be mistaken for this race.
+      if (!isUniqueViolationOn(error, 'canonicalUrl', 'products')) throw error;
+      product = await prisma.product.findUnique({
+        where: { canonicalUrl: data.canonicalUrl },
+        select: { id: true, currentPrice: true },
+      });
+      if (!product) throw error;
+    }
+  }
+
+  // Every confirm that did not refresh the canonical row still records its
+  // price: a first link to a product another account tracks, or the initial
+  // record of a product this confirm creates. `extractionMethod` marks the
+  // former as form-supplied rather than a verified fetch. Change records stay
+  // reserved for real transitions of the canonical row, so none is written.
+  const importObservation =
+    !alreadyTracked && data.currentPrice != null
+      ? {
+          productId: product.id,
+          price: data.currentPrice,
+          currency: data.currency,
+          availability: data.availability,
+          ...(productExisted ? { extractionMethod: 'import-confirm' } : {}),
+        }
+      : null;
+
+  // Get next position in wishlist
+  const lastItem = await prisma.wishlistItem.findFirst({
+    where: { wishlistId },
+    orderBy: { position: 'desc' },
+    select: { position: true },
+  });
+  const position = (lastItem?.position ?? -1) + 1;
+
+  // The item and its observation are written together so a failure cannot
+  // leave a half-applied confirm.
+  await prisma.$transaction(async (tx) => {
+    await tx.wishlistItem.create({
+      data: {
+        wishlistId,
+        productId: product.id,
+        title: data.title,
+        description: data.description,
+        url: data.canonicalUrl,
+        image: data.image || null,
+        brand: data.brand,
+        retailer: data.retailer,
+        currentPrice: data.currentPrice,
+        currency: data.currency,
+        position,
+      },
+    });
+
+    if (importObservation) {
+      await tx.priceHistory.create({ data: importObservation });
+    }
   });
 
-  // Auto-queue product for background refresh
+  // Auto-queue product for background refresh, first run in 12 hours.
   const { enqueueProductRefresh } = await import('@/lib/jobs/queue');
-  if (product.id) {
-    // Schedule first refresh in 12 hours
-    const twelveHoursFromNow = new Date(Date.now() + 12 * 60 * 60 * 1000);
-    await enqueueProductRefresh(product.id, twelveHoursFromNow);
-  }
+  await enqueueProductRefresh(product.id, new Date(Date.now() + 12 * 60 * 60 * 1000));
 
   revalidatePath(`/wishlists/${wishlistId}`);
   revalidatePath('/dashboard');
@@ -305,7 +355,7 @@ export async function confirmImportAction(
 
 export async function createManualProductAction(
   _prevState: ActionState,
-  formData: FormData,
+  formData: FormData
 ): Promise<ActionState> {
   const user = await requireUser();
   const wishlistId = formData.get('wishlistId') as string;
@@ -339,46 +389,23 @@ export async function createManualProductAction(
   const originalPrice = originalPriceRaw ? parseFloat(originalPriceRaw) : null;
   const dealInfo = (formData.get('dealInfo') as string | null)?.trim() || null;
 
-  // Create product record (MANUAL source)
-  const product = await prisma.product.create({
-    data: {
-      title: data.title,
-      description: data.description || null,
-      canonicalUrl: data.url || null,
-      normalizedUrl: data.url?.toLowerCase() || null,
-      image: data.image || null,
-      brand: data.brand || null,
-      retailer: data.retailer || null,
-      currentPrice: data.currentPrice,
-      currency: data.currency,
-      sku: data.sku || null,
-      source: 'MANUAL',
-    },
-  });
+  const url = data.url?.trim() || null;
 
-  // Record initial price history if a price was provided
-  if (data.currentPrice != null) {
-    await prisma.priceHistory.create({
-      data: {
-        productId: product.id,
-        price: data.currentPrice,
-        currency: data.currency,
-      },
-    });
-  }
+  // Reuse the shared Product row for this URL (canonical URL is globally
+  // unique) instead of creating a second one. It is never overwritten here.
+  const existingProduct = url
+    ? await prisma.product.findUnique({ where: { canonicalUrl: url }, select: { id: true } })
+    : null;
 
-  // Get next position
-  const lastItem = await prisma.wishlistItem.findFirst({
-    where: { wishlistId },
-    orderBy: { position: 'desc' },
-    select: { position: true },
-  });
-  const position = (lastItem?.position ?? -1) + 1;
-
-  // ── Duplicate prevention: check by URL or product ID ──
-  if (data.url) {
+  // ── Duplicate prevention: runs before any write ──
+  // Creating the Product first meant a duplicate URL aborted on the unique
+  // canonical-URL constraint with a 500 and left an orphan product row behind.
+  if (url) {
     const existingByUrl = await prisma.wishlistItem.findFirst({
-      where: { wishlistId, url: data.url },
+      where: {
+        wishlistId,
+        OR: [{ url }, ...(existingProduct ? [{ productId: existingProduct.id }] : [])],
+      },
       select: { id: true, title: true },
     });
     if (existingByUrl) {
@@ -389,25 +416,80 @@ export async function createManualProductAction(
     }
   }
 
-  // Add to wishlist
-  await prisma.wishlistItem.create({
-    data: {
-      wishlistId,
-      productId: product.id,
-      title: data.title,
-      description: data.description || null,
-      url: data.url || null,
-      image: data.image || null,
-      brand: data.brand || null,
-      retailer: data.retailer || null,
-      currentPrice: data.currentPrice,
-      currency: data.currency,
-      category,
-      originalPrice: originalPrice != null && !isNaN(originalPrice) ? originalPrice : null,
-      dealInfo,
-      position,
-    },
+  // Get next position
+  const lastItem = await prisma.wishlistItem.findFirst({
+    where: { wishlistId },
+    orderBy: { position: 'desc' },
+    select: { position: true },
   });
+  const position = (lastItem?.position ?? -1) + 1;
+
+  const itemData = {
+    wishlistId,
+    title: data.title,
+    description: data.description || null,
+    url,
+    image: data.image || null,
+    brand: data.brand || null,
+    retailer: data.retailer || null,
+    currentPrice: data.currentPrice,
+    currency: data.currency,
+    category,
+    originalPrice: originalPrice != null && !isNaN(originalPrice) ? originalPrice : null,
+    dealInfo,
+    position,
+  };
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      let productId = existingProduct?.id ?? null;
+
+      if (!productId) {
+        const created = await tx.product.create({
+          data: {
+            title: data.title,
+            description: data.description || null,
+            canonicalUrl: url,
+            normalizedUrl: url?.toLowerCase() ?? null,
+            image: data.image || null,
+            brand: data.brand || null,
+            retailer: data.retailer || null,
+            currentPrice: data.currentPrice,
+            currency: data.currency,
+            sku: data.sku || null,
+            source: 'MANUAL',
+          },
+          select: { id: true },
+        });
+        productId = created.id;
+
+        // Record initial price history if a price was provided
+        if (data.currentPrice != null) {
+          await tx.priceHistory.create({
+            data: {
+              productId,
+              price: data.currentPrice,
+              currency: data.currency,
+            },
+          });
+        }
+      }
+
+      await tx.wishlistItem.create({ data: { ...itemData, productId } });
+    });
+  } catch (error) {
+    // Only the canonical-URL race is recoverable; every other unique violation
+    // (including ones added to this transaction later) must fail loudly.
+    if (!url || !isUniqueViolationOn(error, 'canonicalUrl', 'products')) throw error;
+
+    // A concurrent add created the shared Product for this URL first.
+    const winner = await prisma.product.findUnique({
+      where: { canonicalUrl: url },
+      select: { id: true },
+    });
+    if (!winner) throw error;
+    await prisma.wishlistItem.create({ data: { ...itemData, productId: winner.id } });
+  }
 
   revalidatePath(`/wishlists/${wishlistId}`);
   revalidatePath('/dashboard');
@@ -420,7 +502,7 @@ export async function createManualProductAction(
 
 export async function addExistingProductAction(
   _prevState: ActionState,
-  formData: FormData,
+  formData: FormData
 ): Promise<ActionState> {
   const user = await requireUser();
   const wishlistId = formData.get('wishlistId') as string;

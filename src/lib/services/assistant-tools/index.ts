@@ -76,7 +76,7 @@ export const TOOL_DEFINITIONS = [
   '',
   '6. update_wishlist_item — Edit item. Args: {"itemId": "id", "changes": {"notes": "...", "category": "...", "starPriority": 3}}',
   '',
-  '7. clear_wishlist — Remove all active items; archived items are kept. Args: {}. Only when explicitly requested.',
+  '7. clear_wishlist — Clear ONE collection (active items only; archived items are kept). Args: {"wishlistId": "the-id"}. Get the id from get_wishlist. Only when explicitly requested, and never clear more than the requested collection.',
   '',
   'RULES:',
   '- For bulk ops use add_multiple/remove_multiple (ONE call, not many singles).',
@@ -165,7 +165,7 @@ export async function executeTool(
     case 'reorder_wishlist_item':
       return executeReorderWishlistItem(userId, args);
     case 'clear_wishlist':
-      return executeClearWishlist(userId);
+      return executeClearWishlist(userId, args);
     default:
       return { success: false, tool, error: 'Not implemented', activity: 'Unknown action' };
   }
@@ -879,34 +879,73 @@ async function executeReorderWishlistItem(
   }
 }
 
-async function executeClearWishlist(userId: string): Promise<ToolResult> {
+async function executeClearWishlist(
+  userId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult> {
+  const requestedId = typeof args.wishlistId === 'string' ? args.wishlistId.trim() : '';
+
   try {
-    const wishlists = await prisma.wishlist.findMany({
-      where: { ownerId: userId, archived: false },
-      select: { id: true },
-    });
-    if (wishlists.length === 0) {
-      return {
-        success: true,
-        tool: 'clear_wishlist',
-        data: { removed: 0 },
-        activity: 'Already empty',
-      };
+    // A clear applies to exactly one collection. With an id only that
+    // collection is loaded; without one the tool acts only when the account
+    // has a single collection instead of wiping every collection it owns.
+    let target: { id: string; title: string } | null;
+
+    if (requestedId) {
+      target = await prisma.wishlist.findFirst({
+        where: { id: requestedId, ownerId: userId, archived: false },
+        select: { id: true, title: true },
+      });
+      if (!target) {
+        return {
+          success: false,
+          tool: 'clear_wishlist',
+          error: 'Collection not found.',
+          activity: 'Collection not found',
+        };
+      }
+    } else {
+      const wishlists = await prisma.wishlist.findMany({
+        where: { ownerId: userId, archived: false },
+        orderBy: { sortOrder: 'asc' },
+        select: { id: true, title: true },
+      });
+
+      if (wishlists.length === 0) {
+        return {
+          success: true,
+          tool: 'clear_wishlist',
+          data: { removed: 0 },
+          activity: 'Already empty',
+        };
+      }
+
+      if (wishlists.length > 1) {
+        const options = wishlists.map((w) => `"${w.title}" (${w.id})`).join(', ');
+        return {
+          success: false,
+          tool: 'clear_wishlist',
+          error: `Which collection should I clear? Active collections: ${options}.`,
+          activity: 'Asked which collection to clear',
+        };
+      }
+
+      target = wishlists[0];
     }
 
     // Clearing removes active products only. Archived products stay in the
     // archive until they are explicitly deleted there with confirmation.
     const result = await prisma.wishlistItem.deleteMany({
-      where: { wishlistId: { in: wishlists.map((w) => w.id) }, archived: false },
+      where: { wishlistId: target.id, archived: false },
     });
     return {
       success: true,
       tool: 'clear_wishlist',
-      data: { removed: result.count, archivedPreserved: true },
+      data: { removed: result.count, archivedPreserved: true, wishlistId: target.id },
       activity:
         result.count > 0
-          ? `Cleared (${result.count} active items removed; archived items kept)`
-          : 'No active items to clear (archived items kept)',
+          ? `Cleared "${target.title}" (${result.count} active items removed; archived items kept)`
+          : `No active items to clear in "${target.title}" (archived items kept)`,
     };
   } catch (err) {
     return {
