@@ -64,6 +64,14 @@ status categories above.
 
 The central feature of DerList.
 
+> **Public lists (implemented on main)**
+>
+> A collection can be published as a read-only page at `/{username}/{wishlist}`, with each visible
+> product on its own page under that list. Private, archived, and missing lists/items return real
+> 404 responses, and public upload access is limited to files referenced by visible items on a
+> published, non-archived collection. Account invitations provide a read-only shared view separate
+> from public publishing.
+
 > **v0.13.0 implementation notes**
 >
 > Delivered in the v0.13.0 development cycle: bulk selection with select-all-visible and
@@ -553,6 +561,8 @@ This is a core architectural requirement, not an optional feature.
 - IDOR protections.
 - Upload ownership validation.
 - Secure upload path validation.
+- Public pages scoped to owner-published, non-archived collections.
+- Public upload reads limited to visible items on published collections.
 - Account-scoped top-picks access.
 - Account-scoped wishlist operations.
 - Rate limiting on upload/import endpoints.
@@ -603,7 +613,7 @@ This is a core architectural requirement, not an optional feature.
 **Status:** Existing foundation — expansion ideas
 
 - Main dashboard.
-- Sidebar navigation.
+- Responsive top navigation with a mobile panel.
 - Header navigation.
 - Collection navigation.
 - Product cards.
@@ -750,8 +760,7 @@ is not lost, but they are **not part of the current product commitment**.
 
 | Older idea                           | Current decision     |
 | ------------------------------------ | -------------------- |
-| Public wishlist sharing              | Excluded             |
-| Public/unlisted wishlist pages       | Removed              |
+| Public read-only wishlist pages      | Implemented          |
 | Public product catalogue             | Excluded             |
 | Cross-account product discovery      | Excluded             |
 | Marketplace                          | Excluded             |
@@ -761,7 +770,8 @@ is not lost, but they are **not part of the current product commitment**.
 | Social features and following users  | Shelved              |
 | Community product uploads            | Not in current scope |
 
-The private product organizer direction takes priority over these older ideas.
+Private collections remain the default. Publishing is explicit, owner-controlled, and read-only;
+a public product catalogue, cross-account discovery, and social features remain out of scope.
 
 ## 21. Technical improvements that support everything
 
@@ -828,10 +838,12 @@ first-run onboarding without sample data.
 verification, SBOM/provenance, a reusable CI gate covering E2E and security checks, CodeQL,
 dependency review, Dependabot, and a published-image Compose example with backup/restore docs.
 
-### v0.15.0 — Importing improvements
+### v0.15.0 — Public lists and editorial redesign
 
-**In development.** Better extraction, import progress, retries, history, duplicate detection, and
-re-identification.
+**In development.** Read-only public wishlist pages and scoped product pages, account invitations,
+real 404s for private/archived/missing content, the editorial redesign, and product image
+preferences (background removal and primary-image-only mode). Importing improvements remain
+planned.
 
 ### v0.16.0 — Search and comparison
 

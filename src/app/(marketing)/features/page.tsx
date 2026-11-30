@@ -9,6 +9,8 @@ import {
   Share2,
   Shield,
   TrendingDown,
+  Users,
+  Wand2,
   Zap,
 } from 'lucide-react';
 import { siteConfig } from '@/lib/site-config';
@@ -19,7 +21,7 @@ import { AnimatedSection } from '@/components/coming-soon/AnimatedSection';
 export const metadata: Metadata = {
   title: `Features — ${siteConfig.name}`,
   description:
-    'What DerList actually does today — private collections, smart product import, personal product details and safe accounts.',
+    'What DerList actually does today — private or public collections, smart product import, product image controls, personal product details and safe accounts.',
 };
 
 const features = [
@@ -29,10 +31,10 @@ const features = [
     color: 'text-blue-400',
     bg: 'bg-blue-500/10',
     description:
-      'Create unlimited collections for any occasion — birthdays, holidays, gaming setups, or home projects. Organize with custom icons and colours, archive old lists, and keep everything tidy.',
+      'Create unlimited collections for any occasion — birthdays, holidays, gaming setups, or home projects. Keep them private or publish one as a read-only page, organize with custom icons and colours, and archive old lists.',
     bullets: [
       'Unlimited collections',
-      'Private to your account',
+      'Private or published',
       'Custom icons & colours',
       'Archive & organize',
     ],
@@ -72,6 +74,34 @@ const features = [
       'Read-only public lists',
       'Owner-scoped uploads',
       'No cross-account search',
+    ],
+  },
+  {
+    icon: Users,
+    title: 'Public Lists & Sharing',
+    color: 'text-teal-400',
+    bg: 'bg-teal-500/10',
+    description:
+      'Publish any collection at a clean /username/wishlist URL. Every visible product gets its own page under that list, and owners can invite another account for a read-only shared view or revoke it later.',
+    bullets: [
+      'Read-only public pages',
+      'Per-item product pages',
+      'Account invitations',
+      'Revoke access anytime',
+    ],
+  },
+  {
+    icon: Wand2,
+    title: 'Product Image Controls',
+    color: 'text-orange-400',
+    bg: 'bg-orange-500/10',
+    description:
+      'Clean up product images without editing each one by hand. Optionally strip the background through your own rembg service, or keep only the primary image and discard every gallery extra.',
+    bullets: [
+      'Optional background removal',
+      'Primary image only',
+      'Self-hosted rembg',
+      'Applies on import & save',
     ],
   },
   {
@@ -147,7 +177,7 @@ export default function FeaturesPage() {
                 <article className="group border-border bg-card hover:border-border-hover hover:bg-card-hover hover-lift flex h-full flex-col gap-4 rounded-lg border p-6 transition-all duration-300">
                   <div className="flex items-center gap-3">
                     <span
-                      className={`flex h-10 w-10 items-center justify-center rounded-md ${f.bg} ring-1 ring-white/5`}
+                      className={`flex h-10 w-10 items-center justify-center rounded-md ${f.bg} ring-border ring-1`}
                     >
                       <f.icon className={`h-5 w-5 ${f.color}`} />
                     </span>

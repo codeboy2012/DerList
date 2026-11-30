@@ -10,6 +10,54 @@ export const metadata: Metadata = {
 
 const releases = [
   {
+    version: '0.15.0',
+    date: 'November 2026',
+    badge: 'In development',
+    badgeVariant: 'accent' as const,
+    changes: [
+      {
+        type: 'feature',
+        text: 'Read-only public wishlist pages at /{username}/{wishlist} with canonical URLs',
+      },
+      {
+        type: 'feature',
+        text: 'Per-product public pages scoped to their wishlist — no global item browsing',
+      },
+      {
+        type: 'feature',
+        text: 'Account invitations with a read-only shared view and owner-managed revocation',
+      },
+      {
+        type: 'feature',
+        text: 'Settings → Product images: automatic background removal through a self-hosted rembg service',
+      },
+      {
+        type: 'feature',
+        text: 'Primary-image-only mode discards gallery extras while keeping the main image intact',
+      },
+      {
+        type: 'feature',
+        text: 'Editorial redesign with a paper-and-ink palette, serif display type, and a light default theme',
+      },
+      {
+        type: 'improvement',
+        text: 'Responsive top navigation and rebuilt marketing pages across the app',
+      },
+      {
+        type: 'improvement',
+        text: 'Image preferences apply to fast import, manual products, and product editor saves',
+      },
+      {
+        type: 'improvement',
+        text: 'Public wishlist and product headers now use the new wordmark and monospaced labels',
+      },
+      {
+        type: 'fix',
+        text: 'Private, archived, and missing public lists and items now return real 404 responses',
+      },
+    ],
+  },
+  {
     version: '0.14.1',
     date: 'November 2026',
     badge: 'Open Beta',
@@ -148,7 +196,8 @@ export default function ChangelogPage() {
               What&apos;s new in DerList.
             </h1>
             <p className="text-muted-foreground mt-4 text-lg">
-              Every release, improvement, and fix — documented.
+              Every release, improvement, and fix — including the current 0.15.0 work on public
+              lists, sharing, and the editorial redesign.
             </p>
           </AnimatedSection>
         </div>

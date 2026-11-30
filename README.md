@@ -125,8 +125,13 @@ Wishlists are the collections in DerList. Each one belongs to exactly one accoun
 - Curate **Top Picks** for a collection, or let DerList surface the highest-priority unpurchased
   products as **Most Wanted**.
 
-Every collection is private. There are no public wishlist pages, share links, profiles, or
-cross-account product search.
+Collections start private. Publish one to create a read-only page at
+`/{username}/{wishlist}`, with each visible product on its own page at
+`/{username}/{wishlist}/{itemId}`. Private, archived, and missing lists or items return a real
+404; there is no global product catalogue or cross-account search.
+
+You can also invite another DerList account from a collection's Share page. Invitations grant a
+read-only shared view, and the owner can revoke access at any time.
 
 ### Product records
 
@@ -142,6 +147,15 @@ A product can be as detailed as you need it to be:
 
 Unknown values stay unknown. DerList does not invent a brand, price, or specification to fill a
 blank field.
+
+### Product image controls
+
+- Optionally remove the background from a product's primary image on save or import. This uses a
+  self-hosted rembg endpoint configured with `IMAGE_REMOVAL_URL`; without it, originals are kept.
+- Keep only the main product image. Gallery and metadata extras are dropped while the primary
+  image stays intact.
+- Preferences are account-wide and apply to fast import, manual products, adding an existing
+  product, and product editor saves.
 
 ### Import and research
 
@@ -207,8 +221,10 @@ dashboard statistics, global search, and AI organizer input until restored.
 - Rate-limited registration and password-recovery endpoints.
 - Encrypted provider credentials using `PROVIDER_ENCRYPTION_KEY`.
 - SSRF protections and URL validation around product importing and image fetching.
-- Uploads served through an authenticated route rather than a public directory.
-- No public catalogue, public wishlist pages, or social graph.
+- Published collections are read-only and expose only the products visible on that list.
+- Uploaded images are served to their owner or an admin, or anonymously only when that exact file
+  is referenced by a visible item on a published, non-archived collection.
+- No public product catalogue, cross-account search, or social graph.
 
 Operational note: the shipped Compose stack runs one application process. Registration and
 password-recovery limits are in-process, and the rate limiter trusts the first forwarded hop.
@@ -228,13 +244,13 @@ replica; it uses a PostgreSQL advisory lock.
 
 ### What DerList is not
 
-| Not in this build                           | What happens instead                                                                                                                                                       |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shopping cart or checkout                   | Product actions open the original retailer page in a new tab. DerList does not process purchases.                                                                          |
-| Public wishlists, sharing, or a marketplace | Collections are private. There are no public pages, share links, or cross-account discovery.                                                                               |
-| Separate Watchlists or Market Finds feeds   | Wishlists, categories, product lookup, Top Picks, and importing are the current organization model. There is no separate watchlist or Market Finds module in the codebase. |
-| CSV/JSON re-import                          | The account JSON export is download-only. File import is not implemented.                                                                                                  |
-| Automatic price alerts                      | Price history appears only when a configured provider has recorded data. Automated monitoring and alerts are not enabled by default.                                       |
+| Not in this build                          | What happens instead                                                                                                                                                       |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shopping cart or checkout                  | Product actions open the original retailer page in a new tab. DerList does not process purchases.                                                                          |
+| Public product catalogue or social network | Published collections are read-only. There is no global cross-account product search, following, or marketplace.                                                           |
+| Separate Watchlists or Market Finds feeds  | Wishlists, categories, product lookup, Top Picks, and importing are the current organization model. There is no separate watchlist or Market Finds module in the codebase. |
+| CSV/JSON re-import                         | The account JSON export is download-only. File import is not implemented.                                                                                                  |
+| Automatic price alerts                     | Price history appears only when a configured provider has recorded data. Automated monitoring and alerts are not enabled by default.                                       |
 
 ## Screenshots
 

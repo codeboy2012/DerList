@@ -177,7 +177,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
                 {
                   step: '1',
                   title: 'Create a collection',
-                  body: 'Give it a name, an icon and a colour. Collections are private to your account.',
+                  body: 'Give it a name, an icon and a colour. New collections start private; publish one later if you want to share it.',
                 },
                 {
                   step: '2',

@@ -7,6 +7,43 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+**Public lists, sharing, and the editorial redesign**
+
+> **Status:** merged on `main` and planned as 0.15.0. Not tagged or deployed.
+
+### Added
+
+- Read-only public wishlist pages at `/{username}/{wishlist}` with canonical slug URLs and
+  metadata.
+- Per-product public pages at `/{username}/{wishlist}/{itemId}`. Item lookup is scoped to its
+  owning public wishlist, so there is no global product page.
+- Account invitations with a read-only shared wishlist view, pending-invite management, and
+  owner revocation.
+- Settings → Product images: optional automatic background removal through a self-hosted rembg
+  endpoint (`IMAGE_REMOVAL_URL`), plus a primary-image-only mode.
+- Optional `image-tools` Compose profile for rembg and `IMAGE_REMOVAL_TIMEOUT_MS` configuration.
+- Migration `20261130120000_add_image_preferences`.
+- Focused image-preference tests covering defaults, primary-image-only mode, and the
+  missing-service fallback.
+
+### Changed
+
+- Editorial redesign across the marketing site, public pages, authentication screens, settings,
+  and app shell: warm paper-and-ink palette, Instrument Serif display type, light default theme,
+  sharper radii, rebuilt masthead/footer, and responsive top navigation.
+- Public wishlist and product headers use the new wordmark and monospaced labels.
+
+### Fixed
+
+- Public wishlist and item lookups now return real 404 responses for private, archived, or missing
+  lists and items instead of a 200 shell.
+- Anonymous upload reads are limited to files referenced by visible items on a published,
+  non-archived wishlist. Owner/admin access and all other files remain private.
+
+---
+
 ## [0.14.1] - 2026-11-19
 
 **Container images and automated quality gate**
