@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import type { ActionState } from '../../../../(auth)/actions';
 import { updateWishlistAction } from '../../actions';
@@ -19,11 +20,13 @@ interface EditWishlistFormProps {
     icon: string | null;
     color: string | null;
     archived: boolean;
+    publicUrl: string;
   };
 }
 
 export function EditWishlistForm({ wishlist }: EditWishlistFormProps) {
   const [state, formAction, pending] = useActionState(updateWishlistAction, initialState);
+  const [visibility, setVisibility] = useState(wishlist.visibility);
 
   return (
     <form action={formAction} className="flex flex-col gap-5" noValidate>
@@ -68,8 +71,36 @@ export function EditWishlistForm({ wishlist }: EditWishlistFormProps) {
         />
       </div>
 
-      {/* Collections are always private — there is no sharing UI by design. */}
-      <input type="hidden" name="visibility" value="PRIVATE" />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="edit-visibility" className="text-foreground text-sm font-medium">
+          Visibility
+        </label>
+        <Select
+          id="edit-visibility"
+          name="visibility"
+          defaultValue={wishlist.visibility}
+          onChange={(event) => setVisibility(event.target.value)}
+        >
+          <option value="PRIVATE">Private — only you can see it</option>
+          <option value="PUBLIC">Public — anyone with the link can view it</option>
+        </Select>
+        <p className="text-muted-foreground text-xs">
+          Public lists are read-only for visitors. Only you can edit them.
+        </p>
+        {visibility === 'PUBLIC' && (
+          <p className="text-muted-foreground text-xs">
+            Public link:{' '}
+            <a
+              href={wishlist.publicUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-accent break-all underline"
+            >
+              {wishlist.publicUrl}
+            </a>
+          </p>
+        )}
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="edit-icon" className="text-foreground text-sm font-medium">

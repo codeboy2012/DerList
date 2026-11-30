@@ -58,16 +58,15 @@ export async function createWishlistAction(
     return { success: false, fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  const { title, description, icon, color } = parsed.data;
+  const { title, description, visibility, icon, color } = parsed.data;
   const slug = await uniqueSlug(user.id, generateSlug(title));
 
-  // DerList is a private personal wishlist: collections are never shared.
   const wishlist = await prisma.wishlist.create({
     data: {
       ownerId: user.id,
       title,
       description: description || null,
-      visibility: 'PRIVATE',
+      visibility,
       icon: icon || null,
       color: color || null,
       slug,
@@ -114,7 +113,7 @@ export async function updateWishlistAction(
     return { success: false, fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  const { title, description, icon, color, archived } = parsed.data;
+  const { title, description, visibility, icon, color, archived } = parsed.data;
 
   // Regenerate slug if title changed
   const newSlug = await uniqueSlug(user.id, generateSlug(title));
@@ -125,7 +124,7 @@ export async function updateWishlistAction(
     data: {
       title,
       description: description || null,
-      visibility: 'PRIVATE',
+      visibility,
       icon: icon || null,
       color: color || null,
       slug: slugToUse,

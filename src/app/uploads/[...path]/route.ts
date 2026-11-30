@@ -4,18 +4,21 @@
  * Serves uploaded files from the persistent uploads directory.
  *
  * Security:
- * - Authentication required. Uploaded images belong to a private collection,
- *   so anonymous callers get the same 404 as a missing file.
- * - Authorisation: the Media row must belong to the caller (admins may review
- *   any file). A file that exists on disk without a Media row is never served.
+ * - Uploads are private by default: the Media row must belong to the caller
+ *   (admins may review any file). Anonymous callers get the same 404 as a
+ *   missing file.
+ * - The one exception is an upload referenced by a visible item on a PUBLIC,
+ *   non-archived wishlist. That exact file is readable by anyone; every other
+ *   upload still requires ownership or admin access.
+ * - A file that exists on disk without a Media row is never served.
  * - Path traversal prevention via `resolveUploadPath`, which compares resolved
  *   paths with `path.relative` (works on Windows and POSIX) instead of string
  *   prefixing.
  * - Responses are private and non-scriptable.
  *
  * Caching:
- * - `private` because the response is per-user; filenames are unique so the
- *   browser can still cache within the session.
+ * - Owner/admin reads are `private`. Public wishlist images use a short
+ *   public cache so unsharing a list stops new sharing promptly.
  */
 
 import { constants } from 'fs';
@@ -50,9 +53,27 @@ function notFound(): Response {
   return new Response('Not Found', { status: 404 });
 }
 
+/**
+ * True only while the uploader's exact file is displayed by a visible item on
+ * their own public, non-archived wishlist. Archived items are excluded because
+ * public pages do not render them, and the owner match prevents someone from
+ * publishing another account's private upload by referencing its path.
+ */
+async function isPublicWishlistImage(storagePath: string, uploadedById: string): Promise<boolean> {
+  const item = await prisma.wishlistItem.findFirst({
+    where: {
+      image: `/uploads/${storagePath}`,
+      archived: false,
+      wishlist: { ownerId: uploadedById, visibility: 'PUBLIC', archived: false },
+    },
+    select: { id: true },
+  });
+
+  return item !== null;
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const user = await getCurrentUser();
-  if (!user) return notFound();
 
   const { path: segments } = await params;
   const resolvedPath = resolveUploadPath(UPLOAD_DIR, segments);
@@ -61,16 +82,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
     return new Response('Forbidden', { status: 403 });
   }
 
-  // Only files registered as Media — and owned by this user — are readable.
-  // Media.storagePath uses forward slashes; resolveUploadPath normalises to it.
+  // Only files registered as Media are readable. Media.storagePath uses
+  // forward slashes; resolveUploadPath normalises to it.
   const media = await prisma.media.findFirst({
     where: { storagePath: resolvedPath.relativePath },
     select: { uploadedById: true },
   });
 
-  const isAdmin = user.role === 'ADMIN' || user.role === 'OWNER';
+  if (!media) return notFound();
 
-  if (!media || (media.uploadedById !== user.id && !isAdmin)) {
+  const canReadPrivately =
+    user !== null &&
+    (media.uploadedById === user.id || user.role === 'ADMIN' || user.role === 'OWNER');
+  const isPublic =
+    !canReadPrivately &&
+    (await isPublicWishlistImage(resolvedPath.relativePath, media.uploadedById));
+
+  if (!canReadPrivately && !isPublic) {
     return notFound();
   }
 
@@ -91,7 +119,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
       headers: {
         'Content-Type': getMimeType(resolvedPath.absolutePath),
         'Content-Length': String(fileStat.size),
-        'Cache-Control': 'private, max-age=3600',
+        'Cache-Control': isPublic ? 'public, max-age=60' : 'private, max-age=3600',
         'X-Content-Type-Options': 'nosniff',
         'Cross-Origin-Resource-Policy': 'same-origin',
         'Content-Security-Policy': "default-src 'none'; sandbox",

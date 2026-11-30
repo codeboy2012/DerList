@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Users,
 } from 'lucide-react';
 import { getCurrentUser, requireUser } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
@@ -208,6 +209,12 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
                 }))}
               initialPicks={topPicks}
             />
+            <Button asChild size="sm" variant="secondary">
+              <Link href={`/wishlists/${id}/share`}>
+                <Users className="h-3.5 w-3.5" aria-hidden />
+                Share
+              </Link>
+            </Button>
             <Button asChild size="sm" variant="secondary">
               <Link href={`/wishlists/${id}/edit`}>
                 <Pencil className="h-3.5 w-3.5" aria-hidden />

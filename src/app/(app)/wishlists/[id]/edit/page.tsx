@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { getCurrentUser, requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { siteConfig } from '@/lib/site-config';
 import { wishlistMetadataTitle } from '@/lib/wishlists/metadata';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -37,13 +38,20 @@ export default async function EditWishlistPage({ params }: PageProps) {
       icon: true,
       color: true,
       archived: true,
+      slug: true,
       ownerId: true,
+      owner: { select: { username: true } },
     },
   });
 
   if (!wishlist || wishlist.ownerId !== user.id) {
     notFound();
   }
+
+  const publicIdentifier = wishlist.slug.trim() || wishlist.id;
+  const publicUrl = `${siteConfig.url.replace(/\/$/, '')}/${encodeURIComponent(
+    wishlist.owner.username
+  )}/${encodeURIComponent(publicIdentifier)}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -61,7 +69,7 @@ export default async function EditWishlistPage({ params }: PageProps) {
           <CardTitle>{wishlist.title}</CardTitle>
         </CardHeader>
         <CardContent>
-          <EditWishlistForm wishlist={wishlist} />
+          <EditWishlistForm wishlist={{ ...wishlist, publicUrl }} />
         </CardContent>
       </Card>
     </div>

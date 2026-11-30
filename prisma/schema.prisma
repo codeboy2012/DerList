@@ -65,7 +65,7 @@ model User {
 
   /// DEPRECATED: Legacy AI provider fields - replaced by dedicated provider tables
   /// These fields are kept for migration compatibility and will be removed after migration
-  aiProviderId String?
+  aiProviderId     String?
   aiProviderConfig Json?
 
   // ── Relations ──
@@ -87,6 +87,12 @@ model User {
 
   /// Wishlist memberships (collaborative access).
   wishlistMemberships WishlistMember[]
+
+  /// Wishlist invitations this user has sent.
+  wishlistInvitationsSent WishlistInvitation[] @relation("WishlistInvitationInviter")
+
+  /// Wishlist invitations this user has received.
+  wishlistInvitationsReceived WishlistInvitation[] @relation("WishlistInvitationInvitee")
 
   /// Uploaded media files.
   uploads Media[]
@@ -1086,6 +1092,9 @@ model Wishlist {
   /// Collaborative members.
   members WishlistMember[]
 
+  /// Pending invitations to collaborate on this wishlist.
+  invitations WishlistInvitation[]
+
   @@unique([ownerId, slug])
   @@index([ownerId])
   @@index([visibility])
@@ -1118,6 +1127,39 @@ model WishlistMember {
   @@index([userId])
   @@index([wishlistId])
   @@map("wishlist_members")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Wishlist Invitation
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A pending invitation for an existing account to view a wishlist. Accepting
+/// creates a WishlistMember row; declining or revoking deletes the invitation.
+model WishlistInvitation {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// The wishlist being shared.
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  wishlistId String
+
+  /// The owner who sent the invitation.
+  invitedBy   User   @relation("WishlistInvitationInviter", fields: [invitedById], references: [id], onDelete: Cascade)
+  invitedById String
+
+  /// The account being invited.
+  invitedUser   User   @relation("WishlistInvitationInvitee", fields: [invitedUserId], references: [id], onDelete: Cascade)
+  invitedUserId String
+
+  /// The access level granted on acceptance.
+  role WishlistMemberRole @default(VIEWER)
+
+  @@unique([wishlistId, invitedUserId])
+  @@index([invitedUserId])
+  @@index([invitedById])
+  @@index([wishlistId])
+  @@map("wishlist_invitations")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1597,6 +1639,7 @@ model Media {
   @@index([purpose])
   @@map("media")
 }
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Shopping Assistant Conversations
 // ─────────────────────────────────────────────────────────────────────────────
