@@ -10,6 +10,7 @@ import {
   type PublicWishlist,
   type PublicWishlistItem,
 } from '@/lib/wishlists/public';
+import { Logo } from '@/components/ui/Logo';
 
 // Metadata and the page render in the same request, so this lookup and its
 // 404 guard are shared.
@@ -71,16 +72,10 @@ export default async function PublicWishlistPage({ params }: PageProps) {
     <div className="bg-background flex min-h-screen flex-col">
       <header className="border-border/80 bg-background/85 sticky top-0 z-10 border-b backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link
-            href="/"
-            className="text-foreground flex items-center gap-2 text-sm font-semibold tracking-tight"
-          >
-            <span className="bg-accent text-accent-foreground flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold">
-              D
-            </span>
-            {siteConfig.name}
+          <Link href="/" aria-label={`${siteConfig.name} home`}>
+            <Logo size="sm" />
           </Link>
-          <span className="border-accent/25 bg-accent/5 text-accent inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase">
+          <span className="border-accent/25 bg-accent/5 text-accent inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase">
             <Globe2 className="h-3 w-3" aria-hidden />
             Public wishlist
           </span>
@@ -88,7 +83,7 @@ export default async function PublicWishlistPage({ params }: PageProps) {
       </header>
 
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
-        <section className="border-border bg-surface overflow-hidden rounded-2xl border">
+        <section className="border-border bg-surface overflow-hidden rounded-lg border">
           <div className="border-accent/15 bg-accent/[0.04] border-b px-5 py-6 sm:px-8 sm:py-8">
             <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-6">
               <div className="min-w-0 flex-1">
@@ -148,7 +143,7 @@ export default async function PublicWishlistPage({ params }: PageProps) {
         </section>
 
         {itemCount === 0 ? (
-          <div className="border-border bg-surface flex flex-col items-center gap-3 rounded-2xl border px-4 py-16 text-center">
+          <div className="border-border bg-surface flex flex-col items-center gap-3 rounded-lg border px-4 py-16 text-center">
             <Gift className="text-muted-foreground/40 h-10 w-10" aria-hidden />
             <p className="text-muted-foreground text-sm">This list is empty right now.</p>
           </div>
@@ -163,7 +158,7 @@ export default async function PublicWishlistPage({ params }: PageProps) {
 
               return (
                 <li key={item.id} className="min-w-0">
-                  <article className="border-border bg-surface flex h-full flex-col overflow-hidden rounded-2xl border transition-shadow hover:shadow-lg">
+                  <article className="border-border bg-surface flex h-full flex-col overflow-hidden rounded-lg border transition-shadow hover:shadow-lg">
                     <div
                       className={`border-border/70 bg-background/60 relative flex items-center justify-center overflow-hidden border-b ${
                         item.image ? 'aspect-[4/3]' : 'h-24'

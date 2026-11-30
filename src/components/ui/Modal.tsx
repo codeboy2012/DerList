@@ -122,7 +122,7 @@ export function Modal({
       aria-describedby={description ? descId : undefined}
       className={cn(
         'm-0 max-h-[90vh] w-[92vw] p-0 backdrop:bg-black/60 backdrop:backdrop-blur-sm',
-        'border-border bg-card text-card-foreground rounded-xl border shadow-2xl',
+        'border-border bg-card text-card-foreground rounded-lg border shadow-2xl',
         'fixed inset-0 top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2',
         sizeMap[size],
         'open:animate-in open:fade-in-0 open:zoom-in-95'

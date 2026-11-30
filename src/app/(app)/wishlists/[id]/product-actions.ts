@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
+import { applyImagePreferences } from '@/lib/images/processing';
 import { prisma } from '@/lib/prisma';
 import { isUniqueViolationOn } from '@/lib/prisma-errors';
 import { importProductFromUrl } from '@/lib/products';
@@ -132,6 +133,22 @@ export async function confirmImportAction(
 
   const data = parsed.data;
 
+  let gallery: string[] = [];
+  try {
+    const parsedGallery: unknown = JSON.parse(data.gallery);
+    if (Array.isArray(parsedGallery)) {
+      gallery = parsedGallery.filter((entry): entry is string => typeof entry === 'string');
+    }
+  } catch {
+    /* ignore malformed gallery JSON */
+  }
+
+  const preparedImages = await applyImagePreferences({
+    userId: user.id,
+    image: data.image,
+    extraImages: gallery,
+  });
+
   // ── Resolve the shared Product record ──
   // Product rows are global, so an identifier or title match can point at a
   // record another account added by hand. Only accounts that already track a
@@ -249,13 +266,6 @@ export async function confirmImportAction(
     }
   } else {
     // Create new product record
-    let gallery: string[] = [];
-    try {
-      gallery = JSON.parse(data.gallery);
-    } catch {
-      /* ignore */
-    }
-
     try {
       product = await prisma.product.create({
         data: {
@@ -269,8 +279,11 @@ export async function confirmImportAction(
           sku: data.sku,
           mpn: data.mpn,
           gtin: data.gtin,
-          image: data.image || null,
-          gallery: gallery.length > 0 ? JSON.stringify(gallery) : null,
+          image: preparedImages.image,
+          gallery:
+            preparedImages.extraImages.length > 0
+              ? JSON.stringify(preparedImages.extraImages)
+              : null,
           currentPrice: data.currentPrice,
           currency: data.currency,
           inStock: data.inStock,
@@ -326,7 +339,7 @@ export async function confirmImportAction(
         title: data.title,
         description: data.description,
         url: data.canonicalUrl,
-        image: data.image || null,
+        image: preparedImages.image,
         brand: data.brand,
         retailer: data.retailer,
         currentPrice: data.currentPrice,
@@ -382,6 +395,7 @@ export async function createManualProductAction(
   }
 
   const data = parsed.data;
+  const preparedImage = (await applyImagePreferences({ userId: user.id, image: data.image })).image;
 
   // Extra wishlist-item-level fields (not part of the Product record)
   const category = (formData.get('category') as string | null)?.trim() || null;
@@ -429,7 +443,7 @@ export async function createManualProductAction(
     title: data.title,
     description: data.description || null,
     url,
-    image: data.image || null,
+    image: preparedImage,
     brand: data.brand || null,
     retailer: data.retailer || null,
     currentPrice: data.currentPrice,
@@ -451,7 +465,7 @@ export async function createManualProductAction(
             description: data.description || null,
             canonicalUrl: url,
             normalizedUrl: url?.toLowerCase() ?? null,
-            image: data.image || null,
+            image: preparedImage,
             brand: data.brand || null,
             retailer: data.retailer || null,
             currentPrice: data.currentPrice,
@@ -532,6 +546,9 @@ export async function addExistingProductAction(
     return { success: false, error: 'Product not found.' };
   }
 
+  const preparedImage = (await applyImagePreferences({ userId: user.id, image: product.image }))
+    .image;
+
   // Duplicate check
   const existing = await prisma.wishlistItem.findFirst({
     where: { wishlistId, productId: product.id },
@@ -557,7 +574,7 @@ export async function addExistingProductAction(
       title: product.title,
       description: product.description,
       url: product.canonicalUrl,
-      image: product.image,
+      image: preparedImage,
       brand: product.brand,
       retailer: product.retailer,
       currentPrice: product.currentPrice,

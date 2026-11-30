@@ -730,7 +730,7 @@ export function ProductEditorDrawer({
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
               {overflowOpen && (
-                <div className="border-border bg-card absolute top-full right-0 z-20 mt-1 w-44 rounded-xl border p-1 shadow-xl">
+                <div className="border-border bg-card absolute top-full right-0 z-20 mt-1 w-44 rounded-md border p-1 shadow-xl">
                   {overflowActions.map((a) => (
                     <button
                       key={a.label}
@@ -836,7 +836,7 @@ export function ProductEditorDrawer({
       {/* Delete confirmation dialog */}
       {deleteConfirm && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
-          <div className="border-border bg-card w-full max-w-sm rounded-xl border p-6 shadow-2xl">
+          <div className="border-border bg-card w-full max-w-sm rounded-md border p-6 shadow-2xl">
             <h3 className="text-lg font-semibold">Delete Product</h3>
             <p className="text-muted-foreground mt-2 text-sm">
               Are you sure you want to delete &ldquo;{data.title}&rdquo;? This action cannot be
@@ -942,7 +942,7 @@ function CollapsibleSection({
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-border overflow-hidden rounded-xl border">
+    <div className="border-border overflow-hidden rounded-md border">
       <button
         type="button"
         onClick={onToggle}

@@ -65,9 +65,9 @@ export default function ContactPage() {
                   href={channel.href}
                   target={channel.external ? '_blank' : undefined}
                   rel={channel.external ? 'noopener noreferrer' : undefined}
-                  className="group border-border bg-card hover:border-border-hover hover:bg-card-hover hover-lift flex items-center gap-5 rounded-2xl border p-6 transition-all"
+                  className="group border-border bg-card hover:border-border-hover hover:bg-card-hover hover-lift flex items-center gap-5 rounded-lg border p-6 transition-all"
                 >
-                  <span className="bg-accent/10 text-accent flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
+                  <span className="bg-accent/10 text-accent flex h-12 w-12 shrink-0 items-center justify-center rounded-md">
                     <channel.icon className="h-5 w-5" />
                   </span>
                   <div className="flex-1">

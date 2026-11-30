@@ -63,7 +63,7 @@ export function AboutSection() {
           </AnimatedSection>
 
           <AnimatedSection variant="fade-up" delay={220}>
-            <blockquote className="border-accent/20 bg-accent/5 mt-8 rounded-2xl border px-8 py-6">
+            <blockquote className="border-accent/20 bg-accent/5 mt-8 rounded-lg border px-8 py-6">
               <p className="text-foreground text-xl leading-relaxed font-medium italic">
                 &ldquo;Make shopping smarter, faster, and completely free.&rdquo;
               </p>
@@ -76,10 +76,10 @@ export function AboutSection() {
         <div className="mt-20 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {pillars.map((pillar, i) => (
             <AnimatedSection key={pillar.label} variant="fade-up" delay={80 + i * 80}>
-              <div className="group border-border bg-card hover:border-accent/30 hover:bg-card/80 flex flex-col gap-4 rounded-2xl border p-6 transition-colors">
+              <div className="group border-border bg-card hover:border-accent/30 hover:bg-card/80 flex flex-col gap-4 rounded-lg border p-6 transition-colors">
                 <span
                   aria-hidden
-                  className="bg-accent/10 text-accent ring-accent/20 group-hover:bg-accent/15 inline-flex h-10 w-10 items-center justify-center rounded-xl ring-1 transition-colors"
+                  className="bg-accent/10 text-accent ring-accent/20 group-hover:bg-accent/15 inline-flex h-10 w-10 items-center justify-center rounded-md ring-1 transition-colors"
                 >
                   <pillar.icon className="h-5 w-5" />
                 </span>

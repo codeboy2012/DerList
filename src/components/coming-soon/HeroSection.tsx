@@ -26,11 +26,11 @@ export function HeroSection() {
       {/* ── Ambient background gradients ── */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         {/* Top-left blue glow */}
-        <div className="absolute -top-32 -left-32 h-[600px] w-[600px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.18)_0%,transparent_70%)] blur-3xl" />
+        <div className="absolute -top-32 -left-32 h-[600px] w-[600px] rounded-full bg-[radial-gradient(circle,rgba(199,74,27,0.18)_0%,transparent_70%)] blur-3xl" />
         {/* Top-right soft violet accent */}
-        <div className="absolute top-16 -right-32 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.10)_0%,transparent_70%)] blur-3xl" />
+        <div className="absolute top-16 -right-32 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(217,131,36,0.12)_0%,transparent_70%)] blur-3xl" />
         {/* Center-bottom warmth */}
-        <div className="absolute bottom-0 left-1/2 h-[400px] w-[800px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(59,130,246,0.07)_0%,transparent_70%)] blur-2xl" />
+        <div className="absolute bottom-0 left-1/2 h-[400px] w-[800px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(199,74,27,0.08)_0%,transparent_70%)] blur-2xl" />
         {/* Subtle grid overlay */}
         <div
           className="absolute inset-0 opacity-[0.025]"
@@ -59,7 +59,7 @@ export function HeroSection() {
           <div className="mb-6 flex items-center justify-center gap-3">
             <span
               aria-hidden
-              className="bg-accent/10 ring-accent/20 shadow-accent/10 flex h-12 w-12 items-center justify-center rounded-2xl shadow-lg ring-1"
+              className="bg-accent/10 ring-accent/20 shadow-accent/10 flex h-12 w-12 items-center justify-center rounded-lg shadow-lg ring-1"
             >
               <ShoppingBag className="text-accent h-6 w-6" />
             </span>

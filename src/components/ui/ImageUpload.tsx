@@ -142,7 +142,7 @@ export function ImageUpload({
         className={cn(
           'relative flex shrink-0 items-center justify-center overflow-hidden border-2 border-dashed transition-all',
           sizeClasses[size],
-          shape === 'circle' ? 'rounded-full' : 'rounded-xl',
+          shape === 'circle' ? 'rounded-full' : 'rounded-md',
           isDragging
             ? 'border-accent bg-accent/10'
             : value

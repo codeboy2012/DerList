@@ -10,7 +10,7 @@
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type GlassMode = 'off' | 'subtle' | 'full';
-export type AccentKey = 'blue' | 'violet' | 'emerald' | 'amber' | 'rose' | 'cyan';
+export type AccentKey = 'ember' | 'olive' | 'teal' | 'plum' | 'ochre' | 'graphite';
 
 export interface LocalPreferences {
   /** Light, dark, or follow the operating system. */
@@ -34,9 +34,9 @@ export interface LocalPreferences {
 export const PREFERENCES_STORAGE_KEY = 'derlist.preferences.v1';
 
 export const DEFAULT_PREFERENCES: LocalPreferences = {
-  theme: 'dark',
-  accent: 'blue',
-  glass: 'subtle',
+  theme: 'light',
+  accent: 'ember',
+  glass: 'off',
   reduceMotion: false,
   reduceTransparency: false,
   alwaysShowFocus: false,
@@ -48,27 +48,22 @@ export const ACCENT_PALETTE: Record<
   AccentKey,
   { label: string; accent: string; hover: string; glow: string }
 > = {
-  blue: {
-    label: 'DerList Blue',
-    accent: '#3b82f6',
-    hover: '#2563eb',
-    glow: 'rgba(59, 130, 246, 0.15)',
+  ember: {
+    label: 'Ember',
+    accent: '#c74a1b',
+    hover: '#a93c12',
+    glow: 'rgba(199, 74, 27, 0.14)',
   },
-  violet: {
-    label: 'Violet',
-    accent: '#8b5cf6',
-    hover: '#7c3aed',
-    glow: 'rgba(139, 92, 246, 0.16)',
+  olive: { label: 'Olive', accent: '#5c6b2f', hover: '#4a5626', glow: 'rgba(92, 107, 47, 0.16)' },
+  teal: { label: 'Teal', accent: '#1f6f6b', hover: '#185955', glow: 'rgba(31, 111, 107, 0.16)' },
+  plum: { label: 'Plum', accent: '#7a3556', hover: '#632a45', glow: 'rgba(122, 53, 86, 0.16)' },
+  ochre: { label: 'Ochre', accent: '#a86412', hover: '#8a5110', glow: 'rgba(168, 100, 18, 0.16)' },
+  graphite: {
+    label: 'Graphite',
+    accent: '#3f4a52',
+    hover: '#2f383e',
+    glow: 'rgba(63, 74, 82, 0.18)',
   },
-  emerald: {
-    label: 'Emerald',
-    accent: '#10b981',
-    hover: '#059669',
-    glow: 'rgba(16, 185, 129, 0.16)',
-  },
-  amber: { label: 'Amber', accent: '#f59e0b', hover: '#d97706', glow: 'rgba(245, 158, 11, 0.16)' },
-  rose: { label: 'Rose', accent: '#f43f5e', hover: '#e11d48', glow: 'rgba(244, 63, 94, 0.16)' },
-  cyan: { label: 'Cyan', accent: '#06b6d4', hover: '#0891b2', glow: 'rgba(6, 182, 212, 0.16)' },
 };
 
 export const ACCENT_KEYS = Object.keys(ACCENT_PALETTE) as AccentKey[];
@@ -142,7 +137,7 @@ export function writePreferences(preferences: LocalPreferences): void {
 export function applyPreferences(preferences: LocalPreferences): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const palette = ACCENT_PALETTE[preferences.accent] ?? ACCENT_PALETTE.blue;
+  const palette = ACCENT_PALETTE[preferences.accent] ?? ACCENT_PALETTE.ember;
 
   root.dataset.theme = resolveTheme(preferences.theme);
   root.dataset.themeMode = preferences.theme;
@@ -183,7 +178,7 @@ export const PREFERENCES_BOOT_SCRIPT = `
     root.dataset.focus = p.alwaysShowFocus ? 'always' : 'auto';
     root.dataset.blurImages = String(!!p.blurImages);
     root.dataset.hidePrices = String(!!p.hidePrices);
-    var a = palette[p.accent] || palette.blue;
+    var a = palette[p.accent] || palette.ember;
     root.style.setProperty('--accent', a.accent);
     root.style.setProperty('--accent-hover', a.hover);
     root.style.setProperty('--ring', a.accent);

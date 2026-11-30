@@ -14,7 +14,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
-        <h1 className="text-foreground text-xl font-semibold">Settings</h1>
+        <h1 className="text-foreground text-3xl leading-none">Settings</h1>
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">

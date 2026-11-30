@@ -39,7 +39,7 @@ export default async function ResetPasswordPage({ searchParams }: ResetPasswordP
         {valid && token ? (
           <ResetPasswordForm token={token} />
         ) : (
-          <div className="border-border bg-card flex flex-col items-center gap-4 rounded-2xl border p-8 text-center">
+          <div className="border-border bg-card flex flex-col items-center gap-4 rounded-lg border p-8 text-center">
             <p className="text-muted-foreground text-sm">
               Request a new link to continue. For security, previous reset links stop working when a
               new one is requested.

@@ -36,7 +36,7 @@ export default function AboutPage() {
       <section className="py-20 sm:py-28">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <AnimatedSection variant="fade-up">
-            <div className="border-accent/20 bg-accent/5 rounded-2xl border px-8 py-8 text-center">
+            <div className="border-accent/20 bg-accent/5 rounded-lg border px-8 py-8 text-center">
               <p className="text-foreground text-xl leading-relaxed font-medium italic">
                 &ldquo;Make shopping smarter, faster, and completely free.&rdquo;
               </p>
@@ -83,8 +83,8 @@ export default function AboutPage() {
           <div className="mt-12 grid gap-6 sm:grid-cols-2">
             {values.map((v, i) => (
               <AnimatedSection key={v.label} variant="fade-up" delay={80 + i * 60}>
-                <div className="border-border bg-card flex gap-4 rounded-2xl border p-6">
-                  <span className="bg-accent/10 text-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+                <div className="border-border bg-card flex gap-4 rounded-lg border p-6">
+                  <span className="bg-accent/10 text-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-md">
                     <v.icon className="h-5 w-5" />
                   </span>
                   <div>

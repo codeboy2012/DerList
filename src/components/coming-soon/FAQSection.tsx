@@ -71,7 +71,7 @@ export function FAQSection() {
         <div className="mx-auto mt-14 max-w-3xl space-y-3">
           {faqs.map((item, i) => (
             <AnimatedSection key={item.q} variant="fade-up" delay={60 + (i % 4) * 50}>
-              <details className="group border-border bg-card open:border-accent/30 open:bg-card/80 rounded-xl border transition-colors [&_summary]:cursor-pointer">
+              <details className="group border-border bg-card open:border-accent/30 open:bg-card/80 rounded-md border transition-colors [&_summary]:cursor-pointer">
                 <summary className="text-foreground flex items-center justify-between gap-4 p-5 text-sm font-medium marker:hidden [&::-webkit-details-marker]:hidden">
                   {item.q}
                   <ChevronRight

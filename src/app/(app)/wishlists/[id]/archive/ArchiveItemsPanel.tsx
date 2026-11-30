@@ -126,7 +126,7 @@ export function ArchiveItemsPanel({
         {items.map((item) => (
           <li
             key={item.id}
-            className="border-border bg-card flex flex-wrap items-center gap-3 rounded-xl border p-3 sm:flex-nowrap"
+            className="border-border bg-card flex flex-wrap items-center gap-3 rounded-md border p-3 sm:flex-nowrap"
           >
             <Checkbox
               checked={selectedSet.has(item.id)}

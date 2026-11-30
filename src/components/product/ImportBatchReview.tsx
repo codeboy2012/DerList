@@ -266,7 +266,7 @@ export function ImportBatchReview({
   if (summary) {
     return (
       <div className="space-y-4">
-        <div className="border-border bg-card rounded-xl border p-5">
+        <div className="border-border bg-card rounded-md border p-5">
           <div className="flex items-start gap-3">
             {summary.failed > 0 ? (
               <AlertTriangle className="text-warning mt-0.5 h-5 w-5 shrink-0" />

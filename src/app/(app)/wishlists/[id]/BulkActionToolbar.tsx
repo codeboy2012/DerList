@@ -112,7 +112,7 @@ export function BulkActionToolbar({
       <div
         role="toolbar"
         aria-label="Bulk product actions"
-        className="border-border bg-card/95 sticky bottom-3 z-30 flex flex-col gap-2.5 rounded-xl border p-3 shadow-xl shadow-black/20 backdrop-blur"
+        className="border-border bg-card/95 sticky bottom-3 z-30 flex flex-col gap-2.5 rounded-md border p-3 shadow-xl shadow-black/20 backdrop-blur"
       >
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-foreground text-sm font-semibold">

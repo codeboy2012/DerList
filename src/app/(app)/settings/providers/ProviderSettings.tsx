@@ -119,7 +119,10 @@ interface ProviderSettingsProps {
   availableProviders: AvailableProvider[];
 }
 
-export function ProviderSettings({ providers: initialProviders, availableProviders }: ProviderSettingsProps) {
+export function ProviderSettings({
+  providers: initialProviders,
+  availableProviders,
+}: ProviderSettingsProps) {
   const [activeTab, setActiveTab] = useState<TabId>('AI');
   const [providers, setProviders] = useState(initialProviders);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
@@ -223,7 +226,7 @@ export function ProviderSettings({ providers: initialProviders, availableProvide
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'group relative flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200',
+                'group relative flex items-center gap-2.5 rounded-md px-4 py-2.5 text-sm font-medium transition-all duration-200',
                 isActive
                   ? 'bg-accent/10 text-accent ring-accent/20 shadow-sm ring-1'
                   : 'text-muted-foreground hover:bg-surface hover:text-foreground'
@@ -353,7 +356,7 @@ function ProviderCard({
           <div className="flex items-center gap-3">
             <div
               className={cn(
-                'flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br',
+                'flex h-10 w-10 items-center justify-center rounded-md bg-gradient-to-br',
                 brand.gradient
               )}
             >
@@ -463,7 +466,7 @@ function EmptyState({
   return (
     <Card className="border-dashed">
       <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-        <div className="bg-surface flex h-14 w-14 items-center justify-center rounded-2xl">
+        <div className="bg-surface flex h-14 w-14 items-center justify-center rounded-lg">
           <TabIcon className="text-muted-foreground h-6 w-6" />
         </div>
         <h3 className="mt-4 font-semibold">No {tab.label.toLowerCase()} providers</h3>
@@ -531,7 +534,7 @@ function AddProviderCard({
   return (
     <div
       className={cn(
-        'border-border rounded-xl border transition-all duration-200',
+        'border-border rounded-md border transition-all duration-200',
         expanded ? 'bg-card ring-accent/10 shadow-sm ring-1' : 'hover:bg-card/50',
         isConfigured && 'opacity-60'
       )}
@@ -545,7 +548,7 @@ function AddProviderCard({
       >
         <div
           className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br',
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-br',
             brand.gradient
           )}
         >

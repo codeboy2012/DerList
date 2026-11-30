@@ -294,7 +294,7 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
   if (!hasProviders) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-8 text-center">
-        <div className="bg-surface flex h-16 w-16 items-center justify-center rounded-2xl">
+        <div className="bg-surface flex h-16 w-16 items-center justify-center rounded-lg">
           <Bot className="text-muted-foreground h-8 w-8" />
         </div>
         <h2 className="text-xl font-semibold">Configure an AI Provider</h2>
@@ -411,7 +411,7 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
               /* Empty state with starter prompts */
               <div className="flex h-full flex-col items-center justify-center gap-6">
                 <div className="flex flex-col items-center gap-3 text-center">
-                  <div className="bg-accent/10 flex h-14 w-14 items-center justify-center rounded-2xl">
+                  <div className="bg-accent/10 flex h-14 w-14 items-center justify-center rounded-lg">
                     <Bot className="text-accent h-7 w-7" />
                   </div>
                   <h2 className="text-lg font-semibold">DerList Shopping AI</h2>
@@ -425,7 +425,7 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
                       key={prompt.text}
                       type="button"
                       onClick={() => sendMessage(prompt.text)}
-                      className="border-border hover:bg-surface hover:border-border/80 flex items-center gap-3 rounded-xl border p-3 text-left transition-colors"
+                      className="border-border hover:bg-surface hover:border-border/80 flex items-center gap-3 rounded-md border p-3 text-left transition-colors"
                     >
                       <prompt.icon className="text-muted-foreground h-4 w-4 shrink-0" />
                       <span className="text-sm">{prompt.text}</span>
@@ -469,7 +469,7 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
           {/* Input */}
           <div className="border-border border-t p-4">
             <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
-              <div className="border-border focus-within:border-accent/50 focus-within:ring-accent/20 bg-card flex items-end gap-2 rounded-xl border p-2 transition-colors focus-within:ring-2">
+              <div className="border-border focus-within:border-accent/50 focus-within:ring-accent/20 bg-card flex items-end gap-2 rounded-md border p-2 transition-colors focus-within:ring-2">
                 <textarea
                   ref={inputRef}
                   value={message}
@@ -539,7 +539,7 @@ function MessageBubble({ message }: { message: ConversationMessage }) {
 
         <div
           className={cn(
-            'rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
+            'rounded-lg px-4 py-2.5 text-sm leading-relaxed',
             isUser
               ? 'bg-accent text-accent-foreground ml-auto rounded-br-md'
               : 'bg-surface border-border rounded-bl-md border'
@@ -585,7 +585,7 @@ function ToolResultDisplay({ result }: { result: ToolResultData }) {
 
   if (isBulk && bulkData?.results) {
     return (
-      <div className="bg-surface border-border rounded-xl border p-3 text-xs">
+      <div className="bg-surface border-border rounded-md border p-3 text-xs">
         <div
           className={cn(
             'mb-2 flex items-center gap-2 font-medium',
@@ -640,9 +640,9 @@ function ToolResultDisplay({ result }: { result: ToolResultData }) {
 
 function ProductCard({ product }: { product: ProductResult }) {
   return (
-    <div className="border-border bg-card flex items-center gap-3 rounded-xl border p-3 transition-shadow hover:shadow-sm">
+    <div className="border-border bg-card flex items-center gap-3 rounded-md border p-3 transition-shadow hover:shadow-sm">
       {product.image ? (
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/5">
+        <div className="bg-surface flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md">
           <img src={product.image} alt="" className="h-full w-full object-contain" />
         </div>
       ) : (

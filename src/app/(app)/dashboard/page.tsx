@@ -139,7 +139,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
     return (
       <div className="flex flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <h1 className="text-foreground text-2xl font-bold tracking-tight">
+          <h1 className="text-foreground text-4xl leading-none tracking-tight">
             Welcome, {user.displayName.split(' ')[0]}
           </h1>
           <p className="text-muted-foreground text-sm">
@@ -150,7 +150,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
         {params.verification === 'sent' && (
           <div
             role="status"
-            className="border-accent/25 bg-accent/5 text-muted-foreground rounded-xl border px-4 py-3 text-sm"
+            className="border-accent/25 bg-accent/5 text-muted-foreground rounded-md border px-4 py-3 text-sm"
           >
             We sent a verification link to <span className="text-foreground">{user.email}</span>.
             You can keep using DerList while you confirm it.
@@ -192,7 +192,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
               ].map((item) => (
                 <li
                   key={item.step}
-                  className="border-border bg-card flex flex-col gap-2 rounded-xl border p-4"
+                  className="border-border bg-card flex flex-col gap-2 rounded-md border p-4"
                 >
                   <span className="bg-accent/10 text-accent flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold">
                     {item.step}
@@ -227,7 +227,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
     <div className="flex flex-col gap-8">
       {/* Greeting */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-foreground text-2xl font-bold tracking-tight">
+        <h1 className="text-foreground text-4xl leading-none tracking-tight">
           Hey, {user.displayName.split(' ')[0]}
         </h1>
         <p className="text-muted-foreground text-sm">
@@ -298,7 +298,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
                     className="border-border bg-card hover:bg-card-hover flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors"
                   >
                     {drop.product.image ? (
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/5">
+                      <span className="bg-surface flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md">
                         <img
                           src={drop.product.image}
                           alt=""
@@ -396,7 +396,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
                     className="hover:bg-card-hover flex items-center gap-3 rounded-lg px-3 py-2 transition-colors"
                   >
                     {item.image ? (
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/5">
+                      <span className="bg-surface flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md">
                         <img src={item.image} alt="" className="h-full w-full object-contain" />
                       </span>
                     ) : (
@@ -440,10 +440,10 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
                   <Link
                     key={item.id}
                     href={`/wishlists/${item.wishlist.id}`}
-                    className="border-border bg-surface hover:border-border-hover flex flex-col gap-2 rounded-xl border p-3 transition-all hover:shadow-md hover:shadow-black/10"
+                    className="border-border bg-surface hover:border-border-hover flex flex-col gap-2 rounded-md border p-3 transition-all hover:shadow-md hover:shadow-black/10"
                   >
                     {item.image ? (
-                      <span className="flex h-20 items-center justify-center overflow-hidden rounded-lg bg-white/5">
+                      <span className="bg-surface flex h-20 items-center justify-center overflow-hidden rounded-md">
                         <img src={item.image} alt="" className="h-full w-full object-contain" />
                       </span>
                     ) : (
@@ -491,7 +491,7 @@ function StatCard({
   return (
     <Card className="hover-lift">
       <CardContent className="flex items-center gap-4 p-5">
-        <span className="bg-surface text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+        <span className="bg-surface text-muted-foreground flex h-10 w-10 shrink-0 items-center justify-center rounded-md">
           {icon}
         </span>
         <div className="flex flex-col gap-0.5">

@@ -19,7 +19,7 @@ export function RegisterForm({ method }: RegisterFormProps) {
   return (
     <form
       action={formAction}
-      className="border-border bg-card flex flex-col gap-5 rounded-2xl border p-8"
+      className="border-border bg-card flex flex-col gap-5 rounded-lg border p-8"
       noValidate
     >
       <input type="hidden" name="method" value={method} />

@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { ArrowLeft, ArrowUpRight, ExternalLink, Gift, Globe2 } from 'lucide-react';
 import { siteConfig } from '@/lib/site-config';
 import { getPublicWishlistItem, type PublicWishlistItemDetail } from '@/lib/wishlists/public';
+import { Logo } from '@/components/ui/Logo';
 
 // Metadata and the page render in the same request, so this lookup and its
 // 404 guard are shared. The lookup itself is scoped to the list in the URL.
@@ -86,14 +87,8 @@ export default async function PublicWishlistItemPage({ params }: PageProps) {
     <div className="bg-background flex min-h-screen flex-col">
       <header className="border-border/80 bg-background/85 sticky top-0 z-10 border-b backdrop-blur">
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link
-            href="/"
-            className="text-foreground flex items-center gap-2 text-sm font-semibold tracking-tight"
-          >
-            <span className="bg-accent text-accent-foreground flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold">
-              D
-            </span>
-            {siteConfig.name}
+          <Link href="/" aria-label={`${siteConfig.name} home`}>
+            <Logo size="sm" />
           </Link>
           <Link
             href={wishlistPath}
@@ -121,7 +116,7 @@ export default async function PublicWishlistItemPage({ params }: PageProps) {
           <span className="text-foreground truncate">{item.title}</span>
         </nav>
 
-        <article className="border-border bg-surface overflow-hidden rounded-2xl border">
+        <article className="border-border bg-surface overflow-hidden rounded-lg border">
           <div className="grid grid-cols-1 md:grid-cols-2">
             <div className="border-border/70 bg-background/60 relative flex min-h-[16rem] items-center justify-center border-b p-6 md:border-r md:border-b-0">
               {item.image ? (
@@ -139,7 +134,7 @@ export default async function PublicWishlistItemPage({ params }: PageProps) {
 
             <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-8">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="border-accent/25 bg-accent/5 text-accent inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase">
+                <span className="border-accent/25 bg-accent/5 text-accent inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase">
                   <Globe2 className="h-3 w-3" aria-hidden />
                   Public item
                 </span>
@@ -217,7 +212,7 @@ export default async function PublicWishlistItemPage({ params }: PageProps) {
           </div>
         </article>
 
-        <section className="border-border bg-surface flex flex-col gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <section className="border-border bg-surface flex flex-col gap-4 rounded-lg border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
           <div className="min-w-0">
             <p className="text-muted-foreground text-xs">Part of a public wishlist</p>
             <Link

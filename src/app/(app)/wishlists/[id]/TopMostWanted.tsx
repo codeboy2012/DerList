@@ -58,7 +58,7 @@ export function TopMostWanted({ items, topPicks }: TopMostWantedProps) {
   const medals = ['🥇', '🥈', '🥉'];
 
   return (
-    <section className="via-card to-card rounded-2xl border border-yellow-500/20 bg-gradient-to-br from-yellow-500/5 p-5">
+    <section className="via-card to-card rounded-lg border border-yellow-500/20 bg-gradient-to-br from-yellow-500/5 p-5">
       <div className="mb-4 flex items-center gap-2.5">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-yellow-500/10">
           <Trophy className="h-4 w-4 text-yellow-400" />
@@ -80,7 +80,7 @@ export function TopMostWanted({ items, topPicks }: TopMostWantedProps) {
         {top3.map((item, index) => (
           <div
             key={item.id}
-            className="border-border/50 bg-background/50 hover:border-border flex items-center gap-3 rounded-xl border px-4 py-3 transition-colors"
+            className="border-border/50 bg-background/50 hover:border-border flex items-center gap-3 rounded-md border px-4 py-3 transition-colors"
           >
             {/* Medal / Rank */}
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-yellow-500/10 text-lg">

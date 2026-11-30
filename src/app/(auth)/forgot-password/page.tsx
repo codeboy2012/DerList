@@ -35,7 +35,7 @@ export default function ForgotPasswordPage() {
         {emailConfigured ? (
           <ForgotPasswordForm />
         ) : (
-          <div className="border-border bg-card flex flex-col gap-4 rounded-2xl border p-8 text-center">
+          <div className="border-border bg-card flex flex-col gap-4 rounded-lg border p-8 text-center">
             <p className="text-muted-foreground text-sm leading-relaxed">
               This DerList instance has no email delivery configured, so it cannot send reset links.
               Ask the person who runs this instance to reset your password from the admin panel.

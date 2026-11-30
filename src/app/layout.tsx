@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Geist_Mono, Instrument_Serif, Manrope } from 'next/font/google';
 import { PREFERENCES_BOOT_SCRIPT } from '@/lib/preferences/local-settings';
 import { siteConfig } from '@/lib/site-config';
 import { CommandPalette } from '@/components/ui/CommandPalette';
@@ -7,9 +7,16 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { PreferencesProvider } from '@/components/preferences/PreferencesProvider';
 import './globals.css';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const manrope = Manrope({
+  variable: '--font-manrope',
   subsets: ['latin'],
+  display: 'swap',
+});
+
+const instrumentSerif = Instrument_Serif({
+  variable: '--font-instrument-serif',
+  subsets: ['latin'],
+  weight: '400',
   display: 'swap',
 });
 
@@ -69,8 +76,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#3b82f6',
-  colorScheme: 'dark',
+  themeColor: '#f3efe6',
+  colorScheme: 'light dark',
   width: 'device-width',
   initialScale: 1,
 };
@@ -79,8 +86,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      data-theme="dark"
-      className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      data-theme="light"
+      className={`${manrope.variable} ${instrumentSerif.variable} ${geistMono.variable} antialiased`}
       suppressHydrationWarning
     >
       <head>

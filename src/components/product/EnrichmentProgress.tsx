@@ -204,7 +204,7 @@ export function EnrichmentProgress({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="border-border bg-card flex max-h-[75vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border shadow-2xl">
+      <div className="border-border bg-card flex max-h-[75vh] w-full max-w-md flex-col overflow-hidden rounded-lg border shadow-2xl">
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between px-5 pt-5 pb-2">
           <div className="flex items-center gap-2.5">

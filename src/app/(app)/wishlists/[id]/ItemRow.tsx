@@ -112,7 +112,7 @@ export function ItemRow({
   return (
     <div className="flex flex-col gap-2">
       <article
-        className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 ${
+        className={`group relative overflow-hidden rounded-lg border transition-all duration-300 ${
           item.purchased
             ? 'border-border/40 bg-card/50 opacity-75'
             : 'border-border bg-card hover:border-border-hover hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/10'

@@ -258,7 +258,7 @@ export default async function ArchivedProductDetailPage({ params, searchParams }
       </div>
 
       {/* ─── Read-only notice ─── */}
-      <div className="border-warning/25 bg-warning/5 flex items-start gap-3 rounded-xl border px-4 py-3">
+      <div className="border-warning/25 bg-warning/5 flex items-start gap-3 rounded-md border px-4 py-3">
         <Lock className="text-warning mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <div className="flex flex-col gap-0.5">
           <p className="text-foreground text-sm font-medium">
@@ -276,7 +276,7 @@ export default async function ArchivedProductDetailPage({ params, searchParams }
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
         <div className="flex shrink-0 flex-col gap-3">
           {primaryImage ? (
-            <div className="border-border bg-surface flex h-64 w-full items-center justify-center overflow-hidden rounded-xl border lg:h-72 lg:w-72">
+            <div className="border-border bg-surface flex h-64 w-full items-center justify-center overflow-hidden rounded-md border lg:h-72 lg:w-72">
               <img
                 src={primaryImage}
                 alt={item.title}
@@ -284,7 +284,7 @@ export default async function ArchivedProductDetailPage({ params, searchParams }
               />
             </div>
           ) : (
-            <div className="border-border bg-surface flex h-64 w-full items-center justify-center rounded-xl border lg:h-72 lg:w-72">
+            <div className="border-border bg-surface flex h-64 w-full items-center justify-center rounded-md border lg:h-72 lg:w-72">
               <Package className="text-muted-foreground/30 h-16 w-16" aria-hidden />
             </div>
           )}

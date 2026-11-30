@@ -100,9 +100,7 @@ export function RoadmapSection() {
 
           {phases.map((phase, i) => (
             <AnimatedSection key={phase.statusLabel} variant="fade-up" delay={80 + i * 100}>
-              <div
-                className={`relative flex h-full flex-col rounded-2xl border p-6 ${phase.color}`}
-              >
+              <div className={`relative flex h-full flex-col rounded-lg border p-6 ${phase.color}`}>
                 {/* Phase indicator */}
                 <div className="mb-4 flex items-center gap-3">
                   <span

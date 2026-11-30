@@ -74,8 +74,8 @@ export default function SecurityPage() {
           <div className="grid gap-6 md:grid-cols-2">
             {practices.map((p, i) => (
               <AnimatedSection key={p.title} variant="fade-up" delay={80 + i * 60}>
-                <div className="border-border bg-card flex gap-4 rounded-2xl border p-6">
-                  <span className="bg-accent/10 text-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+                <div className="border-border bg-card flex gap-4 rounded-lg border p-6">
+                  <span className="bg-accent/10 text-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-md">
                     <p.icon className="h-5 w-5" />
                   </span>
                   <div>

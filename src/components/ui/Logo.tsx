@@ -25,12 +25,12 @@ export function Logo({ size = 'md', className, showText = true }: LogoProps) {
       <img
         src="/icons/icon.png"
         alt="DerList"
-        className={cn('rounded-lg', sizes[size])}
+        className={cn('rounded-sm', sizes[size])}
         width={size === 'lg' ? 48 : size === 'md' ? 32 : 24}
         height={size === 'lg' ? 48 : size === 'md' ? 32 : 24}
       />
       {showText && (
-        <span className="text-sm font-semibold tracking-tight text-foreground">
+        <span className="text-foreground font-display text-lg leading-none tracking-tight">
           DerList
         </span>
       )}

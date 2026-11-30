@@ -10,6 +10,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { getImagePreferences, removeImageBackground } from '@/lib/images/processing';
 import { prisma } from '@/lib/prisma';
 import { normalizeCategoryName, resolveCategoryId } from '@/lib/services/wishlist-categories';
 
@@ -236,11 +237,20 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   // Build the native column update
   const data: Record<string, unknown> = {};
+  const imagePreferences = await getImagePreferences(user.id);
 
   if (body.title !== undefined) data.title = body.title.trim();
   if (body.description !== undefined) data.description = body.description || null;
   if (body.url !== undefined) data.url = body.url || null;
-  if (body.image !== undefined) data.image = body.image || null;
+  if (body.image !== undefined) {
+    const nextImage = body.image || null;
+    // Process a new image only; re-saving an item must not send the already
+    // stored image through the service again.
+    data.image =
+      imagePreferences.autoRemoveBackground && nextImage && nextImage !== item.image
+        ? ((await removeImageBackground(nextImage, user.id)) ?? nextImage)
+        : nextImage;
+  }
   if (body.brand !== undefined) data.brand = body.brand || null;
   if (body.retailer !== undefined) data.retailer = body.retailer || null;
   if (body.currentPrice !== undefined) data.currentPrice = parseDecimal(body.currentPrice);
@@ -284,6 +294,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     typeof body.metadata === 'object' &&
     !Array.isArray(body.metadata)
   ) {
+    if (imagePreferences.mainImageOnly) {
+      body.metadata.images = [];
+      body.metadata.primaryImageIndex = 0;
+    }
+
     data.metadata = JSON.stringify({
       ...parseMetadataRecord(item.metadata),
       ...body.metadata,

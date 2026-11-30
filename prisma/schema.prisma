@@ -51,6 +51,15 @@ model User {
   /// URL to the user's avatar image. Nullable — not every user uploads one.
   avatarUrl String?
 
+  /// Send each product's primary image through the background-removal service
+  /// before it is saved. The service is optional; the original is kept when
+  /// removal is unavailable.
+  autoRemoveBackground Boolean @default(false)
+
+  /// Keep only the primary product image. Additional images (gallery/metadata)
+  /// are discarded on save, while the primary image stays intact.
+  mainImageOnly Boolean @default(false)
+
   /// Permission level for this user.
   role Role @default(USER)
 

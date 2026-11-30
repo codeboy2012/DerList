@@ -17,7 +17,7 @@ export function ForgotPasswordForm() {
     return (
       <div
         role="status"
-        className="border-success/30 bg-success/5 text-success flex flex-col items-center gap-3 rounded-2xl border p-8 text-center text-sm"
+        className="border-success/30 bg-success/5 text-success flex flex-col items-center gap-3 rounded-lg border p-8 text-center text-sm"
       >
         <CheckCircle2 className="h-6 w-6" aria-hidden />
         <p>
@@ -34,7 +34,7 @@ export function ForgotPasswordForm() {
   return (
     <form
       action={formAction}
-      className="border-border bg-card flex flex-col gap-5 rounded-2xl border p-8"
+      className="border-border bg-card flex flex-col gap-5 rounded-lg border p-8"
       noValidate
     >
       {state.error && (

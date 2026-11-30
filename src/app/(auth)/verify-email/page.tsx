@@ -40,7 +40,7 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
         {valid && token ? (
           <form
             action={verifyEmailAction}
-            className="border-border bg-card flex flex-col gap-4 rounded-2xl border p-8 text-center"
+            className="border-border bg-card flex flex-col gap-4 rounded-lg border p-8 text-center"
           >
             <input type="hidden" name="token" value={token} />
             <p className="text-muted-foreground text-sm">
@@ -52,7 +52,7 @@ export default async function VerifyEmailPage({ searchParams }: VerifyEmailPageP
             </Button>
           </form>
         ) : (
-          <div className="border-border bg-card flex flex-col items-center gap-4 rounded-2xl border p-8 text-center">
+          <div className="border-border bg-card flex flex-col items-center gap-4 rounded-lg border p-8 text-center">
             <p className="text-muted-foreground text-sm">
               Sign in and request a new verification email from your account settings.
             </p>

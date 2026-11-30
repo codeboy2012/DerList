@@ -106,7 +106,7 @@ export default function RoadmapPage() {
           <div className="flex flex-col gap-8">
             {phases.map((phase, i) => (
               <AnimatedSection key={phase.status} variant="fade-up" delay={i * 100}>
-                <div className={`rounded-2xl border p-6 sm:p-8 ${phase.color}`}>
+                <div className={`rounded-lg border p-6 sm:p-8 ${phase.color}`}>
                   <div className="mb-5 flex items-center gap-3">
                     <span
                       className={`bg-card ring-border flex h-9 w-9 items-center justify-center rounded-lg ring-1 ${phase.iconColor}`}

@@ -176,7 +176,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         {/* Image */}
         <div className="flex shrink-0 flex-col gap-3">
           {product.image ? (
-            <div className="border-border bg-surface flex h-64 w-full items-center justify-center overflow-hidden rounded-xl border lg:h-72 lg:w-72">
+            <div className="border-border bg-surface flex h-64 w-full items-center justify-center overflow-hidden rounded-md border lg:h-72 lg:w-72">
               <img
                 src={product.image}
                 alt={product.title}
@@ -184,7 +184,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
               />
             </div>
           ) : (
-            <div className="border-border bg-surface flex h-64 w-full items-center justify-center rounded-xl border lg:h-72 lg:w-72">
+            <div className="border-border bg-surface flex h-64 w-full items-center justify-center rounded-md border lg:h-72 lg:w-72">
               <Package className="text-muted-foreground/30 h-16 w-16" />
             </div>
           )}

@@ -86,7 +86,7 @@ export default function StatusPage() {
               const config = statusConfig[service.status];
               return (
                 <AnimatedSection key={service.name} variant="fade-up" delay={i * 40}>
-                  <div className="border-border bg-card flex items-center justify-between rounded-xl border px-5 py-4">
+                  <div className="border-border bg-card flex items-center justify-between rounded-md border px-5 py-4">
                     <div className="flex flex-col gap-0.5">
                       <span className="text-foreground text-sm font-medium">{service.name}</span>
                       <span className="text-muted-foreground text-xs">{service.description}</span>

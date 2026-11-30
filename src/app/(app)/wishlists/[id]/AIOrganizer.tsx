@@ -132,7 +132,7 @@ export function AIOrganizer({ wishlistId, itemCount }: AIOrganizerProps) {
                 AI analyzed your {itemCount} items and found the following improvements:
               </p>
 
-              <div className="border-border bg-surface/30 space-y-2 rounded-xl border p-4">
+              <div className="border-border bg-surface/30 space-y-2 rounded-md border p-4">
                 {result.duplicates > 0 && (
                   <ResultRow label={`${result.duplicates} duplicate items`} />
                 )}

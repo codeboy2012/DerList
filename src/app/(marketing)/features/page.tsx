@@ -62,14 +62,14 @@ const features = [
   },
   {
     icon: Share2,
-    title: 'Private by Design',
+    title: 'Private by Default',
     color: 'text-pink-400',
     bg: 'bg-pink-500/10',
     description:
-      'Collections are never public. There are no share links, public profiles or product catalogues, and every query is scoped to the signed-in account — including uploaded images.',
+      'Every collection starts private. Publish one when you choose, and visitors get a read-only page without editing controls or account details. There is no public catalogue of users or lists.',
     bullets: [
-      'No public pages',
-      'No share links',
+      'Private until published',
+      'Read-only public lists',
       'Owner-scoped uploads',
       'No cross-account search',
     ],
@@ -144,10 +144,10 @@ export default function FeaturesPage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {features.map((f, i) => (
               <AnimatedSection key={f.title} variant="fade-up" delay={80 + (i % 3) * 60}>
-                <article className="group border-border bg-card hover:border-border-hover hover:bg-card-hover hover-lift flex h-full flex-col gap-4 rounded-2xl border p-6 transition-all duration-300">
+                <article className="group border-border bg-card hover:border-border-hover hover:bg-card-hover hover-lift flex h-full flex-col gap-4 rounded-lg border p-6 transition-all duration-300">
                   <div className="flex items-center gap-3">
                     <span
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl ${f.bg} ring-1 ring-white/5`}
+                      className={`flex h-10 w-10 items-center justify-center rounded-md ${f.bg} ring-1 ring-white/5`}
                     >
                       <f.icon className={`h-5 w-5 ${f.color}`} />
                     </span>

@@ -57,7 +57,7 @@ export function AppearanceSettings() {
                   aria-checked={active}
                   onClick={() => setPreference('theme', option.value)}
                   className={cn(
-                    'flex items-center gap-2 rounded-xl border px-3 py-3 text-sm font-medium transition-colors',
+                    'flex items-center gap-2 rounded-md border px-3 py-3 text-sm font-medium transition-colors',
                     active
                       ? 'border-accent/40 bg-accent/10 text-accent'
                       : 'border-border bg-surface text-muted-foreground hover:border-border-hover hover:text-foreground'
@@ -128,7 +128,7 @@ export function AppearanceSettings() {
                   aria-checked={active}
                   onClick={() => setPreference('glass', option.value)}
                   className={cn(
-                    'flex flex-col items-start gap-0.5 rounded-xl border px-3 py-3 text-left transition-colors',
+                    'flex flex-col items-start gap-0.5 rounded-md border px-3 py-3 text-left transition-colors',
                     active
                       ? 'border-accent/40 bg-accent/10'
                       : 'border-border bg-surface hover:border-border-hover'

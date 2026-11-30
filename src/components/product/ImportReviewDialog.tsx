@@ -286,7 +286,7 @@ function FolderSuggestionCard({
       </div>
 
       {/* Suggested folder preview */}
-      <div className="border-border bg-card rounded-xl border p-4">
+      <div className="border-border bg-card rounded-md border p-4">
         <div className="flex items-center gap-3">
           <span className="text-2xl">{suggestion.icon}</span>
           <div>

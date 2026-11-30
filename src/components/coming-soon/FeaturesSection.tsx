@@ -70,12 +70,12 @@ const features = [
   },
   {
     icon: Share2,
-    title: 'Private by Design',
+    title: 'Private by Default',
     description:
-      'Every collection is private to your account. There are no public wishlist pages, share links or catalogues, and no other account can search or open your products.',
+      'Every collection starts private. Publish one when you choose and visitors get a read-only page with no editing controls or account details.',
     highlights: [
-      'No public pages',
-      'No share links',
+      'Private until published',
+      'Read-only public pages',
       'Owner-only uploads',
       'No cross-account search',
     ],
@@ -151,7 +151,7 @@ export function FeaturesSection() {
               delay={80 + (i % 3) * 80}
               threshold={0.05}
             >
-              <article className="group border-border bg-card hover:border-border/60 relative flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/20">
+              <article className="group border-border bg-card hover:border-border/60 relative flex h-full flex-col overflow-hidden rounded-lg border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-black/20">
                 {/* Gradient wash */}
                 <div
                   aria-hidden
@@ -162,7 +162,7 @@ export function FeaturesSection() {
                   {/* Icon */}
                   <span
                     aria-hidden
-                    className={`inline-flex h-11 w-11 items-center justify-center rounded-xl ${feature.iconBg} ring-1 ring-white/5`}
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-md ${feature.iconBg} ring-1 ring-white/5`}
                   >
                     <feature.icon className={`h-5 w-5 ${feature.iconColor}`} />
                   </span>

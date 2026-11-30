@@ -517,7 +517,7 @@ function WishlistStats({
   const retailers = [...new Set(items.map((i) => i.retailer).filter(Boolean))] as string[];
 
   return (
-    <div className="border-border bg-card grid gap-3 rounded-xl border p-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="border-border bg-card grid gap-3 rounded-md border p-4 sm:grid-cols-2 lg:grid-cols-5">
       <StatCell label="Items" value={String(totalItems)} />
       <StatCell label="Value" value={totalValue > 0 ? `$${totalValue.toFixed(2)}` : '—'} />
       <StatCell label="Purchased" value={String(purchasedCount)} accent="text-success" />

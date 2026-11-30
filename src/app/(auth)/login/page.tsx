@@ -44,22 +44,26 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const passwordRecoveryEnabled = isEmailConfigured();
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center px-4 py-12">
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-        <div className="absolute -top-40 -left-40 h-[600px] w-[600px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.08)_0%,transparent_60%)] blur-3xl" />
-        <div className="absolute -right-40 bottom-0 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.06)_0%,transparent_60%)] blur-3xl" />
-      </div>
+    <div className="border-border bg-background flex min-h-svh flex-col items-center justify-center border-b px-4 py-12">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10 opacity-40"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 88px)',
+        }}
+      />
 
       <div className="animate-fade-up w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <Link href="/" className="mb-5" aria-label="DerList home">
             <LogoIcon size="lg" />
           </Link>
-          <span className="border-accent/30 bg-accent/5 text-accent mb-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-medium tracking-wide uppercase">
+          <span className="border-accent/30 bg-accent/5 text-accent mb-3 inline-flex items-center gap-2 rounded-sm border px-3 py-1 font-mono text-[10px] font-medium tracking-[0.14em] uppercase">
             <span aria-hidden className="bg-accent h-1.5 w-1.5 rounded-full" />
             Open Beta
           </span>
-          <h1 className="text-foreground text-2xl font-bold tracking-tight">Welcome back</h1>
+          <h1 className="text-foreground text-4xl leading-none">Welcome back</h1>
           <p className="text-muted-foreground mt-1.5 text-sm">
             Sign in to your {siteConfig.name} account
           </p>
@@ -68,7 +72,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         {params.verified === '1' && (
           <div
             role="status"
-            className="border-success/30 bg-success/5 text-success mb-5 rounded-xl border px-4 py-3 text-xs"
+            className="border-success/30 bg-success/5 text-success mb-5 rounded-md border px-4 py-3 text-xs"
           >
             Your email address is verified. You can sign in now.
           </div>
@@ -77,7 +81,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         {oauthError && (
           <div
             role="alert"
-            className="border-danger/20 bg-danger/5 text-danger mb-5 rounded-xl border px-4 py-3 text-xs"
+            className="border-danger/20 bg-danger/5 text-danger mb-5 rounded-md border px-4 py-3 text-xs"
           >
             {oauthError}
           </div>

@@ -1,5 +1,5 @@
-import { cn } from '@/utils/cn';
 import { type ReactNode } from 'react';
+import { cn } from '@/utils/cn';
 
 export interface EmptyStateProps {
   /** Icon or illustration. */
@@ -36,25 +36,25 @@ export function EmptyState({
     <div
       role="status"
       className={cn(
-        'flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border text-center animate-fade-up',
+        'border-border animate-fade-up flex flex-col items-center justify-center gap-4 rounded-lg border border-dashed text-center',
         paddings[size],
-        className,
+        className
       )}
     >
       {icon && (
-        <div className={cn(
-          'flex items-center justify-center rounded-2xl bg-surface/80 text-muted-foreground/40',
-          iconSizes[size],
-        )}>
+        <div
+          className={cn(
+            'bg-surface/80 text-muted-foreground/40 flex items-center justify-center rounded-lg',
+            iconSizes[size]
+          )}
+        >
           {icon}
         </div>
       )}
       <div className="flex flex-col gap-1">
-        <h3 className={cn('font-semibold text-foreground', titleSizes[size])}>
-          {title}
-        </h3>
+        <h3 className={cn('text-foreground font-semibold', titleSizes[size])}>{title}</h3>
         {description && (
-          <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
+          <p className="text-muted-foreground mx-auto max-w-xs text-sm leading-relaxed">
             {description}
           </p>
         )}

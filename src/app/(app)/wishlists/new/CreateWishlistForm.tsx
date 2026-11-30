@@ -58,7 +58,7 @@ export function CreateWishlistForm() {
         )}
       </div>
 
-      {/* Collections are always private — no sharing controls exist by design. */}
+      {/* New collections start private; visibility can be changed after creation. */}
       <input type="hidden" name="visibility" value="PRIVATE" />
 
       <div className="flex flex-col gap-1.5">
@@ -77,7 +77,7 @@ export function CreateWishlistForm() {
           Color (optional)
         </label>
         <div className="flex items-center gap-3">
-          <Input id="wl-color" name="color" placeholder="#3b82f6" className="max-w-40" />
+          <Input id="wl-color" name="color" placeholder="#c74a1b" className="max-w-40" />
           <span className="text-muted-foreground text-xs">Hex color for theming</span>
         </div>
         {state.fieldErrors?.color && (

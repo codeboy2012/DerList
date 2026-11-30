@@ -1,9 +1,9 @@
-import { AnimatedSection } from '@/components/coming-soon/AnimatedSection';
+import { Ban, Check } from 'lucide-react';
+import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
 import { Container } from '@/components/ui/Container';
 import { Section } from '@/components/ui/Section';
-import { siteConfig } from '@/lib/site-config';
-import { Ban, Check } from 'lucide-react';
+import { AnimatedSection } from '@/components/coming-soon/AnimatedSection';
 
 /**
  * Comparison data sourced from the README "Why DerList?" section.
@@ -36,7 +36,7 @@ const derListAdvantages = [
  */
 export function WhyDerListSection() {
   return (
-    <Section id="why" className="border-t border-border">
+    <Section id="why" className="border-border border-t">
       <Container>
         <div className="mx-auto max-w-2xl text-center">
           <AnimatedSection variant="fade-up">
@@ -45,14 +45,14 @@ export function WhyDerListSection() {
             </Badge>
           </AnimatedSection>
           <AnimatedSection variant="fade-up" delay={80}>
-            <h2 className="text-balance text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+            <h2 className="text-foreground text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
               The problems with everyone else.
             </h2>
           </AnimatedSection>
           <AnimatedSection variant="fade-up" delay={160}>
-            <p className="mt-4 max-w-xl mx-auto text-lg text-muted-foreground">
-              There are plenty of wishlist apps, shopping trackers, and PC builders —
-              but almost all of them share the same limitations.
+            <p className="text-muted-foreground mx-auto mt-4 max-w-xl text-lg">
+              There are plenty of wishlist apps, shopping trackers, and PC builders — but almost all
+              of them share the same limitations.
             </p>
           </AnimatedSection>
         </div>
@@ -61,21 +61,21 @@ export function WhyDerListSection() {
         <div className="mt-14 grid gap-6 md:grid-cols-2">
           {/* Others */}
           <AnimatedSection variant="fade-left" delay={100}>
-            <div className="h-full rounded-2xl border border-border bg-card p-8">
-              <h3 className="text-sm font-semibold tracking-widest text-danger uppercase">
+            <div className="border-border bg-card h-full rounded-lg border p-8">
+              <h3 className="text-danger text-sm font-semibold tracking-widest uppercase">
                 Existing tools
               </h3>
               <ul className="mt-6 space-y-4">
                 {problems.map((problem) => (
                   <li
                     key={problem}
-                    className="flex items-center gap-3 text-sm text-muted-foreground"
+                    className="text-muted-foreground flex items-center gap-3 text-sm"
                   >
                     <span
                       aria-hidden
-                      className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-danger/10"
+                      className="bg-danger/10 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full"
                     >
-                      <Ban className="h-3 w-3 text-danger" />
+                      <Ban className="text-danger h-3 w-3" />
                     </span>
                     {problem}
                   </li>
@@ -86,21 +86,18 @@ export function WhyDerListSection() {
 
           {/* DerList */}
           <AnimatedSection variant="fade-right" delay={100}>
-            <div className="h-full rounded-2xl border border-accent/30 bg-accent/[0.03] p-8 ring-1 ring-accent/10">
-              <h3 className="text-sm font-semibold tracking-widest text-accent uppercase">
+            <div className="border-accent/30 bg-accent/[0.03] ring-accent/10 h-full rounded-lg border p-8 ring-1">
+              <h3 className="text-accent text-sm font-semibold tracking-widest uppercase">
                 {siteConfig.name}
               </h3>
               <ul className="mt-6 space-y-4">
                 {derListAdvantages.map((advantage) => (
-                  <li
-                    key={advantage}
-                    className="flex items-center gap-3 text-sm text-foreground"
-                  >
+                  <li key={advantage} className="text-foreground flex items-center gap-3 text-sm">
                     <span
                       aria-hidden
-                      className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-success/10"
+                      className="bg-success/10 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full"
                     >
-                      <Check className="h-3 w-3 text-success" />
+                      <Check className="text-success h-3 w-3" />
                     </span>
                     {advantage}
                   </li>
@@ -113,8 +110,9 @@ export function WhyDerListSection() {
         {/* Philosophy callout */}
         <AnimatedSection variant="fade-up" delay={200}>
           <div className="mx-auto mt-14 max-w-2xl text-center">
-            <blockquote className="text-lg font-medium italic text-foreground">
-              &ldquo;Powerful software should be free, beautiful, open, and accessible to everyone.&rdquo;
+            <blockquote className="text-foreground text-lg font-medium italic">
+              &ldquo;Powerful software should be free, beautiful, open, and accessible to
+              everyone.&rdquo;
             </blockquote>
           </div>
         </AnimatedSection>

@@ -86,7 +86,7 @@ export default async function SharedWishlistPage({ params }: PageProps) {
       </div>
 
       {wishlist.items.length === 0 ? (
-        <div className="border-border bg-surface flex flex-col items-center gap-3 rounded-xl border px-4 py-16 text-center">
+        <div className="border-border bg-surface flex flex-col items-center gap-3 rounded-md border px-4 py-16 text-center">
           <Gift className="text-muted-foreground/40 h-10 w-10" aria-hidden />
           <p className="text-muted-foreground text-sm">This shared list is empty right now.</p>
         </div>
@@ -102,7 +102,7 @@ export default async function SharedWishlistPage({ params }: PageProps) {
             return (
               <li
                 key={item.id}
-                className="border-border bg-surface flex items-center gap-4 rounded-xl border p-3 sm:p-4"
+                className="border-border bg-surface flex items-center gap-4 rounded-md border p-3 sm:p-4"
               >
                 {image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- shared view renders arbitrary retailer images without the Next image proxy.

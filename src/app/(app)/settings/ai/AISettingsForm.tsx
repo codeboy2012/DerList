@@ -96,7 +96,7 @@ export function AISettingsForm({ permissions: initialPermissions }: Props) {
       {/* Wishlist Access */}
       <Card className="p-6">
         <div className="mb-5 flex items-center gap-3">
-          <div className="bg-accent/10 flex h-10 w-10 items-center justify-center rounded-xl">
+          <div className="bg-accent/10 flex h-10 w-10 items-center justify-center rounded-md">
             <Shield className="text-accent h-5 w-5" />
           </div>
           <div>
@@ -113,7 +113,7 @@ export function AISettingsForm({ permissions: initialPermissions }: Props) {
             return (
               <label
                 key={item.key}
-                className="border-border hover:bg-surface/50 flex cursor-pointer items-center gap-4 rounded-xl border p-4 transition-colors"
+                className="border-border hover:bg-surface/50 flex cursor-pointer items-center gap-4 rounded-md border p-4 transition-colors"
               >
                 <div className="flex-1">
                   <span className="text-sm font-medium">{item.label}</span>

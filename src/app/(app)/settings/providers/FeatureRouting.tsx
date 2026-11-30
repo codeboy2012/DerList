@@ -112,7 +112,7 @@ export function FeatureRouting({ routing, providers }: FeatureRoutingProps) {
   };
 
   return (
-    <div className="border-border bg-card space-y-4 rounded-xl border p-5">
+    <div className="border-border bg-card space-y-4 rounded-md border p-5">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold">Feature Routing</h2>

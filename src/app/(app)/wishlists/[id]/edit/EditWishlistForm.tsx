@@ -117,7 +117,7 @@ export function EditWishlistForm({ wishlist }: EditWishlistFormProps) {
           id="edit-color"
           name="color"
           defaultValue={wishlist.color ?? ''}
-          placeholder="#3b82f6"
+          placeholder="#c74a1b"
           className="max-w-40"
         />
       </div>

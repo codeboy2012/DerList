@@ -35,39 +35,40 @@ const footerLinks = [
 ];
 
 /**
- * Footer — full sitemap footer linking to every public page.
+ * Footer — an index page for the public site.
  */
 export function Footer() {
   return (
-    <footer className="border-border bg-surface/30 border-t">
-      <Container className="py-14">
-        <div className="grid gap-10 md:grid-cols-12">
-          {/* Brand block */}
-          <div className="md:col-span-4">
+    <footer className="border-border bg-background border-t">
+      <Container className="py-16">
+        <div className="grid gap-12 md:grid-cols-12">
+          <div className="md:col-span-5">
             <Logo size="sm" />
-            <p className="text-muted-foreground mt-4 max-w-xs text-sm leading-relaxed">
-              {siteConfig.description} Free forever. Open source forever.
+            <p className="text-muted-foreground mt-5 max-w-sm text-sm leading-relaxed">
+              {siteConfig.description}
             </p>
-            <div className="mt-4">
+            <p className="text-muted-foreground mt-4 font-mono text-[10px] tracking-[0.16em] uppercase">
+              Free forever · Open source forever
+            </p>
+            <div className="mt-6 flex items-center gap-3">
               <a
                 href={siteConfig.links.github}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="DerList on GitHub"
-                className="text-muted-foreground hover:bg-card-hover hover:text-foreground inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors"
+                className="border-border text-muted-foreground hover:border-border-hover hover:text-foreground inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors"
               >
-                <GithubIcon className="h-5 w-5" />
+                <GithubIcon className="h-4 w-4" />
               </a>
             </div>
           </div>
 
-          {/* Link groups */}
           {footerLinks.map((group) => (
             <div key={group.title} className="md:col-span-2">
-              <h3 className="text-foreground text-xs font-semibold tracking-wider uppercase">
+              <h3 className="text-muted-foreground font-mono text-[10px] tracking-[0.16em] uppercase">
                 {group.title}
               </h3>
-              <ul className="mt-3 space-y-2.5">
+              <ul className="mt-4 space-y-2.5">
                 {group.links.map((link) => (
                   <li key={link.href}>
                     {'external' in link && link.external ? (
@@ -75,14 +76,14 @@ export function Footer() {
                         href={link.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+                        className="text-foreground hover:text-accent text-sm transition-colors"
                       >
                         {link.label}
                       </a>
                     ) : (
                       <Link
                         href={link.href}
-                        className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+                        className="text-foreground hover:text-accent text-sm transition-colors"
                       >
                         {link.label}
                       </Link>
@@ -94,13 +95,12 @@ export function Footer() {
           ))}
         </div>
 
-        {/* Bottom bar */}
-        <div className="border-border mt-12 flex flex-col items-center justify-between gap-3 border-t pt-6 sm:flex-row">
-          <p className="text-muted-foreground text-xs">
-            &copy; {getCurrentYear()} {siteConfig.name} &middot; MIT Licensed &middot; Free Forever
+        <div className="border-border mt-14 flex flex-col items-start justify-between gap-3 border-t pt-6 sm:flex-row sm:items-center">
+          <p className="text-muted-foreground font-mono text-[10px] tracking-[0.08em] uppercase">
+            &copy; {getCurrentYear()} {siteConfig.name} · MIT Licensed
           </p>
-          <p className="text-muted-foreground text-xs">
-            Built with Next.js, Tailwind CSS &amp; TypeScript.
+          <p className="text-muted-foreground font-mono text-[10px] tracking-[0.08em] uppercase">
+            Next.js / Tailwind / TypeScript
           </p>
         </div>
       </Container>

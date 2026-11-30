@@ -249,7 +249,7 @@ export function CommandPalette() {
         <div
           role="dialog"
           aria-label="Command palette"
-          className="border-border bg-card overflow-hidden rounded-xl border shadow-2xl"
+          className="border-border bg-card overflow-hidden rounded-md border shadow-2xl"
         >
           {/* Input */}
           <div className="border-border flex items-center gap-3 border-b px-4 py-3">

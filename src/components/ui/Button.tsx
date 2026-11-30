@@ -1,7 +1,7 @@
-import { Slot } from '@/components/ui/Slot';
-import { cn } from '@/utils/cn';
-import { cva, type VariantProps } from 'class-variance-authority';
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { cn } from '@/utils/cn';
+import { Slot } from '@/components/ui/Slot';
 
 /**
  * Button is the primary call-to-action primitive.
@@ -22,9 +22,9 @@ const buttonVariants = cva(
     // Layout
     'inline-flex items-center justify-center gap-2 whitespace-nowrap',
     // Typography
-    'text-sm font-medium',
+    'text-[13px] font-semibold tracking-wide',
     // Shape
-    'rounded-lg',
+    'rounded-md',
     // Interaction
     'transition-colors',
     // Disabled
@@ -35,21 +35,19 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary:
-          'bg-accent text-accent-foreground hover:bg-accent/90 active:bg-accent/80',
+        primary: 'bg-accent text-accent-foreground hover:bg-accent-hover active:translate-y-px',
         secondary:
-          'bg-surface text-foreground border border-border hover:bg-card hover:border-border/80',
+          'bg-card text-foreground border border-border hover:border-border-hover hover:bg-card-hover',
         ghost: 'text-foreground hover:bg-surface',
         outline:
-          'border border-border bg-transparent text-foreground hover:bg-surface',
-        danger:
-          'bg-danger text-white hover:bg-danger/90 active:bg-danger/80',
+          'border border-border bg-transparent text-foreground hover:border-border-hover hover:bg-surface',
+        danger: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80',
         link: 'text-accent underline-offset-4 hover:underline',
       },
       size: {
-        sm: 'h-8 px-3',
+        sm: 'h-8 px-3 text-xs',
         md: 'h-10 px-4',
-        lg: 'h-11 px-6 text-base',
+        lg: 'h-12 px-7 text-sm',
         icon: 'h-10 w-10 p-0',
       },
     },
@@ -57,12 +55,11 @@ const buttonVariants = cva(
       variant: 'primary',
       size: 'md',
     },
-  },
+  }
 );
 
 export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   /** Render the child element as the button, ignoring the default <button>. */
   asChild?: boolean;
 }
@@ -79,7 +76,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
       />
     );
-  },
+  }
 );
 Button.displayName = 'Button';
 

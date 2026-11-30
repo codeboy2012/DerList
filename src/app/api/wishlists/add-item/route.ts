@@ -7,6 +7,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
+import { applyImagePreferences } from '@/lib/images/processing';
 import { prisma } from '@/lib/prisma';
 
 export async function POST(request: Request) {
@@ -79,6 +80,12 @@ export async function POST(request: Request) {
   });
   const position = (lastItem?.position ?? -1) + 1;
 
+  // Apply the account's product-image preferences to the primary image.
+  const preparedImages = await applyImagePreferences({
+    userId: user.id,
+    image: (body.image as string) || null,
+  });
+
   // Create the wishlist item
   await prisma.wishlistItem.create({
     data: {
@@ -87,7 +94,7 @@ export async function POST(request: Request) {
       title: title.trim(),
       description: (body.description as string) || null,
       url: (body.url as string) || null,
-      image: (body.image as string) || null,
+      image: preparedImages.image,
       brand: (body.brand as string) || null,
       retailer: (body.retailer as string) || null,
       currentPrice: body.currentPrice != null ? Number(body.currentPrice) : null,

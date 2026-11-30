@@ -21,7 +21,7 @@ export function ImportUnavailableTab({ kind, onSwitchTab }: ImportUnavailableTab
 
   return (
     <div className="space-y-4">
-      <div className="border-border rounded-xl border border-dashed p-6">
+      <div className="border-border rounded-md border border-dashed p-6">
         <div className="bg-surface mx-auto flex h-10 w-10 items-center justify-center rounded-lg">
           {isWebsite ? (
             <Code2 className="text-muted-foreground h-5 w-5" />

@@ -235,7 +235,7 @@ function PickSlot({
   return (
     <div
       className={cn(
-        'relative flex flex-col items-center gap-2 rounded-xl border p-4 text-center transition-colors',
+        'relative flex flex-col items-center gap-2 rounded-md border p-4 text-center transition-colors',
         item ? 'border-accent/30 bg-accent/5' : 'border-border border-dashed'
       )}
     >

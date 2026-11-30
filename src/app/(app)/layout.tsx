@@ -1,7 +1,5 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { requireUser } from '@/lib/auth';
-import { Logo } from '@/components/ui/Logo';
 import { AppNav } from './AppNav';
 
 interface AppLayoutProps {
@@ -9,39 +7,19 @@ interface AppLayoutProps {
 }
 
 /**
- * App layout — wraps all authenticated user pages.
- * Premium sidebar + header design inspired by Linear/Vercel.
+ * App layout — the collector's desk.
+ *
+ * Top navigation spans the page; content is constrained to a readable column.
  */
 export default async function AppLayout({ children }: AppLayoutProps) {
   const user = await requireUser();
 
   return (
-    <div className="flex min-h-svh">
-      {/* Sidebar */}
+    <div className="bg-background flex min-h-svh flex-col">
       <AppNav user={user} />
-
-      {/* Main content area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar */}
-        <header className="glass border-border sticky top-0 z-20 flex h-14 items-center justify-between border-b px-6">
-          <div className="flex items-center gap-2 md:hidden">
-            {/* Space for hamburger button (positioned fixed in AppNav) */}
-            <div className="w-8" />
-            <Link href="/dashboard">
-              <Logo size="sm" />
-            </Link>
-          </div>
-          <div className="hidden md:block" />
-          <div className="flex items-center gap-3">
-            <span className="bg-accent/10 text-accent flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium">
-              {user.displayName.charAt(0).toUpperCase()}
-            </span>
-          </div>
-        </header>
-
-        {/* Page content */}
-        <main className="min-w-0 flex-1 p-5 sm:p-6 lg:p-8">{children}</main>
-      </div>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+        {children}
+      </main>
     </div>
   );
 }

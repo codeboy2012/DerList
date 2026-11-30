@@ -1,9 +1,7 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
-
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import type { ActionState } from '../../actions';
@@ -28,7 +26,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-8"
+      className="border-border bg-card flex flex-col gap-5 rounded-lg border p-8"
       noValidate
     >
       {/* Hidden token */}
@@ -38,7 +36,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
       {state.error && (
         <div
           role="alert"
-          className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger"
+          className="border-danger/30 bg-danger/5 text-danger rounded-lg border px-4 py-3 text-sm"
         >
           {state.error}
         </div>
@@ -46,7 +44,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
 
       {/* Email (read-only, pre-filled from invitation) */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="invite-email" className="text-sm font-medium text-foreground">
+        <label htmlFor="invite-email" className="text-foreground text-sm font-medium">
           Email
         </label>
         <Input
@@ -57,14 +55,14 @@ export function InviteForm({ token, email }: InviteFormProps) {
           disabled
           className="opacity-70"
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-muted-foreground text-xs">
           This is the email your invitation was sent to.
         </p>
       </div>
 
       {/* Username */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="invite-username" className="text-sm font-medium text-foreground">
+        <label htmlFor="invite-username" className="text-foreground text-sm font-medium">
           Username
         </label>
         <Input
@@ -77,11 +75,11 @@ export function InviteForm({ token, email }: InviteFormProps) {
           aria-describedby={state.fieldErrors?.username ? 'invite-username-error' : undefined}
         />
         {state.fieldErrors?.username ? (
-          <p id="invite-username-error" className="text-xs text-danger">
+          <p id="invite-username-error" className="text-danger text-xs">
             {state.fieldErrors.username[0]}
           </p>
         ) : (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Lowercase letters, numbers, hyphens, underscores. 3–32 characters.
           </p>
         )}
@@ -89,7 +87,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
 
       {/* Display Name */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="invite-displayname" className="text-sm font-medium text-foreground">
+        <label htmlFor="invite-displayname" className="text-foreground text-sm font-medium">
           Display Name
         </label>
         <Input
@@ -102,7 +100,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
           aria-describedby={state.fieldErrors?.displayName ? 'invite-displayname-error' : undefined}
         />
         {state.fieldErrors?.displayName && (
-          <p id="invite-displayname-error" className="text-xs text-danger">
+          <p id="invite-displayname-error" className="text-danger text-xs">
             {state.fieldErrors.displayName[0]}
           </p>
         )}
@@ -110,7 +108,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
 
       {/* Password */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="invite-password" className="text-sm font-medium text-foreground">
+        <label htmlFor="invite-password" className="text-foreground text-sm font-medium">
           Password
         </label>
         <div className="relative">
@@ -128,7 +126,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
           <button
             type="button"
             onClick={() => setShowPassword((s) => !s)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card rounded-sm"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:ring-offset-card absolute top-1/2 right-3 -translate-y-1/2 rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             aria-label={showPassword ? 'Hide password' : 'Show password'}
           >
             {showPassword ? (
@@ -139,7 +137,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
           </button>
         </div>
         {state.fieldErrors?.password && (
-          <p id="invite-password-error" className="text-xs text-danger">
+          <p id="invite-password-error" className="text-danger text-xs">
             {state.fieldErrors.password[0]}
           </p>
         )}
@@ -147,7 +145,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
 
       {/* Confirm Password */}
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="invite-confirm" className="text-sm font-medium text-foreground">
+        <label htmlFor="invite-confirm" className="text-foreground text-sm font-medium">
           Confirm Password
         </label>
         <div className="relative">
@@ -167,7 +165,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
           <button
             type="button"
             onClick={() => setShowConfirm((s) => !s)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card rounded-sm"
+            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring focus-visible:ring-offset-card absolute top-1/2 right-3 -translate-y-1/2 rounded-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
             aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
           >
             {showConfirm ? (
@@ -178,7 +176,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
           </button>
         </div>
         {state.fieldErrors?.confirmPassword && (
-          <p id="invite-confirm-error" className="text-xs text-danger">
+          <p id="invite-confirm-error" className="text-danger text-xs">
             {state.fieldErrors.confirmPassword[0]}
           </p>
         )}
@@ -188,7 +186,7 @@ export function InviteForm({ token, email }: InviteFormProps) {
       <Button
         type="submit"
         disabled={pending}
-        className="mt-1 w-full gap-2 bg-accent text-accent-foreground shadow-lg shadow-accent/20 hover:bg-accent/90 disabled:opacity-60"
+        className="bg-accent text-accent-foreground shadow-accent/20 hover:bg-accent/90 mt-1 w-full gap-2 shadow-lg disabled:opacity-60"
       >
         {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
         {pending ? 'Creating account...' : 'Create Account'}

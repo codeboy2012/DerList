@@ -13,6 +13,7 @@
 import { revalidatePath } from 'next/cache';
 import { after, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { getImagePreferences, removeImageBackground } from '@/lib/images/processing';
 import { prisma } from '@/lib/prisma';
 import { fetchProductPage } from '@/lib/products/fetch';
 import { extractMetadata } from '@/lib/products/metadata';
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
   const currency = /^[A-Za-z]{3}$/.test(body.currency?.trim() ?? '')
     ? body.currency!.trim().toUpperCase()
     : 'USD';
+  const imagePreferences = await getImagePreferences(user.id);
 
   // If URL provided, try quick metadata extraction (fast — no AI)
   if (url && !title) {
@@ -119,6 +121,10 @@ export async function POST(request: Request) {
   }
 
   title = title.trim();
+
+  if (image && imagePreferences.autoRemoveBackground) {
+    image = (await removeImageBackground(image, user.id)) ?? image;
+  }
 
   if (!title) {
     return NextResponse.json(
@@ -211,9 +217,13 @@ export async function POST(request: Request) {
         if (result.confidence > 0) {
           // Build updates from enrichment (only fill empty fields)
           const updates: Record<string, unknown> = {};
+          let enrichedImage = result.images?.[0];
+          if (enrichedImage && imagePreferences.autoRemoveBackground) {
+            enrichedImage = (await removeImageBackground(enrichedImage, user.id)) ?? enrichedImage;
+          }
           if (!brand && result.brand) updates.brand = result.brand;
           if (!description && result.description) updates.description = result.description;
-          if (!image && result.images?.[0]) updates.image = result.images[0];
+          if (!image && enrichedImage) updates.image = enrichedImage;
           if (!price && result.currentPrice) updates.currentPrice = result.currentPrice;
           if (!body.category && (result.category || result.suggestedCategory)) {
             updates.category = result.category || result.suggestedCategory;
@@ -248,7 +258,7 @@ export async function POST(request: Request) {
               isPreferred: false,
               isVerified: false,
             })),
-            images: result.images || [],
+            images: imagePreferences.mainImageOnly ? [] : result.images || [],
             pros: result.pros,
             cons: result.cons,
             buyingAdvice: result.buyingAdvice,

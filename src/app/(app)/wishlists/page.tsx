@@ -191,7 +191,7 @@ export default async function WishlistsPage({ searchParams }: PageProps) {
             return (
               <div
                 key={wl.id}
-                className="group border-border bg-card hover:border-border/60 min-w-0 rounded-xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/10"
+                className="group border-border bg-card hover:border-border/60 min-w-0 rounded-md border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/10"
               >
                 <div className="flex items-start justify-between gap-2">
                   <Link
@@ -280,7 +280,7 @@ function SharedTab({
             {pendingInvitations.map((invitation) => (
               <div
                 key={invitation.id}
-                className="border-accent/25 bg-accent/5 rounded-xl border p-4 sm:p-5"
+                className="border-accent/25 bg-accent/5 rounded-md border p-4 sm:p-5"
               >
                 <div className="flex items-start gap-3">
                   <span className="bg-background flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-lg">
@@ -348,7 +348,7 @@ function SharedTab({
               <Link
                 key={entry.id}
                 href={`/wishlists/shared/${entry.wishlist.id}`}
-                className="group border-border bg-card hover:border-border/60 focus-visible:ring-ring flex min-w-0 flex-col gap-4 rounded-xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/10 focus-visible:ring-2 focus-visible:outline-none"
+                className="group border-border bg-card hover:border-border/60 focus-visible:ring-ring flex min-w-0 flex-col gap-4 rounded-md border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/10 focus-visible:ring-2 focus-visible:outline-none"
               >
                 <div className="flex min-w-0 items-start gap-3">
                   <span

@@ -63,6 +63,8 @@ services:
       WORKER_POLL_INTERVAL_MS: ${WORKER_POLL_INTERVAL_MS:-5000}
       WORKER_SCHEDULE_INTERVAL_MS: ${WORKER_SCHEDULE_INTERVAL_MS:-900000}
       WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE:-10}
+      IMAGE_REMOVAL_URL: ${IMAGE_REMOVAL_URL:-}
+      IMAGE_REMOVAL_TIMEOUT_MS: ${IMAGE_REMOVAL_TIMEOUT_MS:-20000}
     volumes:
       - uploads:/app/uploads
     ports:
@@ -74,6 +76,19 @@ services:
       timeout: 5s
       start_period: 45s
       retries: 3
+    networks:
+      - derlist
+
+  # ── Background removal (optional) ──
+  # Enable with:
+  #   IMAGE_REMOVAL_URL=http://rembg:7000 docker compose --profile image-tools up
+  # The app simply keeps original images when this service is not running.
+  rembg:
+    image: danielgatis/rembg:latest
+    restart: unless-stopped
+    profiles:
+      - image-tools
+    command: ['s', '--host', '0.0.0.0', '--port', '7000']
     networks:
       - derlist
 
