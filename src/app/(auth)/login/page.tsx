@@ -45,15 +45,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <div className="border-border bg-background flex min-h-svh flex-col items-center justify-center border-b px-4 py-12">
-      <div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 -z-10 opacity-40"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px 88px)',
-        }}
-      />
-
       <div className="animate-fade-up w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <Link href="/" className="mb-5" aria-label="DerList home">

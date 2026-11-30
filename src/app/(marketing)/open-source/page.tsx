@@ -114,7 +114,7 @@ export default function OpenSourcePage() {
         </div>
       </section>
 
-      <section className="border-border bg-surface/40 border-t py-14 sm:py-20">
+      <section className="border-border border-t py-14 sm:py-20">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <AnimatedSection variant="fade-up">
             <h2 className="text-foreground text-2xl sm:text-3xl">What ships today</h2>

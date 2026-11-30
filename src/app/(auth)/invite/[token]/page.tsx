@@ -46,12 +46,6 @@ export default async function InvitePage({ params }: InvitePageProps) {
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center px-4 py-12">
-      {/* Ambient background */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-        <div className="absolute -top-32 -left-32 h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(199,74,27,0.12)_0%,transparent_70%)] blur-3xl" />
-        <div className="absolute -right-32 bottom-0 h-[400px] w-[400px] rounded-full bg-[radial-gradient(circle,rgba(217,131,36,0.09)_0%,transparent_70%)] blur-3xl" />
-      </div>
-
       <div className="w-full max-w-sm">
         {/* Header */}
         <div className="mb-8 text-center">

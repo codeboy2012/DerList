@@ -132,7 +132,7 @@ export default function RoadmapPage() {
       </section>
 
       {/* Recently completed */}
-      <section className="border-border bg-surface/40 border-b py-16 sm:py-20">
+      <section className="border-border border-b py-16 sm:py-20">
         <div className="mx-auto max-w-5xl px-4 sm:px-6">
           <AnimatedSection variant="fade-up">
             <div className="flex flex-wrap items-end justify-between gap-3">

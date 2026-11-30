@@ -27,19 +27,8 @@ export default function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section className="border-border relative overflow-hidden border-b">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.2]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)',
-            backgroundSize: '72px 72px',
-            maskImage: 'linear-gradient(to bottom, black, transparent 78%)',
-            WebkitMaskImage: 'linear-gradient(to bottom, black, transparent 78%)',
-          }}
-        />
-        <Container className="relative grid items-center gap-12 py-14 sm:py-20 lg:min-h-[36rem] lg:grid-cols-12 lg:gap-10">
+      <section className="border-border border-b">
+        <Container className="grid items-center gap-12 py-14 sm:py-20 lg:min-h-[36rem] lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-7">
             <p className="text-accent font-mono text-[10px] tracking-[0.18em] uppercase">
               Open beta · Product wishlist
@@ -166,7 +155,7 @@ export default function HomePage() {
       </section>
 
       {/* Public lists */}
-      <section className="border-border bg-surface/40 border-b py-18 sm:py-24">
+      <section className="border-border border-b py-18 sm:py-24">
         <Container className="grid items-center gap-10 lg:grid-cols-2">
           <div>
             <p className="text-accent font-mono text-[10px] tracking-[0.18em] uppercase">
