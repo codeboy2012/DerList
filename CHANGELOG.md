@@ -9,7 +9,7 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-**Public lists, sharing, and the editorial redesign**
+**Public lists, sharing, and the dark redesign**
 
 > **Status:** merged on `main` and planned as 0.15.0. Not tagged or deployed.
 
@@ -30,9 +30,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Editorial redesign across the marketing site, public pages, authentication screens, settings,
-  and app shell: warm paper-and-ink palette, Instrument Serif display type, light default theme,
-  sharper radii, rebuilt masthead/footer, and responsive top navigation.
+- Dark-only minimal redesign across the marketing site, public pages, authentication screens,
+  settings, and app shell: neutral ink surfaces, sans headings, a single appearance, simpler
+  cards, rebuilt masthead/footer, and responsive top navigation.
 - Public wishlist and product headers use the new wordmark and monospaced labels.
 
 ### Fixed

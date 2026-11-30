@@ -234,7 +234,7 @@ replica; it uses a PostgreSQL advisory lock.
 
 ### Appearance and accessibility
 
-- System, light, and dark themes.
+- Dark-only interface with no light-theme switch.
 - Six accent colours.
 - Three Liquid Glass levels: off, subtle, and full.
 - Reduce motion and reduce transparency options.

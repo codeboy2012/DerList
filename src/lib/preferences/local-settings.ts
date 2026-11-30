@@ -3,18 +3,15 @@
  * settings.
  *
  * These deliberately live in `localStorage`, not the database: they describe
- * how DerList looks on *this* device (theme, glass, accent) and are not part
+ * how DerList looks on *this* device (accent, glass, motion) and are not part
  * of the user's account data. There is exactly one store for them, so they
- * never duplicate server-side settings.
+ * never duplicate server-side settings. The interface is dark-only.
  */
 
-export type ThemeMode = 'system' | 'light' | 'dark';
 export type GlassMode = 'off' | 'subtle' | 'full';
 export type AccentKey = 'ember' | 'olive' | 'teal' | 'plum' | 'ochre' | 'graphite';
 
 export interface LocalPreferences {
-  /** Light, dark, or follow the operating system. */
-  theme: ThemeMode;
   /** Accent colour used across the app. */
   accent: AccentKey;
   /** Liquid Glass intensity for panels, headers and cards. */
@@ -34,7 +31,6 @@ export interface LocalPreferences {
 export const PREFERENCES_STORAGE_KEY = 'derlist.preferences.v1';
 
 export const DEFAULT_PREFERENCES: LocalPreferences = {
-  theme: 'light',
   accent: 'ember',
   glass: 'off',
   reduceMotion: false,
@@ -50,30 +46,23 @@ export const ACCENT_PALETTE: Record<
 > = {
   ember: {
     label: 'Ember',
-    accent: '#c74a1b',
-    hover: '#a93c12',
-    glow: 'rgba(199, 74, 27, 0.14)',
+    accent: '#ff6b35',
+    hover: '#ff8253',
+    glow: 'rgba(255, 107, 53, 0.18)',
   },
-  olive: { label: 'Olive', accent: '#5c6b2f', hover: '#4a5626', glow: 'rgba(92, 107, 47, 0.16)' },
-  teal: { label: 'Teal', accent: '#1f6f6b', hover: '#185955', glow: 'rgba(31, 111, 107, 0.16)' },
-  plum: { label: 'Plum', accent: '#7a3556', hover: '#632a45', glow: 'rgba(122, 53, 86, 0.16)' },
-  ochre: { label: 'Ochre', accent: '#a86412', hover: '#8a5110', glow: 'rgba(168, 100, 18, 0.16)' },
+  olive: { label: 'Olive', accent: '#a9c47f', hover: '#bdd694', glow: 'rgba(169, 196, 127, 0.16)' },
+  teal: { label: 'Teal', accent: '#4fd1c5', hover: '#6ee7de', glow: 'rgba(79, 209, 197, 0.16)' },
+  plum: { label: 'Plum', accent: '#e09ac2', hover: '#eeb3d3', glow: 'rgba(224, 154, 194, 0.16)' },
+  ochre: { label: 'Ochre', accent: '#e7b56f', hover: '#f0c98f', glow: 'rgba(231, 181, 111, 0.16)' },
   graphite: {
     label: 'Graphite',
-    accent: '#3f4a52',
-    hover: '#2f383e',
-    glow: 'rgba(63, 74, 82, 0.18)',
+    accent: '#b6c0cc',
+    hover: '#cbd3dc',
+    glow: 'rgba(182, 192, 204, 0.16)',
   },
 };
 
 export const ACCENT_KEYS = Object.keys(ACCENT_PALETTE) as AccentKey[];
-
-/** Resolve `system` against the operating-system preference. */
-export function resolveTheme(mode: ThemeMode): 'light' | 'dark' {
-  if (mode !== 'system') return mode;
-  if (typeof window === 'undefined' || !window.matchMedia) return 'dark';
-  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-}
 
 /** Merge stored values onto defaults, discarding anything unexpected. */
 export function normalizePreferences(input: unknown): LocalPreferences {
@@ -82,10 +71,6 @@ export function normalizePreferences(input: unknown): LocalPreferences {
   const bool = (key: keyof LocalPreferences) =>
     typeof raw[key] === 'boolean' ? (raw[key] as boolean) : (DEFAULT_PREFERENCES[key] as boolean);
 
-  const theme: ThemeMode =
-    raw.theme === 'light' || raw.theme === 'dark' || raw.theme === 'system'
-      ? raw.theme
-      : DEFAULT_PREFERENCES.theme;
   const glass: GlassMode =
     raw.glass === 'off' || raw.glass === 'subtle' || raw.glass === 'full'
       ? raw.glass
@@ -96,7 +81,6 @@ export function normalizePreferences(input: unknown): LocalPreferences {
       : DEFAULT_PREFERENCES.accent;
 
   return {
-    theme,
     accent,
     glass,
     reduceMotion: bool('reduceMotion'),
@@ -130,17 +114,14 @@ export function writePreferences(preferences: LocalPreferences): void {
 /**
  * Push preferences onto the document so CSS can react to them.
  *
- * `data-*` attributes cover structural switches (theme, glass, motion), while
- * the accent palette is written as CSS custom properties so it overrides the
- * theme defaults.
+ * `data-*` attributes cover structural switches (glass, motion), while the
+ * accent palette is written as CSS custom properties.
  */
 export function applyPreferences(preferences: LocalPreferences): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const palette = ACCENT_PALETTE[preferences.accent] ?? ACCENT_PALETTE.ember;
 
-  root.dataset.theme = resolveTheme(preferences.theme);
-  root.dataset.themeMode = preferences.theme;
   root.dataset.glass = preferences.glass;
   root.dataset.motion = preferences.reduceMotion ? 'reduced' : 'full';
   root.dataset.transparency = preferences.reduceTransparency ? 'reduced' : 'full';
@@ -156,8 +137,8 @@ export function applyPreferences(preferences: LocalPreferences): void {
 
 /**
  * Inline script that applies stored preferences before first paint so the app
- * never flashes the wrong theme. Kept as a string so it can run synchronously
- * in <head>.
+ * never flashes stale appearance settings. Kept as a string so it can run
+ * synchronously in <head>.
  */
 export const PREFERENCES_BOOT_SCRIPT = `
 (function(){
@@ -168,10 +149,6 @@ export const PREFERENCES_BOOT_SCRIPT = `
     var stored = window.localStorage.getItem(key);
     var p = stored ? Object.assign({}, defaults, JSON.parse(stored)) : defaults;
     var root = document.documentElement;
-    var systemLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-    var theme = p.theme === 'system' ? (systemLight ? 'light' : 'dark') : (p.theme === 'light' ? 'light' : 'dark');
-    root.dataset.theme = theme;
-    root.dataset.themeMode = p.theme;
     root.dataset.glass = p.glass || 'subtle';
     root.dataset.motion = p.reduceMotion ? 'reduced' : 'full';
     root.dataset.transparency = p.reduceTransparency ? 'reduced' : 'full';

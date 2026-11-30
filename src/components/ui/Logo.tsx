@@ -9,28 +9,30 @@ interface LogoProps {
   showText?: boolean;
 }
 
-const sizes = {
-  sm: 'h-6 w-6',
-  md: 'h-8 w-8',
-  lg: 'h-12 w-12',
+const markSizes = {
+  sm: 'h-6 w-6 text-[11px]',
+  md: 'h-8 w-8 text-sm',
+  lg: 'h-12 w-12 text-xl',
 };
 
 /**
- * Official DerList logo component.
- * Uses the icon.png asset from public/icons/.
+ * DerList wordmark with a compact ember monogram that stays legible on dark
+ * surfaces without shipping a raster logo in the header.
  */
 export function Logo({ size = 'md', className, showText = true }: LogoProps) {
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <img
-        src="/icons/icon.png"
-        alt="DerList"
-        className={cn('rounded-sm', sizes[size])}
-        width={size === 'lg' ? 48 : size === 'md' ? 32 : 24}
-        height={size === 'lg' ? 48 : size === 'md' ? 32 : 24}
-      />
+      <span
+        aria-hidden
+        className={cn(
+          'bg-accent text-accent-foreground flex shrink-0 items-center justify-center rounded-md font-bold tracking-[-0.04em]',
+          markSizes[size]
+        )}
+      >
+        D
+      </span>
       {showText && (
-        <span className="text-foreground font-display text-lg leading-none tracking-tight">
+        <span className="text-foreground text-[17px] leading-none font-semibold tracking-[-0.02em]">
           DerList
         </span>
       )}
@@ -43,12 +45,16 @@ export function Logo({ size = 'md', className, showText = true }: LogoProps) {
  */
 export function LogoIcon({ size = 'md', className }: Omit<LogoProps, 'showText'>) {
   return (
-    <img
-      src="/icons/icon.png"
-      alt="DerList"
-      className={cn('rounded-lg', sizes[size], className)}
-      width={size === 'lg' ? 48 : size === 'md' ? 32 : 24}
-      height={size === 'lg' ? 48 : size === 'md' ? 32 : 24}
-    />
+    <span
+      role="img"
+      aria-label="DerList"
+      className={cn(
+        'bg-accent text-accent-foreground flex items-center justify-center rounded-md font-bold tracking-[-0.04em]',
+        markSizes[size],
+        className
+      )}
+    >
+      D
+    </span>
   );
 }

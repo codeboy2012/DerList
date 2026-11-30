@@ -10,8 +10,8 @@ export const siteConfig = {
   name: 'DerList',
   shortName: 'DerList',
   description:
-    'A private, open-source wishlist and personal product organizer. Keep collections private, publish a list, and share products on your terms.',
-  tagline: 'Free Forever. Open Source. Community Driven.',
+    'A dark, minimal wishlist with product scraping, provider lookup and manual entry. Keep lists private or publish them read-only.',
+  tagline: 'Every product. One list.',
   url: process.env.NEXT_PUBLIC_APP_URL ?? 'https://derlist.dpdns.org',
   locale: 'en-US',
   license: 'MIT',

@@ -29,10 +29,10 @@ interface AppNavProps {
 }
 
 /**
- * AppNav — the collection desk.
+ * AppNav — the application header.
  *
- * A single horizontal masthead replaces the old fixed sidebar. Navigation is
- * always one row on desktop, and a paper panel on small screens.
+ * A single horizontal navigation row on desktop, with a slide-down panel on
+ * small screens.
  */
 export function AppNav({ user }: AppNavProps) {
   const pathname = usePathname();

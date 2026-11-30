@@ -40,13 +40,13 @@ const channels = [
 export default function ContactPage() {
   return (
     <div className="flex flex-col">
-      <section className="border-border border-b py-24 sm:py-32">
+      <section className="border-border border-b py-18 sm:py-24">
         <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
           <AnimatedSection variant="fade-up">
             <Badge variant="secondary" className="mb-4">
               Contact
             </Badge>
-            <h1 className="text-foreground text-4xl font-bold tracking-tight sm:text-5xl">
+            <h1 className="text-foreground text-4xl leading-[1.02] tracking-[-0.04em] sm:text-5xl">
               Get in touch.
             </h1>
             <p className="text-muted-foreground mt-4 text-lg">
@@ -56,7 +56,7 @@ export default function ContactPage() {
         </div>
       </section>
 
-      <section className="py-20 sm:py-28">
+      <section className="py-14 sm:py-20">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <div className="flex flex-col gap-4">
             {channels.map((channel, i) => (
@@ -74,7 +74,7 @@ export default function ContactPage() {
                     <h2 className="text-foreground text-sm font-semibold">{channel.title}</h2>
                     <p className="text-muted-foreground mt-0.5 text-xs">{channel.description}</p>
                   </div>
-                  <span className="text-accent flex items-center gap-1 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="text-accent hidden shrink-0 items-center gap-1 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-100 sm:flex">
                     {channel.action}
                     <ArrowRight className="h-3 w-3" />
                   </span>

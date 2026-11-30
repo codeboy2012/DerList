@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Database, Key, Lock, Shield, ShieldCheck, UserCheck } from 'lucide-react';
+import { Database, Image, Key, Lock, Share2, Shield, ShieldCheck, Wand2 } from 'lucide-react';
 import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
 import { AnimatedSection } from '@/components/coming-soon/AnimatedSection';
@@ -7,80 +7,92 @@ import { AnimatedSection } from '@/components/coming-soon/AnimatedSection';
 export const metadata: Metadata = {
   title: `Security — ${siteConfig.name}`,
   description:
-    'How DerList protects your data — authentication, encryption, privacy, and security practices.',
+    'How DerList protects your data — authentication, private collections, opt-in public lists, upload boundaries and image processing.',
 };
 
 const practices = [
   {
     icon: Key,
-    title: 'Argon2id Password Hashing',
+    title: 'Argon2id password hashing',
     description:
-      'Passwords are hashed using Argon2id — the OWASP-recommended algorithm that resists both GPU cracking and side-channel attacks. We never store plaintext passwords.',
+      'Passwords are hashed with Argon2id, the OWASP-recommended algorithm that resists GPU cracking and side-channel attacks. Plaintext passwords are never stored.',
   },
   {
     icon: Lock,
-    title: 'Database-Backed Sessions',
+    title: 'Sessions and cookies',
     description:
-      'Sessions are stored as SHA-256 hashed tokens in PostgreSQL. Even if the database is compromised, session tokens cannot be reconstructed from stored hashes.',
+      'Sessions are stored as SHA-256 hashed tokens in PostgreSQL. Cookies are HttpOnly, Secure in production and SameSite=Lax, with sliding-window renewal.',
   },
   {
     icon: ShieldCheck,
-    title: 'Secure Cookies',
-    description:
-      'Session cookies are HttpOnly (no JavaScript access), Secure (HTTPS only in production), and SameSite=Lax (CSRF protection). Sliding window renewal keeps active users logged in safely.',
-  },
-  {
-    icon: UserCheck,
     title: 'OAuth with PKCE',
     description:
-      'Google OAuth uses PKCE (Proof Key for Code Exchange) for enhanced security. GitHub OAuth uses state validation. Both prevent authorization code interception.',
+      'Google OAuth uses PKCE for code-exchange protection. GitHub OAuth uses state validation. Both prevent authorization code interception.',
   },
   {
     icon: Shield,
-    title: 'Rate-Limited Public Registration',
+    title: 'Rate-limited registration',
     description:
-      'Anyone can create an account during the Open Beta. Registration requests are rate-limited per IP address and per email, sessions are issued only after validation, and accounts can be disabled by an administrator.',
+      'Registration is rate-limited per IP and per email. Sessions are issued only after validation, and an administrator can disable an account.',
+  },
+  {
+    icon: Share2,
+    title: 'Public pages are opt-in',
+    description:
+      'A collection is private until its owner publishes it. Public pages are read-only, expose only visible items and return a real 404 for private, archived or missing lists. There is no public profile or cross-account catalogue.',
+  },
+  {
+    icon: Image,
+    title: 'Upload boundaries',
+    description:
+      'Uploaded images require their owner or an admin. The one exception is a file referenced by a visible item on a published, non-archived list. Unpublishing closes anonymous access on the next request.',
+  },
+  {
+    icon: Wand2,
+    title: 'Image processing',
+    description:
+      'Background removal runs only through the self-hosted endpoint configured with IMAGE_REMOVAL_URL. If no endpoint is configured, originals stay unchanged. The service is optional and never replaced by a third-party default.',
   },
   {
     icon: Database,
-    title: 'Data Privacy',
+    title: 'Data privacy',
     description:
-      'Wishlists are private by default. No tracking pixels, no advertising, no selling user data. The entire application is open source so you can verify these claims.',
+      'No tracking pixels, advertising or data selling. Private collections are owner-scoped, published collections are opt-in, and the entire application is open source so these claims can be checked.',
   },
 ];
 
 export default function SecurityPage() {
   return (
     <div className="flex flex-col">
-      <section className="border-border border-b py-24 sm:py-32">
+      <section className="border-border border-b py-18 sm:py-24">
         <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
           <AnimatedSection variant="fade-up">
             <Badge variant="secondary" className="mb-4">
               Security
             </Badge>
-            <h1 className="text-foreground text-4xl font-bold tracking-tight sm:text-5xl">
-              Your data is safe with us.
+            <h1 className="text-foreground text-4xl leading-[1.02] tracking-[-0.04em] text-balance sm:text-5xl">
+              Private by default. Public on purpose.
             </h1>
-            <p className="text-muted-foreground mx-auto mt-5 max-w-xl text-lg">
-              Security isn&apos;t an afterthought at DerList. It&apos;s built into every layer of
-              the stack.
+            <p className="text-muted-foreground mx-auto mt-5 max-w-xl text-base leading-relaxed sm:text-lg">
+              The boundaries behind private collections, published lists, uploaded images and
+              optional background removal.
             </p>
           </AnimatedSection>
         </div>
       </section>
 
-      <section className="py-20 sm:py-28">
-        <div className="mx-auto max-w-4xl px-4 sm:px-6">
-          <div className="grid gap-6 md:grid-cols-2">
+      <section className="py-14 sm:py-20">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <div className="grid gap-4 md:grid-cols-2">
             {practices.map((p, i) => (
-              <AnimatedSection key={p.title} variant="fade-up" delay={80 + i * 60}>
-                <div className="border-border bg-card flex gap-4 rounded-lg border p-6">
-                  <span className="bg-accent/10 text-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-md">
-                    <p.icon className="h-5 w-5" />
+              <AnimatedSection key={p.title} variant="fade-up" delay={50 + (i % 4) * 40}>
+                <div className="border-border bg-card flex h-full gap-3 rounded-lg border p-5">
+                  <span className="bg-accent/10 text-accent flex h-9 w-9 shrink-0 items-center justify-center rounded-md">
+                    <p.icon className="h-4 w-4" aria-hidden />
                   </span>
                   <div>
-                    <h3 className="text-foreground text-sm font-semibold">{p.title}</h3>
-                    <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+                    <h2 className="text-foreground text-sm font-semibold">{p.title}</h2>
+                    <p className="text-muted-foreground mt-1.5 text-sm leading-relaxed">
                       {p.description}
                     </p>
                   </div>
@@ -91,14 +103,13 @@ export default function SecurityPage() {
         </div>
       </section>
 
-      {/* Responsible Disclosure */}
-      <section className="border-border bg-surface/30 border-t py-20 sm:py-28">
+      <section className="border-border bg-surface/40 border-t py-14 sm:py-20">
         <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
           <AnimatedSection variant="fade-up">
-            <h2 className="text-foreground text-2xl font-bold">Responsible Disclosure</h2>
-            <p className="text-muted-foreground mx-auto mt-4 max-w-lg text-sm leading-relaxed">
-              If you discover a security vulnerability, please report it responsibly via GitHub
-              Issues or email. We take all reports seriously and will respond promptly.
+            <h2 className="text-foreground text-2xl sm:text-3xl">Responsible disclosure</h2>
+            <p className="text-muted-foreground mx-auto mt-3 max-w-lg text-sm leading-relaxed">
+              If you discover a security vulnerability, report it through the GitHub repository. We
+              take reports seriously and will respond as quickly as we can.
             </p>
           </AnimatedSection>
         </div>

@@ -17,9 +17,7 @@ const navItems = [
 ] as const;
 
 /**
- * Header — a printed masthead for the public site.
- *
- * Solid paper instead of floating glass, a hairline rule and mono metadata.
+ * Header — a compact dark masthead for the public site.
  */
 export function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -33,7 +31,7 @@ export function Header() {
 
   return (
     <header className="border-border bg-background/95 sticky top-0 z-50 w-full border-b backdrop-blur-sm">
-      <Container className="flex h-20 items-center justify-between gap-4">
+      <Container className="flex h-16 items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <Link
             href="/"
@@ -42,8 +40,9 @@ export function Header() {
           >
             <Logo size="sm" />
           </Link>
-          <span className="border-border text-muted-foreground hidden border-l pl-4 font-mono text-[10px] tracking-[0.18em] uppercase lg:inline">
-            Est. 2025 · Vol. 01
+          <span className="border-border text-muted-foreground hidden items-center gap-1.5 border-l pl-4 text-[11px] font-medium lg:inline-flex">
+            <span className="bg-success h-1.5 w-1.5 rounded-full" aria-hidden />
+            Open beta
           </span>
         </div>
 
@@ -52,7 +51,7 @@ export function Header() {
             <Link
               key={item.href}
               href={item.href}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm font-mono text-[11px] tracking-[0.08em] uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded-sm text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
             >
               {item.label}
             </Link>

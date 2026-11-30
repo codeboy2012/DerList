@@ -34,7 +34,7 @@ const PreferencesContext = createContext<PreferencesContextValue | null>(null);
  *
  * The boot script in the root layout applies stored values before paint; this
  * provider reads the same store through `useSyncExternalStore` so React and the
- * DOM never disagree, and follows the OS theme while "System" is selected.
+ * DOM never disagree.
  */
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const preferences = useSyncExternalStore(
@@ -46,15 +46,6 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   // Keep the DOM in sync whenever preferences change (external system update).
   useEffect(() => {
     applyPreferences(preferences);
-  }, [preferences]);
-
-  // Follow the operating-system theme while in "System" mode.
-  useEffect(() => {
-    if (preferences.theme !== 'system' || !window.matchMedia) return;
-    const query = window.matchMedia('(prefers-color-scheme: light)');
-    const onChange = () => applyPreferences(preferences);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
   }, [preferences]);
 
   const setPreference = useCallback(

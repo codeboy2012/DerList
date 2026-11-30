@@ -8,7 +8,7 @@ import { AnimatedSection } from '@/components/coming-soon/AnimatedSection';
 export const metadata: Metadata = {
   title: `Roadmap — ${siteConfig.name}`,
   description:
-    'What DerList has shipped and what comes next — public lists and sharing, the editorial redesign, product image controls, price alerts, comparison, and more.',
+    'What DerList has shipped and what comes next — public lists and sharing, product capture, image controls, price alerts, comparison, and more.',
 };
 
 const recentlyShipped = [
@@ -26,9 +26,9 @@ const recentlyShipped = [
   },
   {
     date: 'Nov 30, 2026',
-    title: 'The editorial redesign',
+    title: 'The dark redesign',
     description:
-      'A warmer paper-and-ink identity with Instrument Serif display type, a light default theme, rebuilt marketing pages, and responsive top navigation across the app.',
+      'A single dark theme with neutral surfaces, tight sans headings, simpler cards, rebuilt marketing pages and responsive top navigation across the app.',
   },
   {
     date: 'Nov 30, 2026',

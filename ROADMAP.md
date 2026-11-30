@@ -584,9 +584,7 @@ This is a core architectural requirement, not an optional feature.
 
 **Status:** Implemented foundation
 
-- System theme.
-- Light theme.
-- Dark theme.
+- Dark-only interface.
 - Six accent colors.
 - Liquid Glass off.
 - Liquid Glass subtle.
@@ -838,10 +836,10 @@ first-run onboarding without sample data.
 verification, SBOM/provenance, a reusable CI gate covering E2E and security checks, CodeQL,
 dependency review, Dependabot, and a published-image Compose example with backup/restore docs.
 
-### v0.15.0 — Public lists and editorial redesign
+### v0.15.0 — Public lists and dark redesign
 
 **In development.** Read-only public wishlist pages and scoped product pages, account invitations,
-real 404s for private/archived/missing content, the editorial redesign, and product image
+real 404s for private/archived/missing content, the dark-only minimal redesign, and product image
 preferences (background removal and primary-image-only mode). Importing improvements remain
 planned.
 
@@ -891,7 +889,7 @@ ideas. Item counts reflect the checklist bullets in each section of this documen
 | 10  | Research workspace                  | Exploratory                    |    16 |
 | 11  | Accounts and authentication         | Existing foundation            |    24 |
 | 12  | Privacy and security                | Strong foundation              |    22 |
-| 13  | Appearance and personalization      | Implemented foundation         |    23 |
+| 13  | Appearance and personalization      | Implemented foundation         |    21 |
 | 14  | Dashboard and navigation            | Existing foundation, expanding |    20 |
 | 15  | Data portability                    | Partial implementation         |    16 |
 | 16  | Administration                      | Existing infrastructure        |    14 |

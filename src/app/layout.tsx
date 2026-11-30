@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist_Mono, Instrument_Serif, Manrope } from 'next/font/google';
+import { Geist_Mono, Manrope } from 'next/font/google';
 import { PREFERENCES_BOOT_SCRIPT } from '@/lib/preferences/local-settings';
 import { siteConfig } from '@/lib/site-config';
 import { CommandPalette } from '@/components/ui/CommandPalette';
@@ -10,13 +10,6 @@ import './globals.css';
 const manrope = Manrope({
   variable: '--font-manrope',
   subsets: ['latin'],
-  display: 'swap',
-});
-
-const instrumentSerif = Instrument_Serif({
-  variable: '--font-instrument-serif',
-  subsets: ['latin'],
-  weight: '400',
   display: 'swap',
 });
 
@@ -76,8 +69,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#f3efe6',
-  colorScheme: 'light dark',
+  themeColor: '#090a0c',
+  colorScheme: 'dark',
   width: 'device-width',
   initialScale: 1,
 };
@@ -86,12 +79,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      data-theme="light"
-      className={`${manrope.variable} ${instrumentSerif.variable} ${geistMono.variable} antialiased`}
+      className={`${manrope.variable} ${geistMono.variable} antialiased`}
       suppressHydrationWarning
     >
       <head>
-        {/* Apply stored local preferences before first paint (no theme flash). */}
+        {/* Apply stored local preferences before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: PREFERENCES_BOOT_SCRIPT }} />
       </head>
       <body className="bg-background text-foreground flex min-h-screen flex-col font-sans antialiased">

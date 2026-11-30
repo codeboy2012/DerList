@@ -1,23 +1,16 @@
 'use client';
 
-import { Eye, Focus, Monitor, Moon, Sparkles, Sun, Waves } from 'lucide-react';
+import { Eye, Focus, Sparkles, Waves } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import {
   ACCENT_KEYS,
   ACCENT_PALETTE,
   type AccentKey,
   type GlassMode,
-  type ThemeMode,
 } from '@/lib/preferences/local-settings';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { usePreferences } from '@/components/preferences/PreferencesProvider';
-
-const themeOptions: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
-  { value: 'system', label: 'System', icon: Monitor },
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-];
 
 const glassOptions: Array<{ value: GlassMode; label: string; hint: string }> = [
   { value: 'off', label: 'Off', hint: 'Solid panels' },
@@ -33,44 +26,9 @@ export function AppearanceSettings() {
       <div>
         <h2 className="text-foreground text-base font-semibold">Appearance &amp; local settings</h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          Stored on this device only — these preferences never leave your browser.
+          DerList is dark-only. Accent, motion and privacy settings are stored on this device only.
         </p>
       </div>
-
-      {/* Theme */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm font-medium">
-            <Sun className="text-accent h-4 w-4" aria-hidden />
-            Theme
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Theme">
-            {themeOptions.map((option) => {
-              const active = preferences.theme === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setPreference('theme', option.value)}
-                  className={cn(
-                    'flex items-center gap-2 rounded-md border px-3 py-3 text-sm font-medium transition-colors',
-                    active
-                      ? 'border-accent/40 bg-accent/10 text-accent'
-                      : 'border-border bg-surface text-muted-foreground hover:border-border-hover hover:text-foreground'
-                  )}
-                >
-                  <option.icon className="h-4 w-4" aria-hidden />
-                  {option.label}
-                </button>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Accent */}
       <Card>

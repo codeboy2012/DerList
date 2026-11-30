@@ -37,7 +37,7 @@ const releases = [
       },
       {
         type: 'feature',
-        text: 'Editorial redesign with a paper-and-ink palette, serif display type, and a light default theme',
+        text: 'Dark-only minimal redesign with neutral surfaces, sans headings, and a single appearance',
       },
       {
         type: 'improvement',
@@ -186,7 +186,7 @@ const typeLabels: Record<string, string> = {
 export default function ChangelogPage() {
   return (
     <div className="flex flex-col">
-      <section className="border-border border-b py-24 sm:py-32">
+      <section className="border-border border-b py-18 sm:py-24">
         <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
           <AnimatedSection variant="fade-up">
             <Badge variant="secondary" className="mb-4">
@@ -197,13 +197,13 @@ export default function ChangelogPage() {
             </h1>
             <p className="text-muted-foreground mt-4 text-lg">
               Every release, improvement, and fix — including the current 0.15.0 work on public
-              lists, sharing, and the editorial redesign.
+              lists, sharing, product capture and the dark redesign.
             </p>
           </AnimatedSection>
         </div>
       </section>
 
-      <section className="py-20 sm:py-28">
+      <section className="py-12 sm:py-16">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <div className="before:bg-border relative flex flex-col gap-10 pl-6 before:absolute before:top-2 before:left-0 before:h-[calc(100%-1rem)] before:w-px">
             {releases.map((release, i) => (
