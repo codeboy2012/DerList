@@ -7,7 +7,7 @@
  */
 
 import { htmlToText } from '@/lib/html/text';
-import { safeFetch } from '@/lib/security/safe-fetch';
+import { fetchProductPage } from '@/lib/products/fetch';
 import { isHostnameForDomain, parseHttpUrl } from '@/lib/security/url';
 import type { ProductDraft } from '@/lib/services/product';
 import type { DetectResult, Importer, ImportResult } from './types';
@@ -33,26 +33,12 @@ export const PCPartPickerImporter: Importer = {
   async extract(input: string): Promise<ImportResult> {
     const url = input.trim();
 
-    // Fetch the PCPartPicker page
+    // Fetch the PCPartPicker page through the preferred page fetcher (Crawl4AI
+    // when configured, with the direct request as fallback).
     let html: string;
     try {
-      const response = await safeFetch(
-        url,
-        {
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
-            Accept: 'text/html',
-          },
-        },
-        { maxRedirects: 5, maxResponseBytes: 5 * 1024 * 1024 }
-      );
-
-      if (!response.ok) {
-        return { drafts: [], isBatch: true, batchName: 'PC Build' };
-      }
-
-      html = await response.text();
+      const result = await fetchProductPage(url);
+      html = result.html;
     } catch {
       return { drafts: [], isBatch: true, batchName: 'PC Build' };
     }

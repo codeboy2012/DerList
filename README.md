@@ -171,6 +171,8 @@ data.
 - Search a configured shopping provider and review a matching product.
 - Optionally use an AI provider for research and enrichment; AI-generated information is kept
   separate from data you entered or imported.
+- Prefer Crawl4AI (self-hosted or Cloud) for product-page reads when `CRAWL4AI_URL` is
+  configured; AI chat and AI research keep their existing sources.
 - Optional image discovery and validation help avoid broken or unsafe image URLs.
 
 Importing is best-effort. Retailer markup changes, blocked requests, and missing metadata can
@@ -306,6 +308,7 @@ DerList is designed to run as a small Docker Compose stack:
 - a background worker;
 - PostgreSQL 16;
 - persistent database and upload volumes;
+- an optional Crawl4AI crawler for product-page imports;
 - an optional Caddy reverse proxy for HTTPS.
 
 ### Image and tags
@@ -378,35 +381,70 @@ The published-image Compose file binds the app to `127.0.0.1:${APP_PORT:-3000}` 
 intentional: use the Caddy profile or another trusted reverse proxy for internet access rather than
 exposing the app port directly.
 
+### Optional Crawl4AI crawling
+
+Product-page imports, identification and price sync prefer
+[Crawl4AI](https://crawl4ai.com/) when it is configured. AI chat and AI research keep their
+existing page sources. If Crawl4AI is unreachable or cannot read a page, DerList falls back to a
+direct request, so the crawler is optional.
+
+Both Compose files include a `web-tools` profile that runs a self-hosted Crawl4AI server. Generate a
+token, add the values to `.env`, and start the profile:
+
+```bash
+openssl rand -hex 32
+```
+
+```env
+CRAWL4AI_URL=http://crawl4ai:11235
+CRAWL4AI_API_KEY=<the token from above>
+CRAWL4AI_TIMEOUT_MS=45000
+```
+
+```bash
+docker compose -f docker-compose.ghcr.yml --profile web-tools up -d
+```
+
+For the source-build stack, use `docker compose --profile web-tools up -d`. The playground is at
+`http://127.0.0.1:11235/playground` on the Docker host. Crawl4AI 0.9+ requires an API token; the
+bundled service receives `CRAWL4AI_API_KEY` as `CRAWL4AI_API_TOKEN`.
+
+To use Crawl4AI Cloud instead, point `CRAWL4AI_URL` at `https://api.crawl4ai.com` and set
+`CRAWL4AI_API_KEY` to a key from <https://crawl4ai.com>. The same variables cover both
+deployments. Empty `CRAWL4AI_URL` disables crawling and uses direct page fetches.
+
 ### Configuration
 
 The Compose stack reads `.env` and constructs `DATABASE_URL` for the app and worker. The Docker
 image does not contain `.env` files.
 
-| Variable                                    | Required        | Purpose                                                                                                            |
-| ------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `POSTGRES_PASSWORD`                         | **Yes**         | PostgreSQL password. No default. Avoid special characters such as `$`, `#`, `%`, `@`, and `!`, or URL-encode them. |
-| `POSTGRES_USER`                             | No              | Database user. Defaults to `derlist`.                                                                              |
-| `POSTGRES_DB`                               | No              | Database name. Defaults to `derlist`.                                                                              |
-| `NEXT_PUBLIC_APP_URL`                       | Recommended     | Public origin used for OAuth callbacks, emailed links, and absolute URLs. Defaults to `http://localhost:3000`.     |
-| `APP_PORT`                                  | No              | Host port. Defaults to `3000`; the GHCR Compose file binds it to loopback.                                         |
-| `ADMIN_EMAIL`                               | No              | First-run owner email. Seed runs only when email, password, and username are all set.                              |
-| `ADMIN_PASSWORD`                            | No              | First-run owner password. Change the example value before starting.                                                |
-| `ADMIN_USERNAME`                            | No              | First-run owner username.                                                                                          |
-| `ADMIN_DISPLAY_NAME`                        | No              | Owner display name. Defaults to `Admin`.                                                                           |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | No              | Enables GitHub OAuth when both are set.                                                                            |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No              | Enables Google OAuth when both are set.                                                                            |
-| `SMTP_HOST`                                 | No              | SMTP server. Email verification and password recovery stay hidden without it.                                      |
-| `SMTP_PORT`                                 | No              | SMTP port. Defaults to `587`.                                                                                      |
-| `SMTP_SECURE`                               | No              | `true` for implicit TLS, usually port 465. Defaults to `false` for STARTTLS.                                       |
-| `SMTP_USER` / `SMTP_PASSWORD`               | No              | SMTP credentials when your server requires them.                                                                   |
-| `SMTP_FROM`                                 | No              | Sender address, for example `DerList <no-reply@example.com>`.                                                      |
-| `PROVIDER_ENCRYPTION_KEY`                   | No              | AES-256-GCM key for stored provider credentials. Required only if you configure providers.                         |
-| `WORKER_POLL_INTERVAL_MS`                   | No              | Worker queue poll interval. Defaults to `5000`.                                                                    |
-| `WORKER_SCHEDULE_INTERVAL_MS`               | No              | Worker refresh schedule. Defaults to `900000`.                                                                     |
-| `WORKER_BATCH_SIZE`                         | No              | Worker batch size. Defaults to `10`.                                                                               |
-| `DERLIST_IMAGE`                             | No              | Image used by `docker-compose.ghcr.yml`. Defaults to `latest`; pin a release for production.                       |
-| `DOMAIN`                                    | Only with Caddy | Public hostname for the optional HTTPS profile.                                                                    |
+| Variable                                    | Required        | Purpose                                                                                                                                      |
+| ------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                         | **Yes**         | PostgreSQL password. No default. Avoid special characters such as `$`, `#`, `%`, `@`, and `!`, or URL-encode them.                           |
+| `POSTGRES_USER`                             | No              | Database user. Defaults to `derlist`.                                                                                                        |
+| `POSTGRES_DB`                               | No              | Database name. Defaults to `derlist`.                                                                                                        |
+| `NEXT_PUBLIC_APP_URL`                       | Recommended     | Public origin used for OAuth callbacks, emailed links, and absolute URLs. Defaults to `http://localhost:3000`.                               |
+| `APP_PORT`                                  | No              | Host port. Defaults to `3000`; the GHCR Compose file binds it to loopback.                                                                   |
+| `ADMIN_EMAIL`                               | No              | First-run owner email. Seed runs only when email, password, and username are all set.                                                        |
+| `ADMIN_PASSWORD`                            | No              | First-run owner password. Change the example value before starting.                                                                          |
+| `ADMIN_USERNAME`                            | No              | First-run owner username.                                                                                                                    |
+| `ADMIN_DISPLAY_NAME`                        | No              | Owner display name. Defaults to `Admin`.                                                                                                     |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | No              | Enables GitHub OAuth when both are set.                                                                                                      |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No              | Enables Google OAuth when both are set.                                                                                                      |
+| `SMTP_HOST`                                 | No              | SMTP server. Email verification and password recovery stay hidden without it.                                                                |
+| `SMTP_PORT`                                 | No              | SMTP port. Defaults to `587`.                                                                                                                |
+| `SMTP_SECURE`                               | No              | `true` for implicit TLS, usually port 465. Defaults to `false` for STARTTLS.                                                                 |
+| `SMTP_USER` / `SMTP_PASSWORD`               | No              | SMTP credentials when your server requires them.                                                                                             |
+| `SMTP_FROM`                                 | No              | Sender address, for example `DerList <no-reply@example.com>`.                                                                                |
+| `PROVIDER_ENCRYPTION_KEY`                   | No              | AES-256-GCM key for stored provider credentials. Required only if you configure providers.                                                   |
+| `CRAWL4AI_URL`                              | No              | Crawl4AI base URL: `http://crawl4ai:11235` for the bundled profile, or `https://api.crawl4ai.com` for Cloud. Empty uses direct page fetches. |
+| `CRAWL4AI_API_KEY`                          | No              | Crawl4AI API token/key for the configured self-hosted server or Cloud.                                                                       |
+| `CRAWL4AI_TIMEOUT_MS`                       | No              | Per-page Crawl4AI timeout. Defaults to `45000`.                                                                                              |
+| `WORKER_POLL_INTERVAL_MS`                   | No              | Worker queue poll interval. Defaults to `5000`.                                                                                              |
+| `WORKER_SCHEDULE_INTERVAL_MS`               | No              | Worker refresh schedule. Defaults to `900000`.                                                                                               |
+| `WORKER_BATCH_SIZE`                         | No              | Worker batch size. Defaults to `10`.                                                                                                         |
+| `DERLIST_IMAGE`                             | No              | Image used by `docker-compose.ghcr.yml`. Defaults to `latest`; pin a release for production.                                                 |
+| `DOMAIN`                                    | Only with Caddy | Public hostname for the optional HTTPS profile.                                                                                              |
 
 Advanced runtime detail: uploads are written under `UPLOAD_DIR` (default
 `process.cwd()/uploads`, which is `/app/uploads` in the image). The Compose stack mounts that
@@ -766,6 +804,7 @@ It stands on a lot of open-source work, including:
 - [Arctic](https://arcticjs.dev/), [Argon2](https://github.com/ranisalt/node-argon2), and
   [Zod](https://zod.dev/)
 - [Nodemailer](https://nodemailer.com/) and [Lucide](https://lucide.dev/)
+- [Crawl4AI](https://crawl4ai.com/) for optional self-hosted or Cloud page crawling
 - [Vitest](https://vitest.dev/) and [Playwright](https://playwright.dev/)
 - [GitHub Actions](https://github.com/features/actions) and
   [GitHub Container Registry](https://ghcr.io/)

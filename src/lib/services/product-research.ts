@@ -206,7 +206,9 @@ export class ProductResearchService {
 
   private async extractFromUrl(url: string): Promise<SourceExtraction | null> {
     try {
-      const { html, finalUrl } = await fetchProductPage(url);
+      // AI research keeps its existing direct page reads; Crawl4AI is preferred
+      // for import, identification and price-sync crawls.
+      const { html, finalUrl } = await fetchProductPage(url, { preferCrawl4AI: false });
       const domain = new URL(finalUrl).hostname.replace('www.', '');
       const retailerName = this.domainToRetailer(domain);
       const metadata = extractMetadata(html, domain);

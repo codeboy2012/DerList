@@ -75,7 +75,10 @@ export async function POST(request: Request) {
           stats.sources++;
 
           try {
-            const { html, finalUrl } = await fetchProductPage(input.url);
+            // The AI Research surface keeps its existing direct page reads.
+            const { html, finalUrl } = await fetchProductPage(input.url, {
+              preferCrawl4AI: false,
+            });
             const domain = new URL(finalUrl).hostname.replace('www.', '');
 
             const meta = extractMetadata(html, domain);

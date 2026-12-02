@@ -7,8 +7,10 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getCrawl4AIConfig } from '@/lib/products/crawl4ai';
 import { isProviderImplemented } from '@/lib/providers/capabilities';
 import { AI_PROVIDERS, PRICE_PROVIDERS, SEARCH_PROVIDERS } from '@/lib/providers/registry/catalog';
+import { Crawl4AIStatus } from './Crawl4AIStatus';
 import { FeatureRouting } from './FeatureRouting';
 import { ProviderSettings } from './ProviderSettings';
 
@@ -79,6 +81,8 @@ export default async function ProvidersPage() {
       freeTier: entry.freeTier,
     }));
 
+  const crawl4ai = getCrawl4AIConfig();
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -88,6 +92,9 @@ export default async function ProvidersPage() {
           Manage AI, search, and price tracking services. Choose which provider powers each feature.
         </p>
       </div>
+
+      {/* Crawl4AI status */}
+      <Crawl4AIStatus configured={Boolean(crawl4ai)} mode={crawl4ai?.mode ?? null} />
 
       {/* Feature Routing */}
       <FeatureRouting
