@@ -19,7 +19,7 @@ export function RatingExplainer() {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="border-border bg-card rounded-md border">
+    <div className="border-border bg-card w-full max-w-2xl rounded-md border">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

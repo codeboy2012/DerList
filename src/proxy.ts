@@ -86,11 +86,6 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // ── Redirect authenticated users away from login ──
-  if (pathname === '/login' && hasSession) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
-  }
-
   // ── Public wishlist URLs ──
   // The page is streamed (root loading.tsx creates a Suspense boundary), so
   // notFound() inside it cannot change the status once the shell is sent.
@@ -130,7 +125,6 @@ export const config = {
     '/wishlists/:path*',
     '/settings/:path*',
     '/products/:path*',
-    '/login',
     '/:username/:wishlist',
     '/:username/:wishlist/:item',
   ],

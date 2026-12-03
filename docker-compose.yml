@@ -64,6 +64,7 @@ services:
       WORKER_SCHEDULE_INTERVAL_MS: ${WORKER_SCHEDULE_INTERVAL_MS:-900000}
       WORKER_BATCH_SIZE: ${WORKER_BATCH_SIZE:-10}
       IMAGE_REMOVAL_URL: ${IMAGE_REMOVAL_URL:-}
+      IMAGE_REMOVAL_MODEL: ${IMAGE_REMOVAL_MODEL:-u2net}
       IMAGE_REMOVAL_TIMEOUT_MS: ${IMAGE_REMOVAL_TIMEOUT_MS:-20000}
       CRAWL4AI_URL: ${CRAWL4AI_URL:-}
       CRAWL4AI_API_KEY: ${CRAWL4AI_API_KEY:-}
@@ -86,12 +87,23 @@ services:
   # Enable with:
   #   IMAGE_REMOVAL_URL=http://rembg:7000 docker compose --profile image-tools up
   # The app simply keeps original images when this service is not running.
+  # DerList requests u2net explicitly; rembg's default model (bria-rmbg) has
+  # non-commercial license terms. Models are cached in the rembg_models volume.
   rembg:
     image: danielgatis/rembg:latest
     restart: unless-stopped
     profiles:
       - image-tools
-    command: ['s', '--host', '0.0.0.0', '--port', '7000']
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        rembg d "$$IMAGE_REMOVAL_MODEL" || true
+        exec rembg s --host 0.0.0.0 --port 7000 --no-ui --log_level info
+    environment:
+      REMBG_HOME: /root/.rembg
+      IMAGE_REMOVAL_MODEL: ${IMAGE_REMOVAL_MODEL:-u2net}
+    volumes:
+      - rembg_models:/root/.rembg
     networks:
       - derlist
 
@@ -173,6 +185,7 @@ services:
 volumes:
   pgdata:
   uploads:
+  rembg_models:
   caddy_data:
   caddy_config:
 

@@ -190,7 +190,8 @@ export function buildIdentificationPrompt(context: AIIdentificationContext): str
       sections.push(`[Result ${i + 1}]`);
       if (evidence.title) sections.push(`  Title: ${evidence.title}`);
       if (evidence.brand) sections.push(`  Brand: ${evidence.brand}`);
-      if (evidence.price != null) sections.push(`  Price: ${evidence.price} ${evidence.currency ?? 'USD'}`);
+      if (evidence.price != null)
+        sections.push(`  Price: ${evidence.price} ${evidence.currency ?? 'USD'}`);
       if (evidence.url) sections.push(`  URL: ${evidence.url}`);
       if (evidence.retailer) sections.push(`  Retailer: ${evidence.retailer}`);
       sections.push(`  ASIN match: ${evidence.matchedAsin ? 'YES' : 'NO'}`);
@@ -277,7 +278,7 @@ export interface SearchEvidenceForContext {
  * Normalizes and sanitizes all inputs before sending to the AI.
  */
 export function assembleIdentificationContext(
-  input: ContextAssemblyInput,
+  input: ContextAssemblyInput
 ): AIIdentificationContext {
   // Normalize URL
   const normalizedUrl = input.url ? sanitizeUrlForPrompt(input.url) : null;
@@ -375,9 +376,10 @@ function validateAIResponseStructure(parsed: unknown): AIProductResponse | null 
 
   // Validate status
   const validStatuses = ['identified', 'uncertain', 'conflict', 'not_found'];
-  const status = typeof obj.status === 'string' && validStatuses.includes(obj.status)
-    ? (obj.status as AIProductResponse['status'])
-    : 'uncertain';
+  const status =
+    typeof obj.status === 'string' && validStatuses.includes(obj.status)
+      ? (obj.status as AIProductResponse['status'])
+      : 'uncertain';
 
   // Validate product
   const product = validateProductData(obj.product);
@@ -504,9 +506,10 @@ function validateImages(raw: unknown): AIProductResponse['product']['images'] {
     .map((img) => ({
       url: (img.url as string).substring(0, 2000),
       source: nullableString(img.source, 50),
-      confidence: typeof img.confidence === 'number'
-        ? Math.min(100, Math.max(0, Math.round(img.confidence)))
-        : 50,
+      confidence:
+        typeof img.confidence === 'number'
+          ? Math.min(100, Math.max(0, Math.round(img.confidence)))
+          : 50,
     }));
 }
 
@@ -558,11 +561,13 @@ function validateConfidenceScores(raw: unknown): AIProductResponse['confidence']
 function isValidConflict(raw: unknown): raw is AIProductResponse['conflicts'][number] {
   if (!raw || typeof raw !== 'object') return false;
   const obj = raw as Record<string, unknown>;
-  return typeof obj.field === 'string' &&
+  return (
+    typeof obj.field === 'string' &&
     typeof obj.sourceA === 'string' &&
     typeof obj.valueA === 'string' &&
     typeof obj.sourceB === 'string' &&
-    typeof obj.valueB === 'string';
+    typeof obj.valueB === 'string'
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -629,9 +634,21 @@ function sanitizeUrlForPrompt(url: string): string {
 function sanitizeMetadataForPrompt(metadata: Record<string, unknown>): Record<string, unknown> {
   const safe: Record<string, unknown> = {};
   const allowedKeys = [
-    'title', 'brand', 'description', 'price', 'currency',
-    'image', 'category', 'sku', 'mpn', 'gtin', 'upc',
-    'retailer', 'availability', 'rating', 'reviewCount',
+    'title',
+    'brand',
+    'description',
+    'price',
+    'currency',
+    'image',
+    'category',
+    'sku',
+    'mpn',
+    'gtin',
+    'upc',
+    'retailer',
+    'availability',
+    'rating',
+    'reviewCount',
   ];
 
   for (const key of allowedKeys) {

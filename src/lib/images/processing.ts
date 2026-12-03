@@ -11,6 +11,11 @@
  * Background removal is deliberately optional. Without `IMAGE_REMOVAL_URL`
  * nothing is processed and the original image is kept, so saving a product
  * never fails because an external service is missing.
+ *
+ * The model defaults to `u2net`. rembg's own default is `bria-rmbg`, whose
+ * weights need a paid commercial license; u2net is a smaller, permissively
+ * licensed general-purpose model. Operators can override the model, but are
+ * responsible for checking its license.
  */
 
 import { randomBytes } from 'crypto';
@@ -28,6 +33,7 @@ export interface ImagePreferences {
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const DEFAULT_REMOVAL_TIMEOUT_MS = 20_000;
+const DEFAULT_REMOVAL_MODEL = 'u2net';
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -48,6 +54,14 @@ export async function getImagePreferences(userId: string): Promise<ImagePreferen
 
 export function isBackgroundRemovalConfigured(): boolean {
   return Boolean(process.env.IMAGE_REMOVAL_URL?.trim());
+}
+
+/**
+ * The rembg model requested for every image. Keeping this explicit avoids
+ * rembg's non-commercial default when an operator has not chosen a model.
+ */
+export function getBackgroundRemovalModel(): string {
+  return process.env.IMAGE_REMOVAL_MODEL?.trim() || DEFAULT_REMOVAL_MODEL;
 }
 
 interface SourceImage {
@@ -138,7 +152,10 @@ export async function removeImageBackground(
       filename
     );
 
-    const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/remove`, {
+    const endpoint = new URL(`${baseUrl.replace(/\/+$/, '')}/api/remove`);
+    endpoint.searchParams.set('model', getBackgroundRemovalModel());
+
+    const response = await fetch(endpoint, {
       method: 'POST',
       body: form,
       signal: controller.signal,

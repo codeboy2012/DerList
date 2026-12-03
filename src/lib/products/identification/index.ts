@@ -6,8 +6,19 @@ export type { ExtendedIdentificationResult } from './pipeline';
 export { importLog } from './logging';
 export { resolveProductImage, validateImageUrl } from './image-resolution';
 export { calculateCompleteness } from './completeness';
-export { validateProductIdentity, isUrlSafe, isValidAsin, isValidUpc, looksLikeUrl } from './identity-validator';
-export { buildSystemPrompt, buildIdentificationPrompt, assembleIdentificationContext, parseAIResponse } from './ai-product-prompt';
+export {
+  validateProductIdentity,
+  isUrlSafe,
+  isValidAsin,
+  isValidUpc,
+  looksLikeUrl,
+} from './identity-validator';
+export {
+  buildSystemPrompt,
+  buildIdentificationPrompt,
+  assembleIdentificationContext,
+  parseAIResponse,
+} from './ai-product-prompt';
 export type {
   IdentificationInput,
   IdentificationResult,

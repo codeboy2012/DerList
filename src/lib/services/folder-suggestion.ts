@@ -280,7 +280,7 @@ export class FolderSuggestionService {
     existingCategories: string[],
     userId: string
   ): Promise<FolderSuggestion | null> {
-    const aiProvider = await this.providers.getAIProvider(userId);
+    const aiProvider = await this.providers.getAIProvider(userId, { feature: 'aiOrganizer' });
     if (!aiProvider) return this.heuristicSuggestion(items);
 
     const itemList = items

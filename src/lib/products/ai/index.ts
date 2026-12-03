@@ -46,13 +46,15 @@ export function isAIConfigured(): boolean {
  * - Multiple extractors disagree on price
  */
 export async function verifyWithAI(
-  input: AIVerificationInput,
+  input: AIVerificationInput
 ): Promise<AIVerificationResult | null> {
   if (!isAIConfigured()) return null;
 
   const preparedHtml = prepareHtmlForAI(input.html);
-  const prompt = VERIFY_PRICE_PROMPT
-    .replace('$PRICE$', input.extractedPrice?.toString() ?? 'unknown')
+  const prompt = VERIFY_PRICE_PROMPT.replace(
+    '$PRICE$',
+    input.extractedPrice?.toString() ?? 'unknown'
+  )
     .replace('$CURRENCY$', input.currency ?? 'USD')
     .replace('$URL$', input.url)
     .replace('$HTML$', preparedHtml);

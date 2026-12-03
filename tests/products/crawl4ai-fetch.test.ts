@@ -2,6 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCrawl4AIConfig } from '@/lib/products/crawl4ai';
 import { fetchProductPage } from '@/lib/products/fetch';
 
+// Crawler settings live in the database; these tests cover the env/direct path.
+vi.mock('@/lib/products/crawl4ai-settings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/products/crawl4ai-settings')>()),
+  loadCrawlerSettings: vi.fn().mockResolvedValue(null),
+}));
+
 const safeFetchMock = vi.hoisted(() => vi.fn());
 const assertPublicHostMock = vi.hoisted(() => vi.fn());
 
@@ -35,8 +41,8 @@ describe('Crawl4AI page fetching', () => {
     vi.unstubAllGlobals();
   });
 
-  it('is disabled until CRAWL4AI_URL is set', () => {
-    expect(getCrawl4AIConfig()).toBeNull();
+  it('is disabled until CRAWL4AI_URL is set', async () => {
+    await expect(getCrawl4AIConfig()).resolves.toBeNull();
   });
 
   it('prefers a self-hosted Crawl4AI crawl for product pages', async () => {

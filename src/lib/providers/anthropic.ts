@@ -8,7 +8,8 @@
 import type { AIOptions, AIProvider, AIResponse, Message } from './types';
 
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
-const DEFAULT_MODEL = 'claude-sonnet-4-20250514';
+const ANTHROPIC_API_VERSION = '2026-10-21';
+const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const DEFAULT_MAX_TOKENS = 1024;
 
 interface AnthropicConfig {
@@ -35,7 +36,6 @@ export class AnthropicProvider implements AIProvider {
   async chat(messages: Message[], options?: AIOptions): Promise<AIResponse> {
     const model = options?.model ?? this.model;
     const maxTokens = options?.maxTokens ?? DEFAULT_MAX_TOKENS;
-    const temperature = options?.temperature ?? 0.7;
 
     // Anthropic separates system messages from the conversation
     const systemMessages = messages.filter((m) => m.role === 'system');
@@ -44,7 +44,7 @@ export class AnthropicProvider implements AIProvider {
     const body: Record<string, unknown> = {
       model,
       max_tokens: maxTokens,
-      temperature,
+      // Current Claude 5.5 / Fable models reject temperature and top_p.
       messages: conversationMessages.map((m) => ({
         role: m.role,
         content: m.content,
@@ -60,9 +60,10 @@ export class AnthropicProvider implements AIProvider {
       headers: {
         'Content-Type': 'application/json',
         'x-api-key': this.apiKey,
-        'anthropic-version': '2023-06-01',
+        'anthropic-version': ANTHROPIC_API_VERSION,
       },
       body: JSON.stringify(body),
+      signal: options?.signal,
     });
 
     if (!response.ok) {

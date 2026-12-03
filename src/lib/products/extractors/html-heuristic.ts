@@ -7,23 +7,43 @@ import { extractBestPrice } from '../price';
 
 export function extractFromHtmlHeuristic(html: string, domain: string | null): ExtractionResult {
   const result: ExtractionResult = {
-    title: null, description: null, price: null, currency: null,
-    image: null, gallery: [], brand: null, sku: null, mpn: null,
-    gtin: null, inStock: null, availability: null, confidence: 0, source: 'html-heuristic',
+    title: null,
+    description: null,
+    price: null,
+    currency: null,
+    image: null,
+    gallery: [],
+    brand: null,
+    sku: null,
+    mpn: null,
+    gtin: null,
+    inStock: null,
+    availability: null,
+    confidence: 0,
+    source: 'html-heuristic',
   };
 
   // Title: <title> tag, cleaned
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  if (titleMatch) result.title = titleMatch[1].trim().replace(/\s*[-|–—].*$/, '').trim() || null;
+  if (titleMatch)
+    result.title =
+      titleMatch[1]
+        .trim()
+        .replace(/\s*[-|–—].*$/, '')
+        .trim() || null;
 
   // Description: meta description
-  const descMatch = html.match(/name=["']description["'][^>]*content=["']([^"']*)["']/i)
-    ?? html.match(/content=["']([^"']*)["'][^>]*name=["']description["']/i);
+  const descMatch =
+    html.match(/name=["']description["'][^>]*content=["']([^"']*)["']/i) ??
+    html.match(/content=["']([^"']*)["'][^>]*name=["']description["']/i);
   if (descMatch) result.description = descMatch[1].trim() || null;
 
   // Price: use the existing confidence-based price engine
   const priceResult = extractBestPrice(html, domain);
-  if (priceResult) { result.price = priceResult.price; result.currency = priceResult.currency; }
+  if (priceResult) {
+    result.price = priceResult.price;
+    result.currency = priceResult.currency;
+  }
 
   // Image extraction (prioritized)
   result.image = findBestImage(html);
@@ -39,13 +59,15 @@ export function extractFromHtmlHeuristic(html: string, domain: string | null): E
 
 function findBestImage(html: string): string | null {
   // 1. OpenGraph image (reliable)
-  const ogMatch = html.match(/property=["']og:image["'][^>]*content=["']([^"']+)["']/i)
-    ?? html.match(/content=["']([^"']+)["'][^>]*property=["']og:image["']/i);
+  const ogMatch =
+    html.match(/property=["']og:image["'][^>]*content=["']([^"']+)["']/i) ??
+    html.match(/content=["']([^"']+)["'][^>]*property=["']og:image["']/i);
   if (ogMatch && isGoodImage(ogMatch[1])) return ogMatch[1];
 
   // 2. Twitter image
-  const twMatch = html.match(/name=["']twitter:image["'][^>]*content=["']([^"']+)["']/i)
-    ?? html.match(/content=["']([^"']+)["'][^>]*name=["']twitter:image["']/i);
+  const twMatch =
+    html.match(/name=["']twitter:image["'][^>]*content=["']([^"']+)["']/i) ??
+    html.match(/content=["']([^"']+)["'][^>]*name=["']twitter:image["']/i);
   if (twMatch && isGoodImage(twMatch[1])) return twMatch[1];
 
   // 3. link rel="image_src"
@@ -72,7 +94,10 @@ function findBestImage(html: string): string | null {
     if (w && parseInt(w[1]) >= 300) score += 2;
     if (w && parseInt(w[1]) >= 500) score += 3;
 
-    if (score > bestScore) { bestScore = score; bestUrl = url; }
+    if (score > bestScore) {
+      bestScore = score;
+      bestUrl = url;
+    }
   }
 
   return bestUrl;
@@ -81,7 +106,8 @@ function findBestImage(html: string): string | null {
 function isGoodImage(url: string): boolean {
   if (!url || url.length < 15) return false;
   if (!url.startsWith('http')) return false;
-  if (/icon|logo|badge|sprite|pixel|spacer|transparent|1x1|avatar|button|arrow|star/i.test(url)) return false;
+  if (/icon|logo|badge|sprite|pixel|spacer|transparent|1x1|avatar|button|arrow|star/i.test(url))
+    return false;
   if (/\.svg$/i.test(url)) return false;
   return true;
 }

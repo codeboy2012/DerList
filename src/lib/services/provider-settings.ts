@@ -7,6 +7,7 @@
 
 import type { ProviderCategory } from '@prisma/client';
 import { ProviderManager } from '@/lib/providers';
+import type { AIResponse } from '@/lib/providers/types';
 import {
   ProviderRepository,
   type ProviderConfig,
@@ -36,6 +37,25 @@ export interface TestResult {
   success: boolean;
   message: string;
   latency?: number;
+  /** Health status stored for this provider by the test. */
+  status: 'HEALTHY' | 'UNHEALTHY' | 'UNKNOWN';
+  /** Sanitized, user-visible diagnostics for the test request. */
+  logs?: string[];
+}
+
+const TEST_TIMEOUT_MS = 10_000;
+/**
+ * AI replies need more headroom than a plain HTTP check: free tiers queue
+ * requests, models cold-start, and reasoning models think before answering.
+ */
+const AI_TEST_TIMEOUT_MS = 25_000;
+const AI_TEST_PROMPT = 'Reply with exactly "OK".';
+
+class ProviderTestTimeoutError extends Error {
+  constructor(readonly timeoutMs: number) {
+    super(`No reply within ${timeoutMs / 1000} seconds`);
+    this.name = 'ProviderTestTimeoutError';
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -47,7 +67,8 @@ export const AVAILABLE_PROVIDERS: ProviderInfo[] = [
     id: 'openrouter',
     name: 'OpenRouter',
     category: 'AI',
-    description: 'Access to 100+ AI models including GPT-4, Claude, Llama. Free tier available.',
+    description:
+      'Access to 300+ AI models including GPT-6, Claude 5.5, and Llama. Free tier available.',
     requiredFields: [
       { name: 'apiKey', label: 'API Key', type: 'password', placeholder: 'sk-or-...' },
     ],
@@ -57,11 +78,11 @@ export const AVAILABLE_PROVIDERS: ProviderInfo[] = [
         label: 'Default Model',
         type: 'select',
         options: [
-          'meta-llama/llama-3.1-8b-instruct:free',
-          'google/gemma-2-9b-it:free',
-          'openai/gpt-4o-mini',
-          'openai/gpt-4o',
-          'anthropic/claude-3.5-sonnet',
+          'openrouter/free',
+          'nvidia/nemotron-3-ultra-550b-a55b:free',
+          'google/gemma-4-31b-it:free',
+          'openai/gpt-6.2-sol',
+          'anthropic/claude-sonnet-5-5',
         ],
       },
     ],
@@ -70,14 +91,14 @@ export const AVAILABLE_PROVIDERS: ProviderInfo[] = [
     id: 'openai',
     name: 'OpenAI',
     category: 'AI',
-    description: 'GPT-4o, GPT-4o-mini for chat and product identification.',
+    description: 'GPT-6.2 Sol for chat and product identification.',
     requiredFields: [{ name: 'apiKey', label: 'API Key', type: 'password', placeholder: 'sk-...' }],
     optionalFields: [
       {
         name: 'model',
         label: 'Default Model',
         type: 'select',
-        options: ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'],
+        options: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-luna'],
       },
     ],
   },
@@ -188,41 +209,131 @@ export class ProviderSettingsService {
   async testProvider(id: string, userId: string): Promise<TestResult> {
     const config = await ProviderRepository.findById(id, userId);
     if (!config) {
-      return { success: false, message: 'Provider not found.' };
+      return {
+        success: false,
+        message: 'Provider not found.',
+        status: 'UNKNOWN',
+        logs: ['Provider configuration was not found for this account.'],
+      };
     }
 
     const start = Date.now();
+    const logs: string[] = [];
+    const log = (line: string) => logs.push(truncateForLog(sanitizeDiagnostics(line)));
+
+    log(`Provider: ${config.name} (${config.providerId})`);
+    log(`Category: ${config.category}`);
+
+    const timeoutMs = config.category === 'AI' ? AI_TEST_TIMEOUT_MS : TEST_TIMEOUT_MS;
+
+    if (config.category === 'AI') {
+      log(`Model: ${getConfiguredModel(config.config)}`);
+      log(`Prompt: ${AI_TEST_PROMPT}`);
+      log(`Reply timeout: ${timeoutMs / 1000}s`);
+    }
 
     try {
       // Test the configuration the user selected, not the first provider.
       const provider = await this.providers.getProviderById(id, userId);
       if (!provider) {
-        return { success: false, message: 'Could not instantiate this provider.' };
+        log('The provider could not be constructed from the saved configuration.');
+        return {
+          success: false,
+          message: 'Could not instantiate this provider.',
+          status: 'UNHEALTHY',
+          logs,
+        };
       }
+
+      let replyDetails: string | null = null;
 
       switch (config.category) {
         case 'AI': {
           if (!('chat' in provider)) {
-            return { success: false, message: 'Provider does not support AI chat.' };
+            log('This provider does not expose the AI chat interface.');
+            return {
+              success: false,
+              message: 'Provider does not support AI chat.',
+              status: 'UNHEALTHY',
+              logs,
+            };
           }
-          await provider.chat([{ role: 'user', content: 'Hello' }], {
-            maxTokens: 5,
-            temperature: 0,
-          });
-          break;
+
+          const controller = new AbortController();
+          let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
+          try {
+            const chatPromise = provider.chat([{ role: 'user', content: AI_TEST_PROMPT }], {
+              // Reasoning models need headroom for thinking before the one-word reply.
+              maxTokens: 1024,
+              temperature: 0,
+              signal: controller.signal,
+            });
+
+            const response = await new Promise<AIResponse>((resolve, reject) => {
+              timeoutHandle = setTimeout(() => {
+                controller.abort();
+                reject(new ProviderTestTimeoutError(timeoutMs));
+              }, timeoutMs);
+
+              chatPromise.then(resolve, reject);
+            });
+
+            const content = response.content.trim();
+            if (!content) {
+              throw new Error('Provider returned an empty reply.');
+            }
+
+            const latency = Date.now() - start;
+            log(`Reply received in ${formatDuration(latency)}.`);
+            log(`Model used: ${response.model}`);
+            if (response.fallbackUsed) log('A fallback model was used.');
+            if (typeof response.tokensUsed === 'number') {
+              log(`Tokens used: ${response.tokensUsed}`);
+            }
+            log(`Reply: ${content}`);
+
+            await ProviderRepository.updateHealth(id, true);
+            return {
+              success: true,
+              message: `Reply received in ${formatDuration(latency)}`,
+              latency,
+              status: 'HEALTHY',
+              logs,
+            };
+          } finally {
+            if (timeoutHandle) clearTimeout(timeoutHandle);
+          }
         }
         case 'SHOPPING_SEARCH': {
           if (!('search' in provider)) {
-            return { success: false, message: 'Provider does not support search.' };
+            log('This provider does not expose the search interface.');
+            return {
+              success: false,
+              message: 'Provider does not support search.',
+              status: 'UNHEALTHY',
+              logs,
+            };
           }
-          await provider.search('test', { maxResults: 1 });
+
+          log('Sending a one-result test search...');
+          const results = await provider.search('test', { maxResults: 1 });
+          log(`Search returned ${results.length} result(s).`);
+          replyDetails = `${results.length} result(s)`;
           break;
         }
         case 'PRICE': {
           // Price providers need a real ASIN to test — verify the config loads.
           if (!('getCurrentPrice' in provider) || !provider.isAvailable()) {
-            return { success: false, message: 'Provider not available.' };
+            log('The price provider is not available with the saved configuration.');
+            return {
+              success: false,
+              message: 'Provider not available.',
+              status: 'UNHEALTHY',
+              logs,
+            };
           }
+          log('Provider configuration loaded and is available.');
           break;
         }
       }
@@ -230,13 +341,34 @@ export class ProviderSettingsService {
       const latency = Date.now() - start;
       await ProviderRepository.updateHealth(id, true);
 
-      return { success: true, message: 'Connected', latency };
+      if (replyDetails) log(`Result: ${replyDetails}`);
+      log(`Completed in ${formatDuration(latency)}.`);
+      return { success: true, message: 'Connected', latency, status: 'HEALTHY', logs };
     } catch (error) {
+      const latency = Date.now() - start;
       const rawMessage = error instanceof Error ? error.message : 'Test failed.';
-      const message = classifyProviderError(rawMessage);
-      await ProviderRepository.updateHealth(id, false, message);
+      const isTimeout = error instanceof ProviderTestTimeoutError;
+      const message = isTimeout
+        ? `No reply within ${timeoutMs / 1000} seconds — the provider timed out.`
+        : classifyProviderError(rawMessage, timeoutMs);
 
-      return { success: false, message };
+      if (isTimeout) {
+        log('The provider did not reply before the timeout; the request was aborted.');
+      } else {
+        log(`Error: ${rawMessage}`);
+      }
+      log(`Elapsed: ${formatDuration(latency)}.`);
+
+      // Only definitive failures (bad key, no credits, unknown model) keep a
+      // provider out of rotation. Timeouts, rate limits and outages are
+      // transient: they stay UNKNOWN so the next request can retry it.
+      const failureStatus = isTransientProviderFailure(rawMessage, isTimeout)
+        ? ('UNKNOWN' as const)
+        : ('UNHEALTHY' as const);
+      await ProviderRepository.updateHealth(id, false, message, failureStatus);
+      console.warn(`[provider-test] ${config.providerId} failed: ${message}`);
+
+      return { success: false, message, latency, status: failureStatus, logs };
     }
   }
 
@@ -269,6 +401,36 @@ export class ProviderSettingsService {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Test Diagnostics
+// ─────────────────────────────────────────────────────────────────────────────
+
+function getConfiguredModel(config: Record<string, unknown>): string {
+  const model = config.model;
+  return typeof model === 'string' && model.trim() ? model.trim() : 'automatic/default';
+}
+
+function formatDuration(ms: number): string {
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)}s`;
+}
+
+function truncateForLog(value: string, maxLength = 1500): string {
+  return value.length > maxLength ? `${value.slice(0, maxLength)}…` : value;
+}
+
+/** Remove credentials before a provider error is shown or written to logs. */
+function sanitizeDiagnostics(value: string): string {
+  return value
+    .replace(/\b(?:sk-or-|sk-ant-|sk-|gsk_|xai-)[A-Za-z0-9_-]{6,}/gi, '[redacted-key]')
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[redacted-key]')
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [redacted]')
+    .replace(/([?&](?:key|api_key|api-key|token)=)[^&\s"']+/gi, '$1[redacted]')
+    .replace(
+      /("?(?:api[_-]?key|apiKey|authorization|secret|token)"?\s*[:=]\s*)"?[^",}\s]+"?/gi,
+      '$1[redacted]'
+    );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Error Classification
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -276,8 +438,18 @@ export class ProviderSettingsService {
  * Translate raw provider error messages into user-friendly status messages.
  * Based on HTTP status codes and common error patterns.
  */
-function classifyProviderError(rawMessage: string): string {
+function classifyProviderError(rawMessage: string, timeoutMs = TEST_TIMEOUT_MS): string {
   const lower = rawMessage.toLowerCase();
+
+  // Request timeout / cancellation
+  if (
+    lower.includes('timeout') ||
+    lower.includes('timed out') ||
+    lower.includes('no reply within') ||
+    lower.includes('aborted')
+  ) {
+    return `No reply within ${timeoutMs / 1000} seconds`;
+  }
 
   // Authentication errors (401, 403)
   if (
@@ -291,6 +463,17 @@ function classifyProviderError(rawMessage: string): string {
     lower.includes('authentication')
   ) {
     return 'Invalid API key';
+  }
+
+  // Billing / exhausted credits (often surfaced as a 429)
+  if (
+    lower.includes('insufficient_quota') ||
+    lower.includes('credit_balance_exhausted') ||
+    lower.includes('insufficient_balance') ||
+    lower.includes('no credits') ||
+    lower.includes('add credits')
+  ) {
+    return 'Out of credits';
   }
 
   // Rate limiting (429)
@@ -329,4 +512,44 @@ function classifyProviderError(rawMessage: string): string {
 
   // Fallback: return the raw message truncated
   return rawMessage.length > 100 ? rawMessage.slice(0, 100) + '...' : rawMessage;
+}
+
+/**
+ * True when a failure is temporary — a slow reply, rate limit or outage —
+ * rather than a configuration problem the user must fix.
+ */
+function isTransientProviderFailure(rawMessage: string, isTimeout: boolean): boolean {
+  if (isTimeout) return true;
+  const lower = rawMessage.toLowerCase();
+
+  // Running out of credits shows up as a 429 but needs billing, not a retry.
+  if (
+    lower.includes('insufficient_quota') ||
+    lower.includes('credit_balance_exhausted') ||
+    lower.includes('insufficient_balance') ||
+    lower.includes('no credits') ||
+    lower.includes('add credits')
+  ) {
+    return false;
+  }
+
+  return (
+    lower.includes('(429)') ||
+    lower.includes('rate limit') ||
+    lower.includes('rate_limit') ||
+    lower.includes('too many requests') ||
+    lower.includes('(500)') ||
+    lower.includes('(502)') ||
+    lower.includes('(503)') ||
+    lower.includes('(504)') ||
+    lower.includes('timeout') ||
+    lower.includes('timed out') ||
+    lower.includes('aborted') ||
+    lower.includes('fetch failed') ||
+    lower.includes('econnrefused') ||
+    lower.includes('enotfound') ||
+    lower.includes('etimedout') ||
+    lower.includes('network') ||
+    lower.includes('socket')
+  );
 }

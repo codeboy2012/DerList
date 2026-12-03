@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { findUserByIdentifier } from '@/lib/auth/identity';
+import { claimConfiguredOwnership } from '@/lib/auth/ownership';
 import { hasPassword, verifyPassword } from '@/lib/auth/password';
 import {
   clearSessionCookie,
@@ -97,6 +98,9 @@ export async function loginAction(
 
   // Successful login clears the targeted counter for this account.
   resetRateLimit(accountKey);
+
+  // An existing account takes the configured ownership while the role is vacant.
+  await claimConfiguredOwnership(user.id);
 
   const token = await createSession({
     userId: user.id,

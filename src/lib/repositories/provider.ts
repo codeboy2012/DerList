@@ -6,71 +6,13 @@
  * Only place in the app that queries ProviderConfiguration and ProviderUsage.
  */
 
-import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
 import {
   ProviderUsageType,
   type ProviderCategory,
   type ProviderConfiguration,
 } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Encryption
-// ─────────────────────────────────────────────────────────────────────────────
-
-const ALGORITHM = 'aes-256-gcm';
-const IV_LENGTH = 12;
-
-function getEncryptionKey(): Buffer {
-  const key = process.env.PROVIDER_ENCRYPTION_KEY;
-  if (!key) {
-    throw new Error(
-      'PROVIDER_ENCRYPTION_KEY environment variable is required. ' +
-        'Generate one with: npm run generate-encryption-key'
-    );
-  }
-
-  // Support both base64 (from generate-encryption-key script) and hex formats.
-  // Base64 keys contain characters outside hex range (A-Z, +, /, =).
-  const isHex = /^[0-9a-fA-F]+$/.test(key);
-  const buf = isHex ? Buffer.from(key, 'hex') : Buffer.from(key, 'base64');
-
-  if (buf.length !== 32) {
-    throw new Error(
-      `PROVIDER_ENCRYPTION_KEY must be 32 bytes (256-bit). Got ${buf.length} bytes. ` +
-        'Generate a valid key with: npm run generate-encryption-key'
-    );
-  }
-
-  return buf;
-}
-
-function encrypt(plaintext: string): { encrypted: string; iv: string; authTag: string } {
-  const key = getEncryptionKey();
-  const iv = randomBytes(IV_LENGTH);
-  const cipher = createCipheriv(ALGORITHM, key, iv);
-
-  let encrypted = cipher.update(plaintext, 'utf8', 'base64');
-  encrypted += cipher.final('base64');
-  const authTag = cipher.getAuthTag();
-
-  return {
-    encrypted,
-    iv: iv.toString('base64'),
-    authTag: authTag.toString('base64'),
-  };
-}
-
-function decrypt(encrypted: string, iv: string, authTag: string): string {
-  const key = getEncryptionKey();
-  const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(iv, 'base64'));
-  decipher.setAuthTag(Buffer.from(authTag, 'base64'));
-
-  let decrypted = decipher.update(encrypted, 'base64', 'utf8');
-  decrypted += decipher.final('utf8');
-
-  return decrypted;
-}
+import { decryptSecret, encryptSecret } from '@/lib/security/secrets';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -85,6 +27,10 @@ export interface ProviderConfig {
   enabled: boolean;
   priority: number;
   isDefault: boolean;
+  /** Last recorded health: HEALTHY, UNHEALTHY or UNKNOWN (never tested). */
+  lastStatus: string;
+  /** Last failure reason, when the provider is unhealthy. */
+  lastError: string | null;
   /** Decrypted configuration (API keys, endpoints, etc.) */
   config: Record<string, unknown>;
   createdAt: Date;
@@ -182,7 +128,7 @@ export const ProviderRepository = {
    * Create a new provider configuration.
    */
   async create(input: ProviderConfigCreateInput): Promise<ProviderConfig> {
-    const { encrypted, iv, authTag } = encrypt(JSON.stringify(input.config));
+    const { encrypted, iv, authTag } = encryptSecret(JSON.stringify(input.config));
 
     const config = await prisma.providerConfiguration.create({
       data: {
@@ -218,7 +164,7 @@ export const ProviderRepository = {
     if (input.isDefault !== undefined) updateData.isDefault = input.isDefault;
 
     if (input.config) {
-      const { encrypted, iv, authTag } = encrypt(JSON.stringify(input.config));
+      const { encrypted, iv, authTag } = encryptSecret(JSON.stringify(input.config));
       updateData.encryptedConfig = encrypted;
       updateData.configIv = iv;
       updateData.configAuthTag = authTag;
@@ -299,12 +245,17 @@ export const ProviderRepository = {
   /**
    * Update provider health status after a request.
    */
-  async updateHealth(id: string, success: boolean, error?: string): Promise<void> {
+  async updateHealth(
+    id: string,
+    success: boolean,
+    error?: string,
+    failureStatus: 'UNHEALTHY' | 'UNKNOWN' = 'UNHEALTHY'
+  ): Promise<void> {
     await prisma.providerConfiguration.update({
       where: { id },
       data: {
         lastHealthCheck: new Date(),
-        lastStatus: success ? 'HEALTHY' : 'UNHEALTHY',
+        lastStatus: success ? 'HEALTHY' : failureStatus,
         ...(success
           ? { lastSuccessAt: new Date(), lastError: null }
           : { lastErrorAt: new Date(), lastError: error ?? 'Unknown error' }),
@@ -320,7 +271,7 @@ export const ProviderRepository = {
 function decryptConfig(raw: ProviderConfiguration): ProviderConfig {
   let config: Record<string, unknown> = {};
   try {
-    const decrypted = decrypt(raw.encryptedConfig, raw.configIv, raw.configAuthTag);
+    const decrypted = decryptSecret(raw.encryptedConfig, raw.configIv, raw.configAuthTag);
     config = JSON.parse(decrypted);
   } catch (error) {
     // Never silently degrade: an empty config makes the provider look
@@ -343,6 +294,8 @@ function decryptConfig(raw: ProviderConfiguration): ProviderConfig {
     enabled: raw.enabled,
     priority: raw.priority,
     isDefault: raw.isDefault,
+    lastStatus: raw.lastStatus,
+    lastError: raw.lastError,
     config,
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,

@@ -8,10 +8,10 @@
 import type { RetailerParser } from '../engine/types';
 import { amazonParser } from './amazon';
 import { bestbuyParser } from './bestbuy';
-import { neweggParser } from './newegg';
-import { walmartParser } from './walmart';
-import { targetParser } from './target';
 import { microcenterParser } from './microcenter';
+import { neweggParser } from './newegg';
+import { targetParser } from './target';
+import { walmartParser } from './walmart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Registry

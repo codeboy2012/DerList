@@ -1,15 +1,17 @@
 'use client';
 
-import { Eye, Focus, Sparkles, Waves } from 'lucide-react';
+import { GlassButton, GlassSegmented, GlassSwitch } from '@zakisheriff/liquid-glass';
+import { Eye, Focus, Monitor, Snowflake, Sparkles, Waves } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import {
   ACCENT_KEYS,
   ACCENT_PALETTE,
   type AccentKey,
   type GlassMode,
+  type SeasonalTheme,
 } from '@/lib/preferences/local-settings';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import { usePreferences } from '@/components/preferences/PreferencesProvider';
 
 const glassOptions: Array<{ value: GlassMode; label: string; hint: string }> = [
@@ -18,20 +20,43 @@ const glassOptions: Array<{ value: GlassMode; label: string; hint: string }> = [
   { value: 'full', label: 'Liquid Glass', hint: 'Deep blur + glow' },
 ];
 
+const seasonalOptions: Array<{ value: SeasonalTheme; label: string; hint: string }> = [
+  { value: 'none', label: 'None', hint: 'No seasonal decoration.' },
+  {
+    value: 'christmas',
+    label: 'Christmas',
+    hint: 'Falling snow with warm red, green and gold light. Pairs with the Holly and Pine accents.',
+  },
+  {
+    value: 'winter',
+    label: 'Winter',
+    hint: 'Quiet snowfall with icy blue and violet light.',
+  },
+];
+
 export function AppearanceSettings() {
   const { preferences, setPreference, resetPreferences } = usePreferences();
+  const glassIndex = Math.max(
+    0,
+    glassOptions.findIndex((option) => option.value === preferences.glass)
+  );
+  const seasonalIndex = Math.max(
+    0,
+    seasonalOptions.findIndex((option) => option.value === preferences.seasonal)
+  );
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <h2 className="text-foreground text-base font-semibold">Appearance &amp; local settings</h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          DerList is dark-only. Accent, motion and privacy settings are stored on this device only.
+          DerList is dark-only. Accent, display, motion and privacy settings are stored on this
+          device only.
         </p>
       </div>
 
       {/* Accent */}
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
             <Sparkles className="text-accent h-4 w-4" aria-hidden />
@@ -64,10 +89,34 @@ export function AppearanceSettings() {
             {ACCENT_PALETTE[preferences.accent].label}
           </p>
         </CardContent>
-      </Card>
+      </GlassPanel>
+
+      {/* Seasonal theme */}
+      <GlassPanel>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm font-medium">
+            <Snowflake className="text-accent h-4 w-4" aria-hidden />
+            Seasonal theme
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <GlassSegmented
+            options={seasonalOptions.map((option) => option.label)}
+            value={seasonalIndex}
+            onChange={(index) => {
+              const option = seasonalOptions[index];
+              if (option) setPreference('seasonal', option.value);
+            }}
+            aria-label="Seasonal theme"
+          />
+          <p className="text-muted-foreground mt-3 text-xs">
+            {seasonalOptions[seasonalIndex].hint}
+          </p>
+        </CardContent>
+      </GlassPanel>
 
       {/* Liquid Glass */}
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
             <Waves className="text-accent h-4 w-4" aria-hidden />
@@ -75,41 +124,39 @@ export function AppearanceSettings() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Liquid Glass">
-            {glassOptions.map((option) => {
-              const active = preferences.glass === option.value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setPreference('glass', option.value)}
-                  className={cn(
-                    'flex flex-col items-start gap-0.5 rounded-md border px-3 py-3 text-left transition-colors',
-                    active
-                      ? 'border-accent/40 bg-accent/10'
-                      : 'border-border bg-surface hover:border-border-hover'
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'text-sm font-medium',
-                      active ? 'text-accent' : 'text-foreground'
-                    )}
-                  >
-                    {option.label}
-                  </span>
-                  <span className="text-muted-foreground text-[11px]">{option.hint}</span>
-                </button>
-              );
-            })}
-          </div>
+          <GlassSegmented
+            options={glassOptions.map((option) => option.label)}
+            value={glassIndex}
+            onChange={(index) => {
+              const option = glassOptions[index];
+              if (option) setPreference('glass', option.value);
+            }}
+            aria-label="Liquid Glass intensity"
+          />
+          <p className="text-muted-foreground mt-3 text-xs">{glassOptions[glassIndex].hint}</p>
         </CardContent>
-      </Card>
+      </GlassPanel>
+
+      {/* Display */}
+      <GlassPanel>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-sm font-medium">
+            <Monitor className="text-accent h-4 w-4" aria-hidden />
+            Display
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-1">
+          <ToggleRow
+            label="True black (OLED)"
+            hint="Pure #000 surfaces instead of midnight ink."
+            checked={preferences.oled}
+            onChange={(value) => setPreference('oled', value)}
+          />
+        </CardContent>
+      </GlassPanel>
 
       {/* Accessibility */}
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
             <Focus className="text-accent h-4 w-4" aria-hidden />
@@ -136,10 +183,10 @@ export function AppearanceSettings() {
             onChange={(value) => setPreference('alwaysShowFocus', value)}
           />
         </CardContent>
-      </Card>
+      </GlassPanel>
 
       {/* Local privacy */}
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
             <Eye className="text-accent h-4 w-4" aria-hidden />
@@ -160,12 +207,12 @@ export function AppearanceSettings() {
             onChange={(value) => setPreference('hidePrices', value)}
           />
         </CardContent>
-      </Card>
+      </GlassPanel>
 
       <div className="flex items-center gap-3">
-        <Button type="button" variant="outline" size="sm" onClick={resetPreferences}>
+        <GlassButton variant="clear" size="sm" onClick={resetPreferences}>
           Reset to defaults
-        </Button>
+        </GlassButton>
         <span className="text-muted-foreground text-xs">Changes save automatically.</span>
       </div>
     </div>
@@ -184,29 +231,18 @@ function ToggleRow({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className="hover:bg-surface/60 flex cursor-pointer items-center justify-between gap-4 rounded-lg px-2 py-3 transition-colors">
-      <span className="flex flex-col">
+    <div className="hover:bg-surface/40 flex items-center justify-between gap-4 rounded-lg px-2 py-3 transition-colors">
+      <span className="flex flex-col gap-0.5">
         <span className="text-foreground text-sm font-medium">{label}</span>
         <span className="text-muted-foreground text-xs">{hint}</span>
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
+      <GlassSwitch
+        checked={checked}
+        onChange={onChange}
         aria-label={label}
-        onClick={() => onChange(!checked)}
-        className={cn(
-          'relative h-6 w-11 shrink-0 rounded-full border transition-colors',
-          checked ? 'border-accent bg-accent' : 'border-border bg-card'
-        )}
-      >
-        <span
-          className={cn(
-            'absolute top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-transform',
-            checked ? 'translate-x-5.5' : 'translate-x-0.5'
-          )}
-        />
-      </button>
-    </label>
+        tint="var(--accent)"
+        className="shrink-0"
+      />
+    </div>
   );
 }

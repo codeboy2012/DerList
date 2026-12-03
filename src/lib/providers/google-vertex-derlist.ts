@@ -8,13 +8,13 @@
  * This provider:
  * - Uses the same Vertex AI infrastructure as the generic google-vertex provider
  * - Automatically injects the DerList Shopping AI system instruction
- * - Uses the configured model (or defaults to gemini-2.5-flash)
+ * - Uses the configured model (or defaults to gemini-4-hydrogen)
  * - Is entirely optional — if not configured, other providers work normally
  * - Never activates unless explicitly configured AND selected by the user
  */
 
-import type { AIOptions, AIProvider, AIResponse, Message } from './types';
 import { GoogleVertexProvider } from './google-vertex';
+import type { AIOptions, AIProvider, AIResponse, Message } from './types';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DerList Shopping AI System Instruction

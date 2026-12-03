@@ -27,6 +27,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@zakisheriff/liquid-glass": "^4.0.3",
     "arctic": "^3.7.0",
     "argon2": "^0.45.2",
     "class-variance-authority": "^0.7.1",

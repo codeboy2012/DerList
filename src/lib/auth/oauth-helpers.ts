@@ -7,6 +7,7 @@
 import { Prisma } from '@prisma/client';
 import { getCurrentUser } from '@/lib/auth';
 import { findUserByEmail } from '@/lib/auth/identity';
+import { claimConfiguredOwnership } from '@/lib/auth/ownership';
 import { createAccount, DuplicateAccountError } from '@/lib/auth/registration';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
@@ -33,6 +34,9 @@ export type OAuthCallbackResult =
 
 /** Create a session, set the cookie, and record the login. */
 async function signIn(userId: string): Promise<string> {
+  // An existing account takes the configured ownership while the role is vacant.
+  await claimConfiguredOwnership(userId);
+
   const token = await createSession({ userId });
   await setSessionCookie(token);
   await prisma.user.update({

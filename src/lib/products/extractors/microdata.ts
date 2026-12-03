@@ -6,9 +6,20 @@ import type { ExtractionResult } from '../engine/types';
 
 export function extractFromMicrodata(html: string): ExtractionResult {
   const result: ExtractionResult = {
-    title: null, description: null, price: null, currency: null,
-    image: null, gallery: [], brand: null, sku: null, mpn: null,
-    gtin: null, inStock: null, availability: null, confidence: 0, source: 'microdata',
+    title: null,
+    description: null,
+    price: null,
+    currency: null,
+    image: null,
+    gallery: [],
+    brand: null,
+    sku: null,
+    mpn: null,
+    gtin: null,
+    inStock: null,
+    availability: null,
+    confidence: 0,
+    source: 'microdata',
   };
 
   result.title = extractItemprop(html, 'name');
@@ -18,14 +29,20 @@ export function extractFromMicrodata(html: string): ExtractionResult {
   result.gtin = extractItemprop(html, 'gtin13') ?? extractItemprop(html, 'gtin');
 
   const priceStr = extractItemprop(html, 'price');
-  if (priceStr) { const p = parseFloat(priceStr.replace(/[^0-9.]/g, '')); if (!isNaN(p) && p > 0) result.price = p; }
+  if (priceStr) {
+    const p = parseFloat(priceStr.replace(/[^0-9.]/g, ''));
+    if (!isNaN(p) && p > 0) result.price = p;
+  }
   result.currency = extractItemprop(html, 'priceCurrency');
 
   const imgMatch = html.match(/itemprop=["']image["'][^>]*(?:content|src|href)=["']([^"']+)["']/i);
   if (imgMatch && imgMatch[1].startsWith('http')) result.image = imgMatch[1];
 
   const avail = extractItemprop(html, 'availability');
-  if (avail) { result.availability = avail; result.inStock = avail.toLowerCase().includes('instock'); }
+  if (avail) {
+    result.availability = avail;
+    result.inStock = avail.toLowerCase().includes('instock');
+  }
 
   let conf = 0;
   if (result.title) conf += 25;

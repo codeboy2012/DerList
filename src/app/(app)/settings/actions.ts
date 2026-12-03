@@ -10,6 +10,7 @@ import { buildEmailLink, issueEmailToken } from '@/lib/auth/tokens';
 import { isEmailConfigured, sendVerificationEmail } from '@/lib/email';
 import { prisma } from '@/lib/prisma';
 import { checkEmailSendLimit } from '@/lib/security/auth-limits';
+import { toSafeImageSrc } from '@/lib/security/url';
 import type { ActionState } from '../../(auth)/actions';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -26,7 +27,14 @@ const updateProfileSchema = z.object({
       /^[a-z0-9]([a-z0-9_-]*[a-z0-9])?$/,
       'Lowercase letters, numbers, hyphens, underscores only.'
     ),
-  avatarUrl: z.string().url('Must be a valid URL.').optional().or(z.literal('')),
+  // Uploads are stored as same-origin paths (`/uploads/avatars/...`), which
+  // `z.string().url()` rejects. OAuth avatars remain absolute URLs.
+  avatarUrl: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || toSafeImageSrc(value) !== null, {
+      message: 'Must be a valid image URL.',
+    }),
 });
 
 export async function updateProfileAction(
@@ -38,7 +46,7 @@ export async function updateProfileAction(
   const raw = {
     displayName: formData.get('displayName'),
     username: formData.get('username'),
-    avatarUrl: formData.get('avatarUrl'),
+    avatarUrl: formData.get('avatarUrl') ?? '',
   };
 
   const parsed = updateProfileSchema.safeParse(raw);

@@ -176,7 +176,7 @@ function CategorySection({
       {meta?.description && <p className="text-muted-foreground text-xs">{meta.description}</p>}
 
       {/* Items */}
-      <div className="flex flex-col gap-2">
+      <div className="grid gap-2 2xl:grid-cols-2">
         {items.map((item) => (
           <ItemRow
             key={item.id}

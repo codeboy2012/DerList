@@ -5,6 +5,8 @@ import { siteConfig } from '@/lib/site-config';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { ToastProvider } from '@/components/ui/Toast';
 import { PreferencesProvider } from '@/components/preferences/PreferencesProvider';
+import { SeasonalEffects } from '@/components/preferences/SeasonalEffects';
+import '@zakisheriff/liquid-glass/styles.css';
 import './globals.css';
 
 const manrope = Manrope({
@@ -18,6 +20,15 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
   display: 'swap',
 });
+
+/**
+ * Icon URLs are absolute on the public site so installed apps and social
+ * previews always read the icons from the canonical domain, even when the app
+ * is built behind a proxy. Local development keeps same-origin paths.
+ */
+const ICON_BASE = process.env.NODE_ENV === 'production' ? 'https://derlist.dpdns.org' : '';
+
+const iconUrl = (path: string) => `${ICON_BASE}${path}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
@@ -58,18 +69,20 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/icons/favicon-16.ico', sizes: '16x16' },
-      { url: '/icons/favicon-32.ico', sizes: '32x32' },
-      { url: '/icons/favicon-48.ico', sizes: '48x48' },
-      { url: '/icons/favicon-64.ico', sizes: '64x64' },
+      { url: iconUrl('/icons/icon-192.png'), type: 'image/png', sizes: '192x192' },
+      { url: iconUrl('/icons/favicon-16.ico'), sizes: '16x16' },
+      { url: iconUrl('/icons/favicon-32.ico'), sizes: '32x32' },
+      { url: iconUrl('/icons/favicon-48.ico'), sizes: '48x48' },
+      { url: iconUrl('/icons/favicon-64.ico'), sizes: '64x64' },
     ],
-    apple: '/icons/apple-touch-icon.png',
+    shortcut: iconUrl('/icons/favicon-32.ico'),
+    apple: iconUrl('/icons/apple-touch-icon.png'),
   },
-  manifest: '/manifest.json',
+  manifest: iconUrl('/manifest.json'),
 };
 
 export const viewport: Viewport = {
-  themeColor: '#090a0c',
+  themeColor: '#08060f',
   colorScheme: 'dark',
   width: 'device-width',
   initialScale: 1,
@@ -79,6 +92,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
+      data-theme="dark"
       className={`${manrope.variable} ${geistMono.variable} antialiased`}
       suppressHydrationWarning
     >
@@ -89,6 +103,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="bg-background text-foreground flex min-h-screen flex-col font-sans antialiased">
         <PreferencesProvider>
           <ToastProvider>
+            <SeasonalEffects />
             <CommandPalette />
             <a
               href="#main-content"

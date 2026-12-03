@@ -21,9 +21,11 @@ export interface ModalProps {
   onClose: () => void;
   title?: ReactNode;
   description?: ReactNode;
+  /** Pinned content between the header and the scrollable body (e.g. tabs). */
+  toolbar?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   /** Disable closing on backdrop click or Escape. */
   persistent?: boolean;
 }
@@ -33,6 +35,7 @@ const sizeMap = {
   md: 'max-w-md',
   lg: 'max-w-lg',
   xl: 'max-w-2xl',
+  '2xl': 'max-w-5xl',
 } as const;
 
 /**
@@ -49,6 +52,7 @@ export function Modal({
   onClose,
   title,
   description,
+  toolbar,
   children,
   footer,
   size = 'md',
@@ -145,6 +149,9 @@ export function Modal({
             </div>
             {!persistent && <ModalClose onClose={onClose} />}
           </header>
+        )}
+        {toolbar && (
+          <div className="border-border bg-card shrink-0 border-b px-5 py-3">{toolbar}</div>
         )}
         <div className="flex-1 overflow-y-auto p-5">{children}</div>
         {footer && (

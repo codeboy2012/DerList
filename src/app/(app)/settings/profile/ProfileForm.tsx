@@ -1,8 +1,8 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import { GlassButton } from '@zakisheriff/liquid-glass';
 import { CheckCircle2, Loader2 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 import { Input } from '@/components/ui/Input';
 import type { ActionState } from '../../../(auth)/actions';
@@ -52,6 +52,9 @@ export function ProfileForm({ user }: ProfileFormProps) {
           placeholder="Upload photo"
         />
         <input type="hidden" name="avatarUrl" value={avatarUrl ?? ''} />
+        {state.fieldErrors?.avatarUrl && (
+          <p className="text-danger mt-2 text-xs">{state.fieldErrors.avatarUrl[0]}</p>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -81,10 +84,16 @@ export function ProfileForm({ user }: ProfileFormProps) {
         <p className="text-muted-foreground text-xs">Email cannot be changed.</p>
       </div>
 
-      <Button type="submit" disabled={pending} className="w-fit gap-2">
-        {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+      <GlassButton
+        type="submit"
+        variant="filled"
+        tint="var(--accent)"
+        disabled={pending}
+        className="w-fit"
+        icon={pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : undefined}
+      >
         {pending ? 'Saving...' : 'Save Changes'}
-      </Button>
+      </GlassButton>
     </form>
   );
 }

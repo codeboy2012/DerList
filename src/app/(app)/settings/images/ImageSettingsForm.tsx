@@ -1,10 +1,11 @@
 'use client';
 
 import { useActionState, useState } from 'react';
+import { GlassButton, GlassSwitch } from '@zakisheriff/liquid-glass';
 import { CheckCircle2, Image as ImageIcon, Loader2, Wand2 } from 'lucide-react';
 import { cn } from '@/utils/cn';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import type { ActionState } from '../../../(auth)/actions';
 import { saveImageSettingsAction } from './actions';
 
@@ -26,7 +27,7 @@ export function ImageSettingsForm({ initialSettings, removalConfigured }: ImageS
   const [mainImageOnly, setMainImageOnly] = useState(initialSettings.mainImageOnly);
 
   return (
-    <form action={formAction} className="flex max-w-2xl flex-col gap-6">
+    <form action={formAction} className="flex flex-col gap-6">
       <div>
         <h2 className="text-foreground text-base font-semibold">Product images</h2>
         <p className="text-muted-foreground mt-1 text-sm">
@@ -35,7 +36,7 @@ export function ImageSettingsForm({ initialSettings, removalConfigured }: ImageS
         </p>
       </div>
 
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
             <Wand2 className="text-accent h-4 w-4" aria-hidden />
@@ -66,14 +67,14 @@ export function ImageSettingsForm({ initialSettings, removalConfigured }: ImageS
             <ImageIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <p>
               {removalConfigured
-                ? 'Background removal service connected.'
+                ? 'Background removal is configured on this instance. The service is self-hosted and only receives images when this preference is on.'
                 : 'No background-removal service is configured on this instance. Images are saved unchanged until IMAGE_REMOVAL_URL points at a rembg server.'}
             </p>
           </div>
         </CardContent>
-      </Card>
+      </GlassPanel>
 
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm font-medium">
             <ImageIcon className="text-accent h-4 w-4" aria-hidden />
@@ -89,13 +90,19 @@ export function ImageSettingsForm({ initialSettings, removalConfigured }: ImageS
           />
           <input type="hidden" name="mainImageOnly" value={mainImageOnly ? 'true' : 'false'} />
         </CardContent>
-      </Card>
+      </GlassPanel>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" size="sm" disabled={pending} className="gap-2">
-          {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+        <GlassButton
+          type="submit"
+          variant="filled"
+          tint="var(--accent)"
+          size="sm"
+          disabled={pending}
+          icon={pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : undefined}
+        >
           {pending ? 'Saving…' : 'Save image preferences'}
-        </Button>
+        </GlassButton>
         {state.success && (
           <span className="text-success inline-flex items-center gap-1.5 text-xs">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
@@ -120,29 +127,18 @@ function ToggleRow({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className="hover:bg-surface/60 flex cursor-pointer items-center justify-between gap-4 rounded-md px-2 py-3 transition-colors">
-      <span className="flex flex-col">
+    <div className="hover:bg-surface/40 flex items-center justify-between gap-4 rounded-lg px-2 py-3 transition-colors">
+      <span className="flex flex-col gap-0.5">
         <span className="text-foreground text-sm font-medium">{label}</span>
         <span className="text-muted-foreground text-xs">{hint}</span>
       </span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
+      <GlassSwitch
+        checked={checked}
+        onChange={onChange}
         aria-label={label}
-        onClick={() => onChange(!checked)}
-        className={cn(
-          'relative h-6 w-11 shrink-0 rounded-full border transition-colors',
-          checked ? 'border-accent bg-accent' : 'border-border bg-card'
-        )}
-      >
-        <span
-          className={cn(
-            'absolute top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-transform',
-            checked ? 'translate-x-5.5' : 'translate-x-0.5'
-          )}
-        />
-      </button>
-    </label>
+        tint="var(--accent)"
+        className="shrink-0"
+      />
+    </div>
   );
 }

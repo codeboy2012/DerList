@@ -471,7 +471,7 @@ export class EnrichmentService {
       return { ...cached.result, modelUsed: `${cached.result.modelUsed} (cached)` };
     }
 
-    const aiProviders = await this.providers.getAIProviders(userId);
+    const aiProviders = await this.providers.getAIProviders(userId, { feature: 'aiAutoFill' });
 
     if (aiProviders.length === 0) {
       return { confidence: 0, reasoning: 'No AI provider configured.' };

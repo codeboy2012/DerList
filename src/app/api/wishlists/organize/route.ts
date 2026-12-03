@@ -145,7 +145,7 @@ export async function POST(request: Request) {
 
   // ─── ANALYZE MODE: call AI and return changes ───
   const providers = getProviderManager();
-  const aiProvider = await providers.getAIProvider(user.id);
+  const aiProvider = await providers.getAIProvider(user.id, { feature: 'aiOrganizer' });
   if (!aiProvider) {
     return NextResponse.json(
       { error: 'No AI provider configured. Add one in Settings → Providers.' },

@@ -38,7 +38,7 @@ export async function POST(request: Request) {
 
   try {
     const providers = getProviderManager();
-    const aiProvider = await providers.getAIProvider(user.id);
+    const aiProvider = await providers.getAIProvider(user.id, { feature: 'aiChat' });
 
     if (!aiProvider) {
       return NextResponse.json(

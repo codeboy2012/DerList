@@ -40,7 +40,7 @@ const footerLinks = [
 export function Footer() {
   return (
     <footer className="border-border bg-background border-t">
-      <Container className="py-16">
+      <Container className="pt-16 pb-32">
         <div className="grid gap-12 md:grid-cols-12">
           <div className="md:col-span-5">
             <Logo size="sm" />

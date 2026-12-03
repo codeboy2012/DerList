@@ -18,7 +18,8 @@
  *
  * Caching:
  * - Owner/admin reads are `private`. Public wishlist images use a short
- *   public cache so unsharing a list stops new sharing promptly.
+ *   public cache (`max-age=60`), so unpublishing can leave an already-cached
+ *   copy readable for up to 60 seconds after the server starts returning 404.
  */
 
 import { constants } from 'fs';

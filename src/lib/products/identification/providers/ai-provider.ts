@@ -114,7 +114,7 @@ export class AIIdentificationProvider implements IdentificationProvider {
     // ── Check AI availability ──
     let aiProvider: AIProvider | null;
     try {
-      aiProvider = await providers.getAIProvider(input.userId);
+      aiProvider = await providers.getAIProvider(input.userId, { feature: 'aiAutoFill' });
     } catch {
       aiProvider = null;
     }

@@ -45,7 +45,7 @@ const practices = [
     icon: Image,
     title: 'Upload boundaries',
     description:
-      'Uploaded images require their owner or an admin. The one exception is a file referenced by a visible item on a published, non-archived list. Unpublishing closes anonymous access on the next request.',
+      'Uploaded images require their owner or an admin. The one exception is a file referenced by a visible item on a published, non-archived list. Unpublishing ends anonymous access at the server, but an image already served can stay in a browser or shared cache for up to 60 seconds, until that cache expires.',
   },
   {
     icon: Wand2,

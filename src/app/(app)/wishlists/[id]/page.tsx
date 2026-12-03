@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
@@ -15,6 +16,12 @@ import {
 } from 'lucide-react';
 import { getCurrentUser, requireUser } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
+import {
+  isCollectionFilter,
+  isCollectionSort,
+  isCollectionView,
+  readCollectionDefaults,
+} from '@/lib/preferences/collection-defaults';
 import { prisma } from '@/lib/prisma';
 import { wishlistMetadataTitle } from '@/lib/wishlists/metadata';
 import { Badge } from '@/components/ui/Badge';
@@ -57,9 +64,14 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
   const { id } = await params;
   const sp = await searchParams;
   const showAddForm = sp.add === 'true';
-  const sort = sp.sort ?? 'position';
-  const filter = sp.filter ?? 'all';
-  const view = sp.view ?? 'list'; // 'list' or 'category'
+
+  // Explicit query parameters win; otherwise use the browser-scoped defaults
+  // chosen in Settings → Collections. Invalid values fall back safely.
+  const cookieStore = await cookies();
+  const collectionDefaults = readCollectionDefaults((name) => cookieStore.get(name)?.value);
+  const sort = isCollectionSort(sp.sort) ? sp.sort : collectionDefaults.sort;
+  const filter = isCollectionFilter(sp.filter) ? sp.filter : collectionDefaults.filter;
+  const view = isCollectionView(sp.view) ? sp.view : collectionDefaults.view;
   const query = (sp.q ?? '').trim();
 
   // Collections this user can move items into. Archived collections are not a
@@ -275,9 +287,9 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
         <div className="flex flex-wrap items-center gap-3">
           {/* Search */}
           <form action={`/wishlists/${id}`} className="relative w-full sm:w-64">
-            {sort !== 'position' && <input type="hidden" name="sort" value={sort} />}
-            {filter !== 'all' && <input type="hidden" name="filter" value={filter} />}
-            {view !== 'list' && <input type="hidden" name="view" value={view} />}
+            <input type="hidden" name="sort" value={sort} />
+            <input type="hidden" name="filter" value={filter} />
+            <input type="hidden" name="view" value={view} />
             <Search
               className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
               aria-hidden
@@ -300,7 +312,7 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
                 id={id}
                 current={sort}
                 value="position"
-                label="Default"
+                label="Manual"
                 filter={filter}
                 view={view}
               />
@@ -461,7 +473,7 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
                 : 'Nothing matches the current filter.'}
             </p>
             <Button asChild size="sm" variant="ghost">
-              <Link href={`/wishlists/${id}`}>Clear search</Link>
+              <Link href={`/wishlists/${id}?filter=all`}>Clear filters</Link>
             </Button>
           </CardContent>
         </Card>
@@ -568,10 +580,12 @@ function SortLink({
   view: string;
 }) {
   const params = new URLSearchParams();
-  if (value !== 'position') params.set('sort', value);
-  if (filter !== 'all') params.set('filter', filter);
-  if (view !== 'list') params.set('view', view);
-  const href = `/wishlists/${id}${params.toString() ? `?${params.toString()}` : ''}`;
+  // Keep every control explicit so a browser default cannot swallow a manual
+  // choice such as "Manual order" when the default sort is different.
+  params.set('sort', value);
+  params.set('filter', filter);
+  params.set('view', view);
+  const href = `/wishlists/${id}?${params.toString()}`;
   const active = current === value;
   return (
     <Link
@@ -599,10 +613,10 @@ function FilterLink({
   view: string;
 }) {
   const params = new URLSearchParams();
-  if (sort !== 'position') params.set('sort', sort);
-  if (value !== 'all') params.set('filter', value);
-  if (view !== 'list') params.set('view', view);
-  const href = `/wishlists/${id}${params.toString() ? `?${params.toString()}` : ''}`;
+  params.set('sort', sort);
+  params.set('filter', value);
+  params.set('view', view);
+  const href = `/wishlists/${id}?${params.toString()}`;
   const active = current === value;
   return (
     <Link
@@ -630,10 +644,10 @@ function ViewLink({
   children: React.ReactNode;
 }) {
   const params = new URLSearchParams();
-  if (sort !== 'position') params.set('sort', sort);
-  if (filter !== 'all') params.set('filter', filter);
-  if (value !== 'list') params.set('view', value);
-  const href = `/wishlists/${id}${params.toString() ? `?${params.toString()}` : ''}`;
+  params.set('sort', sort);
+  params.set('filter', filter);
+  params.set('view', value);
+  const href = `/wishlists/${id}?${params.toString()}`;
   const active = current === value;
   return (
     <Link

@@ -204,7 +204,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
         {/* Info */}
         <div className="flex flex-1 flex-col gap-4">
-          <h1 className="text-foreground text-2xl font-semibold">{product.title}</h1>
+          <h1 className="text-foreground max-w-4xl text-2xl font-semibold">{product.title}</h1>
 
           {/* Price + availability */}
           <div className="flex flex-wrap items-center gap-3">
@@ -339,159 +339,168 @@ export default async function ProductDetailPage({ params }: PageProps) {
         </div>
       </div>
 
-      {/* Price History */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium">
-            <BarChart3 className="text-accent h-4 w-4" aria-hidden />
-            Price History
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {priceHistory.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-8 text-center">
-              <BarChart3 className="text-muted-foreground/20 h-10 w-10" />
-              <p className="text-muted-foreground text-sm">
-                No price history recorded yet. Prices are tracked each time the product is
-                refreshed.
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-border border-b text-left">
-                    <th className="text-muted-foreground px-3 py-2 font-medium">Date</th>
-                    <th className="text-muted-foreground px-3 py-2 font-medium">Price</th>
-                    <th className="text-muted-foreground hidden px-3 py-2 font-medium sm:table-cell">
-                      Change
-                    </th>
-                    <th className="text-muted-foreground hidden px-3 py-2 font-medium md:table-cell">
-                      Availability
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-border divide-y">
-                  {priceHistory.map((record, i) => {
-                    const price = Number(record.price);
-                    const prevPrice =
-                      i < priceHistory.length - 1 ? Number(priceHistory[i + 1].price) : null;
-                    const diff = prevPrice != null ? price - prevPrice : null;
-
-                    return (
-                      <tr key={i} className="hover:bg-surface/50">
-                        <td className="text-muted-foreground px-3 py-2 text-xs">
-                          {formatDate(record.recordedAt)}
-                        </td>
-                        <td className="text-foreground px-3 py-2 font-medium">
-                          {record.currency} {price.toFixed(2)}
-                        </td>
-                        <td className="hidden px-3 py-2 sm:table-cell">
-                          {diff != null && diff !== 0 ? (
-                            <span
-                              className={`flex items-center gap-1 text-xs ${diff < 0 ? 'text-success' : 'text-danger'}`}
-                            >
-                              {diff < 0 ? (
-                                <ArrowDown className="h-3 w-3" />
-                              ) : (
-                                <ArrowUp className="h-3 w-3" />
-                              )}
-                              {Math.abs(diff).toFixed(2)}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                        </td>
-                        <td className="text-muted-foreground hidden px-3 py-2 text-xs md:table-cell">
-                          {record.availability ?? '—'}
-                        </td>
+      {/* Details grid */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,1fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          {/* Price History */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                <BarChart3 className="text-accent h-4 w-4" aria-hidden />
+                Price History
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {priceHistory.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 py-8 text-center">
+                  <BarChart3 className="text-muted-foreground/20 h-10 w-10" />
+                  <p className="text-muted-foreground text-sm">
+                    No price history recorded yet. Prices are tracked each time the product is
+                    refreshed.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-border border-b text-left">
+                        <th className="text-muted-foreground px-3 py-2 font-medium">Date</th>
+                        <th className="text-muted-foreground px-3 py-2 font-medium">Price</th>
+                        <th className="text-muted-foreground hidden px-3 py-2 font-medium sm:table-cell">
+                          Change
+                        </th>
+                        <th className="text-muted-foreground hidden px-3 py-2 font-medium md:table-cell">
+                          Availability
+                        </th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-border divide-y">
+                      {priceHistory.map((record, i) => {
+                        const price = Number(record.price);
+                        const prevPrice =
+                          i < priceHistory.length - 1 ? Number(priceHistory[i + 1].price) : null;
+                        const diff = prevPrice != null ? price - prevPrice : null;
+
+                        return (
+                          <tr key={i} className="hover:bg-surface/50">
+                            <td className="text-muted-foreground px-3 py-2 text-xs">
+                              {formatDate(record.recordedAt)}
+                            </td>
+                            <td className="text-foreground px-3 py-2 font-medium">
+                              {record.currency} {price.toFixed(2)}
+                            </td>
+                            <td className="hidden px-3 py-2 sm:table-cell">
+                              {diff != null && diff !== 0 ? (
+                                <span
+                                  className={`flex items-center gap-1 text-xs ${diff < 0 ? 'text-success' : 'text-danger'}`}
+                                >
+                                  {diff < 0 ? (
+                                    <ArrowDown className="h-3 w-3" />
+                                  ) : (
+                                    <ArrowUp className="h-3 w-3" />
+                                  )}
+                                  {Math.abs(diff).toFixed(2)}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground text-xs">—</span>
+                              )}
+                            </td>
+                            <td className="text-muted-foreground hidden px-3 py-2 text-xs md:table-cell">
+                              {record.availability ?? '—'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Recent Changes */}
+          {recentChanges.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Recent Changes</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {recentChanges.map((change) => (
+                    <div
+                      key={change.id}
+                      className="bg-surface flex items-center justify-between gap-3 rounded-lg px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-[9px]">
+                          {change.changeType}
+                        </Badge>
+                        <span className="text-muted-foreground text-xs line-through">
+                          {change.oldValue ?? '—'}
+                        </span>
+                        <span className="text-foreground text-xs">{change.newValue ?? '—'}</span>
+                      </div>
+                      <span className="text-muted-foreground text-[11px]">
+                        {formatDate(change.createdAt)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* On your wishlists */}
-      {product.wishlistItems.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium">
-              <List className="text-accent h-4 w-4" aria-hidden />
-              On your wishlists
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col gap-2">
-              {product.wishlistItems.map((wi) => (
-                <Link
-                  key={wi.id}
-                  href={`/wishlists/${wi.wishlist.id}`}
-                  className="hover:bg-surface flex items-center gap-3 rounded-lg px-3 py-2 transition-colors"
-                >
-                  <span className="text-base">{wi.wishlist.icon || '📋'}</span>
-                  <span className="text-foreground text-sm font-medium">{wi.wishlist.title}</span>
-                  {wi.starPriority > 1 && <WishlistPriorityDisplay value={wi.starPriority} />}
-                </Link>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Recent Changes */}
-      {recentChanges.length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">Recent Changes</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {recentChanges.map((change) => (
-                <div
-                  key={change.id}
-                  className="bg-surface flex items-center justify-between gap-3 rounded-lg px-3 py-2"
-                >
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-[9px]">
-                      {change.changeType}
-                    </Badge>
-                    <span className="text-muted-foreground text-xs line-through">
-                      {change.oldValue ?? '—'}
-                    </span>
-                    <span className="text-foreground text-xs">{change.newValue ?? '—'}</span>
-                  </div>
-                  <span className="text-muted-foreground text-[11px]">
-                    {formatDate(change.createdAt)}
-                  </span>
+        <div className="flex min-w-0 flex-col gap-6">
+          {/* On your wishlists */}
+          {product.wishlistItems.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                  <List className="text-accent h-4 w-4" aria-hidden />
+                  On your wishlists
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col gap-2">
+                  {product.wishlistItems.map((wi) => (
+                    <Link
+                      key={wi.id}
+                      href={`/wishlists/${wi.wishlist.id}`}
+                      className="hover:bg-surface flex items-center gap-3 rounded-lg px-3 py-2 transition-colors"
+                    >
+                      <span className="text-base">{wi.wishlist.icon || '📋'}</span>
+                      <span className="text-foreground text-sm font-medium">
+                        {wi.wishlist.title}
+                      </span>
+                      {wi.starPriority > 1 && <WishlistPriorityDisplay value={wi.starPriority} />}
+                    </Link>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+              </CardContent>
+            </Card>
+          )}
 
-      {/* Specifications */}
-      {Object.keys(specs).length > 0 && (
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">Specifications</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid gap-2 sm:grid-cols-2">
-              {Object.entries(specs).map(([key, value]) => (
-                <div key={key} className="flex flex-col gap-0.5">
-                  <dt className="text-muted-foreground text-xs font-medium">{key}</dt>
-                  <dd className="text-foreground text-sm">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </CardContent>
-        </Card>
-      )}
+          {/* Specifications */}
+          {Object.keys(specs).length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium">Specifications</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className="grid gap-2 sm:grid-cols-2">
+                  {Object.entries(specs).map(([key, value]) => (
+                    <div key={key} className="flex flex-col gap-0.5">
+                      <dt className="text-muted-foreground text-xs font-medium">{key}</dt>
+                      <dd className="text-foreground text-sm">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

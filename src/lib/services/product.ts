@@ -137,7 +137,7 @@ export class ProductService {
    * Returns null if AI is not available or extraction fails.
    */
   async aiIdentify(input: string, userId: string): Promise<ProductDraft | null> {
-    const aiProvider = await this.providers.getAIProvider(userId);
+    const aiProvider = await this.providers.getAIProvider(userId, { feature: 'aiAutoFill' });
     if (!aiProvider) return null;
 
     const messages: Message[] = [

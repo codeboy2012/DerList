@@ -88,9 +88,7 @@ export function calculateProductHealth(product: ProductHealthData): HealthResult
 
   // Label
   const label: HealthResult['label'] =
-    total >= 90 ? 'Excellent' :
-    total >= 70 ? 'Good' :
-    total >= 50 ? 'Fair' : 'Poor';
+    total >= 90 ? 'Excellent' : total >= 70 ? 'Good' : total >= 50 ? 'Fair' : 'Poor';
 
   return { score: total, label, breakdown };
 }

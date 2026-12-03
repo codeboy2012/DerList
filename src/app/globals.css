@@ -1,6 +1,6 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    DerList — a dark, minimal product wishlist.
-   Neutral ink surfaces, tight sans typography and a single ember accent.
+   Midnight ink surfaces, tight sans typography and a single violet accent.
    ───────────────────────────────────────────────────────────────────────────── */
 
 @import 'tailwindcss';
@@ -10,38 +10,50 @@
    ───────────────────────────────────────────────────────────────────────────── */
 
 @layer base {
-  /* Dark only: neutral ink surfaces with one ember accent. */
+  /* Dark only: midnight surfaces with one violet accent. */
   :root {
     color-scheme: dark;
-    --background: #090a0c;
-    --foreground: #f3f4f6;
-    --surface: #101216;
-    --card: #121419;
-    --card-hover: #181b21;
-    --border: #22262d;
-    --border-hover: #343a43;
-    --muted: #6f7680;
-    --muted-foreground: #9aa1ab;
-    --secondary-foreground: #c7ccd4;
+    --background: #08060f;
+    --foreground: #f5f2fd;
+    --surface: #0e0a19;
+    --card: #120d20;
+    --card-hover: #181129;
+    --border: #241c3a;
+    --border-hover: #362a52;
+    --muted: #6d6588;
+    --muted-foreground: #a49bc2;
+    --secondary-foreground: #cfc7e8;
 
     /* Brand */
-    --primary: #f3f4f6;
-    --primary-foreground: #090a0c;
-    --accent: #ff6b35;
-    --accent-hover: #ff8253;
-    --accent-foreground: #150b06;
-    --accent-glow: rgba(255, 107, 53, 0.16);
+    --primary: #8b5cf6;
+    --primary-foreground: #ffffff;
+    --accent: #8b5cf6;
+    --accent-hover: #7c3aed;
+    --accent-foreground: #ffffff;
+    --accent-glow: rgba(139, 92, 246, 0.22);
 
     /* Status */
-    --success: #6fbf8f;
-    --warning: #e2a45d;
-    --danger: #ef6b62;
+    --success: #7bd8a8;
+    --warning: #e6b06a;
+    --danger: #f2726b;
 
     /* Effects */
-    --ring: #ff6b35;
+    --ring: #8b5cf6;
     --radius: 0.5rem;
-    --glass: rgba(18, 20, 25, 0.82);
-    --glass-border: rgba(243, 244, 246, 0.08);
+    --glass: rgba(18, 13, 32, 0.82);
+    --glass-border: rgba(245, 242, 253, 0.08);
+  }
+
+  /* OLED: true black for panels that switch off individual pixels. */
+  [data-oled='true'] {
+    --background: #000000;
+    --surface: #030205;
+    --card: #070509;
+    --card-hover: #0c0913;
+    --border: #1a1430;
+    --border-hover: #2a2044;
+    --glass: rgba(3, 2, 5, 0.88);
+    --glass-border: rgba(245, 242, 253, 0.06);
   }
 
   /* Honor reduced motion preferences */
@@ -156,7 +168,7 @@ h2 {
 
 /* Selection */
 ::selection {
-  background: rgba(255, 107, 53, 0.28);
+  background: rgba(139, 92, 246, 0.32);
   color: var(--foreground);
 }
 
@@ -534,4 +546,175 @@ h2 {
 
 [data-hide-prices='true'] [data-price]:hover {
   filter: none;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Liquid Glass bottom tab bar and app surfaces
+   The bar floats over content on every breakpoint, per the Apple HIG tab bar.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Settings controls inherit the violet glass rather than the library default. */
+.derlist-glass-scope {
+  --lg-accent: #a78bfa;
+  --lg-ring: rgba(139, 92, 246, 0.65);
+  --lg-panel-fill: rgba(22, 16, 38, 0.62);
+  --lg-edge: rgba(167, 139, 250, 0.16);
+  --lg-glow: rgba(167, 139, 250, 0.2);
+  --lg-font:
+    var(--font-sans), -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+}
+
+[data-oled='true'] .derlist-glass-scope {
+  --lg-panel-fill: rgba(2, 1, 4, 0.72);
+}
+
+/* The app's reduced-transparency setting also flattens library glass panels. */
+[data-transparency='reduced'] .derlist-glass-scope .lg-glass--host::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Settings panels: no hairline rim or inset edge around the glass card.
+   The rim is injected by the library as an inline custom property, so this
+   override has to be important. The panel fill and drop shadow stay. */
+.derlist-glass-panel.lg-glass {
+  --lg-edge: transparent !important;
+  --lg-rim: linear-gradient(transparent, transparent) !important;
+}
+
+.derlist-tabbar {
+  --lg-accent: #a78bfa;
+  --lg-ring: rgba(139, 92, 246, 0.65);
+  --lg-font:
+    var(--font-sans), -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  display: flex;
+  width: 100%;
+  justify-content: center;
+}
+/* Five tabs on one row from 320px up, then a wider floating dock on desktop. */
+.derlist-tabbar .lg-track {
+  --lg-item-w: clamp(54px, 16vw, 64px);
+  width: 100%;
+  max-width: 380px;
+}
+
+@media (min-width: 640px) {
+  .derlist-tabbar .lg-track {
+    --lg-item-w: 82px;
+    max-width: 480px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .derlist-tabbar .lg-track {
+    --lg-item-w: 96px;
+    max-width: 560px;
+  }
+  .derlist-tabbar .lg-track--tabbar {
+    --lg-item-h: 64px;
+    font-size: 11px;
+  }
+  .derlist-tabbar .lg-track--tabbar .lg-nav__icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* Pages outside the five tabs have no selected tab: hide the selection pill
+   (the library would otherwise park it just outside the bar). */
+.derlist-tabbar[data-active='false'] .lg-track__select {
+  opacity: 0;
+}
+
+/* Dark, high-contrast glass so the bar reads clearly over page content. */
+.derlist-tabbar .lg-track--tabbar {
+  --lg-navigation-fill: rgba(9, 6, 17, 0.92);
+  --lg-edge: rgba(167, 139, 250, 0.28);
+  --lg-glow: rgba(167, 139, 250, 0.18);
+  --lg-glass-blur: 20px;
+  --lg-shadow:
+    0 14px 40px rgba(0, 0, 0, 0.62), 0 2px 8px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(167, 139, 250, 0.07);
+}
+
+[data-oled='true'] .derlist-tabbar .lg-track--tabbar {
+  --lg-navigation-fill: rgba(0, 0, 0, 0.94);
+}
+
+[data-transparency='reduced'] .derlist-tabbar .lg-track--tabbar {
+  --lg-navigation-fill: rgba(9, 6, 17, 0.98);
+}
+
+/* Seasonal tints: warm evergreen and holly, or cold blue winter light. */
+[data-season='christmas'] .derlist-tabbar .lg-track--tabbar {
+  --lg-navigation-fill: rgba(20, 7, 12, 0.93);
+  --lg-edge: rgba(248, 113, 113, 0.34);
+}
+
+[data-season='winter'] .derlist-tabbar .lg-track--tabbar {
+  --lg-navigation-fill: rgba(6, 11, 20, 0.93);
+  --lg-edge: rgba(125, 211, 252, 0.3);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Seasonal themes — snowfall and ambient light
+   Selected in Settings → Appearance; decorative, motion-aware and inert.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.derlist-season {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.derlist-season__aurora {
+  position: absolute;
+  inset: -15%;
+  opacity: 0.9;
+}
+
+.derlist-season[data-season='christmas'] .derlist-season__aurora {
+  background:
+    radial-gradient(38% 32% at 12% 0%, rgba(239, 68, 68, 0.2), transparent 70%),
+    radial-gradient(40% 34% at 88% 4%, rgba(34, 197, 94, 0.18), transparent 72%),
+    radial-gradient(30% 26% at 78% 88%, rgba(234, 179, 8, 0.1), transparent 70%);
+}
+
+.derlist-season[data-season='winter'] .derlist-season__aurora {
+  background:
+    radial-gradient(42% 36% at 15% 0%, rgba(56, 189, 248, 0.18), transparent 70%),
+    radial-gradient(40% 36% at 85% 6%, rgba(167, 139, 250, 0.16), transparent 72%);
+}
+
+.derlist-season__flake {
+  position: absolute;
+  top: -6vh;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+  animation-name: derlist-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+@keyframes derlist-snowfall {
+  from {
+    transform: translate3d(0, -8vh, 0);
+  }
+  to {
+    transform: translate3d(var(--drift, 20px), 112vh, 0);
+  }
+}
+
+[data-motion='reduced'] .derlist-season {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .derlist-season {
+    display: none;
+  }
 }

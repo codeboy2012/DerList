@@ -13,6 +13,8 @@ export interface CatalogEntry {
   category: ProviderCategoryType;
   description: string;
   website: string;
+  /** Where to create an API key, or setup docs for self-hosted providers. */
+  apiKeyUrl?: string;
   capabilities?: Partial<AICapabilities>;
   requiredConfig: { key: string; label: string; type: 'text' | 'password'; placeholder?: string }[];
   optionalConfig?: {
@@ -24,17 +26,24 @@ export interface CatalogEntry {
   }[];
   free?: boolean;
   freeTier?: string;
+  /** True for independent open-source software, not a hosted API. */
+  openSource?: boolean;
+  /** True when the software runs on the user's own machine (may be proprietary). */
+  local?: boolean;
+  /** Short, copyable setup guidance shown when configuring the provider. */
+  setupHint?: string;
 }
 
-// ─── AI Providers (17) ───
+// ─── AI Providers (25) ───
 
 export const AI_PROVIDERS: CatalogEntry[] = [
   {
     id: 'openrouter',
     name: 'OpenRouter',
     category: 'ai',
-    description: 'Access 300+ models through one API. Free tier available.',
+    description: 'Access 300+ models through one OpenAI-compatible API. Free tier available.',
     website: 'https://openrouter.ai',
+    apiKeyUrl: 'https://openrouter.ai/settings/keys',
     capabilities: {
       chat: true,
       streaming: true,
@@ -62,8 +71,9 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     id: 'openai',
     name: 'OpenAI',
     category: 'ai',
-    description: 'GPT-4o, o1, and embeddings.',
+    description: 'GPT-6.2 Astra/Sol, GPT-6.1 Terra, and GPT-6 Luna.',
     website: 'https://platform.openai.com',
+    apiKeyUrl: 'https://platform.openai.com/api-keys',
     capabilities: {
       chat: true,
       streaming: true,
@@ -74,7 +84,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password', placeholder: 'sk-...' }],
     optionalConfig: [
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'gpt-4o-mini' },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'gpt-6.2-sol' },
       { key: 'baseUrl', label: 'Base URL', type: 'text' },
       { key: 'organization', label: 'Org ID', type: 'text' },
     ],
@@ -83,8 +93,9 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     id: 'anthropic',
     name: 'Anthropic',
     category: 'ai',
-    description: 'Claude 4 Sonnet & Opus.',
+    description: 'Claude Fable 5.2, Opus 5.5, Sonnet 5.5 & Haiku 5.5.',
     website: 'https://anthropic.com',
+    apiKeyUrl: 'https://console.anthropic.com/settings/keys',
     capabilities: {
       chat: true,
       streaming: true,
@@ -97,15 +108,16 @@ export const AI_PROVIDERS: CatalogEntry[] = [
       { key: 'apiKey', label: 'API Key', type: 'password', placeholder: 'sk-ant-...' },
     ],
     optionalConfig: [
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'claude-sonnet-4-20250514' },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'claude-sonnet-5-5' },
     ],
   },
   {
     id: 'google',
     name: 'Google Gemini',
     category: 'ai',
-    description: 'Gemini 2.5 Pro/Flash multimodal via Google AI Studio.',
+    description: 'Gemini 4 Argon/Carbon/Neon/Hydrogen multimodal via Google AI Studio.',
     website: 'https://ai.google.dev',
+    apiKeyUrl: 'https://aistudio.google.com/app/apikey',
     capabilities: {
       chat: true,
       streaming: true,
@@ -116,7 +128,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
     optionalConfig: [
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'gemini-2.5-flash' },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'gemini-4-hydrogen' },
     ],
     free: true,
     freeTier: 'Free tier with rate limits',
@@ -125,8 +137,9 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     id: 'google-vertex',
     name: 'Google Vertex AI',
     category: 'ai',
-    description: 'Google Cloud Vertex AI for Gemini and other supported Google AI models.',
+    description: 'Google Cloud Vertex AI for Gemini 4 and other supported Google AI models.',
     website: 'https://cloud.google.com/vertex-ai',
+    apiKeyUrl: 'https://console.cloud.google.com/apis/credentials',
     capabilities: {
       chat: true,
       streaming: true,
@@ -136,21 +149,33 @@ export const AI_PROVIDERS: CatalogEntry[] = [
       embeddings: true,
     },
     requiredConfig: [
-      { key: 'projectId', label: 'Google Cloud Project ID', type: 'text', placeholder: 'my-project-id' },
+      {
+        key: 'projectId',
+        label: 'Google Cloud Project ID',
+        type: 'text',
+        placeholder: 'my-project-id',
+      },
       { key: 'region', label: 'Region', type: 'text', placeholder: 'us-central1' },
     ],
     optionalConfig: [
       { key: 'apiKey', label: 'API Key (if supported)', type: 'password', placeholder: 'AIza...' },
-      { key: 'serviceAccountJson', label: 'Service Account JSON (alternative auth)', type: 'password', placeholder: '{"type":"service_account",...}' },
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'gemini-2.5-flash' },
+      {
+        key: 'serviceAccountJson',
+        label: 'Service Account JSON (alternative auth)',
+        type: 'password',
+        placeholder: '{"type":"service_account",...}',
+      },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'gemini-4-hydrogen' },
     ],
   },
   {
     id: 'google-vertex-derlist',
     name: 'Google Vertex AI – DerList',
     category: 'ai',
-    description: 'DerList Shopping AI powered by Google Vertex AI. Includes optimized shopping research system prompt.',
+    description:
+      'DerList Shopping AI powered by Google Vertex AI. Includes optimized shopping research system prompt.',
     website: 'https://cloud.google.com/vertex-ai',
+    apiKeyUrl: 'https://console.cloud.google.com/apis/credentials',
     capabilities: {
       chat: true,
       streaming: true,
@@ -160,21 +185,32 @@ export const AI_PROVIDERS: CatalogEntry[] = [
       embeddings: false,
     },
     requiredConfig: [
-      { key: 'projectId', label: 'Google Cloud Project ID', type: 'text', placeholder: 'my-project-id' },
+      {
+        key: 'projectId',
+        label: 'Google Cloud Project ID',
+        type: 'text',
+        placeholder: 'my-project-id',
+      },
       { key: 'region', label: 'Region', type: 'text', placeholder: 'us-central1' },
     ],
     optionalConfig: [
       { key: 'apiKey', label: 'API Key', type: 'password', placeholder: 'AIza...' },
-      { key: 'serviceAccountJson', label: 'Service Account JSON', type: 'password', placeholder: '{"type":"service_account",...}' },
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'gemini-2.5-flash' },
+      {
+        key: 'serviceAccountJson',
+        label: 'Service Account JSON',
+        type: 'password',
+        placeholder: '{"type":"service_account",...}',
+      },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'gemini-4-hydrogen' },
     ],
   },
   {
     id: 'xai',
     name: 'xAI (Grok)',
     category: 'ai',
-    description: 'Grok-3 real-time reasoning.',
+    description: 'Grok 4.7 with real-time reasoning and tool use.',
     website: 'https://x.ai',
+    apiKeyUrl: 'https://console.x.ai/',
     capabilities: {
       chat: true,
       streaming: true,
@@ -184,14 +220,15 @@ export const AI_PROVIDERS: CatalogEntry[] = [
       embeddings: false,
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password', placeholder: 'xai-...' }],
-    optionalConfig: [{ key: 'model', label: 'Model', type: 'text', placeholder: 'grok-3' }],
+    optionalConfig: [{ key: 'model', label: 'Model', type: 'text', placeholder: 'grok-4.7' }],
   },
   {
     id: 'mistral',
     name: 'Mistral AI',
     category: 'ai',
-    description: 'Mistral Large/Small European AI.',
+    description: 'Mistral Large 4 open-weight multimodal AI.',
     website: 'https://mistral.ai',
+    apiKeyUrl: 'https://console.mistral.ai/api-keys/',
     capabilities: {
       chat: true,
       streaming: true,
@@ -202,15 +239,16 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
     optionalConfig: [
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'mistral-large-latest' },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'mistral-large-4' },
     ],
   },
   {
     id: 'deepseek',
     name: 'DeepSeek',
     category: 'ai',
-    description: 'DeepSeek V3/R1 code & reasoning.',
+    description: 'DeepSeek V4.1 Flash and V4 Pro code & reasoning.',
     website: 'https://deepseek.com',
+    apiKeyUrl: 'https://platform.deepseek.com/api_keys',
     capabilities: {
       chat: true,
       streaming: true,
@@ -221,7 +259,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
     optionalConfig: [
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'deepseek-chat' },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'deepseek-flash' },
       {
         key: 'baseUrl',
         label: 'Base URL',
@@ -236,6 +274,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     category: 'ai',
     description: 'Ultra-fast LPU inference.',
     website: 'https://groq.com',
+    apiKeyUrl: 'https://console.groq.com/keys',
     capabilities: {
       chat: true,
       streaming: true,
@@ -246,7 +285,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password', placeholder: 'gsk_...' }],
     optionalConfig: [
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'llama-3.3-70b-versatile' },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'openai/gpt-oss-120b' },
     ],
     free: true,
     freeTier: 'Generous free tier',
@@ -257,6 +296,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     category: 'ai',
     description: 'Fastest inference via wafer-scale.',
     website: 'https://cerebras.ai',
+    apiKeyUrl: 'https://cloud.cerebras.ai/',
     capabilities: {
       chat: true,
       streaming: true,
@@ -266,7 +306,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
       embeddings: false,
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
-    optionalConfig: [{ key: 'model', label: 'Model', type: 'text', placeholder: 'llama-3.3-70b' }],
+    optionalConfig: [{ key: 'model', label: 'Model', type: 'text', placeholder: 'gpt-oss-120b' }],
     free: true,
     freeTier: 'Free tier available',
   },
@@ -276,6 +316,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     category: 'ai',
     description: 'Fast open-source model inference.',
     website: 'https://together.ai',
+    apiKeyUrl: 'https://api.together.ai/settings/api-keys',
     capabilities: {
       chat: true,
       streaming: true,
@@ -290,7 +331,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
         key: 'model',
         label: 'Model',
         type: 'text',
-        placeholder: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
+        placeholder: 'deepseek-ai/DeepSeek-V4.1-Flash',
       },
     ],
   },
@@ -300,6 +341,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     category: 'ai',
     description: 'Fastest open-source inference.',
     website: 'https://fireworks.ai',
+    apiKeyUrl: 'https://fireworks.ai/account/api-keys',
     capabilities: {
       chat: true,
       streaming: true,
@@ -309,24 +351,14 @@ export const AI_PROVIDERS: CatalogEntry[] = [
       embeddings: true,
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
-    optionalConfig: [{ key: 'model', label: 'Model', type: 'text' }],
-  },
-  {
-    id: 'cohere',
-    name: 'Cohere',
-    category: 'ai',
-    description: 'Command R+ enterprise RAG.',
-    website: 'https://cohere.com',
-    capabilities: {
-      chat: true,
-      streaming: true,
-      vision: false,
-      functionCalling: true,
-      jsonMode: false,
-      embeddings: true,
-    },
-    requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
-    optionalConfig: [{ key: 'model', label: 'Model', type: 'text', placeholder: 'command-r-plus' }],
+    optionalConfig: [
+      {
+        key: 'model',
+        label: 'Model',
+        type: 'text',
+        placeholder: 'accounts/fireworks/models/gpt-oss-120b',
+      },
+    ],
   },
   {
     id: 'perplexity',
@@ -334,6 +366,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     category: 'ai',
     description: 'AI with real-time web search.',
     website: 'https://perplexity.ai',
+    apiKeyUrl: 'https://www.perplexity.ai/settings/api',
     capabilities: {
       chat: true,
       streaming: true,
@@ -349,8 +382,9 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     id: 'ollama',
     name: 'Ollama (Local)',
     category: 'ai',
-    description: 'Run models locally. No API key.',
-    website: 'https://ollama.ai',
+    description: 'Open-source local server. Models run on the machine hosting DerList.',
+    website: 'https://ollama.com',
+    apiKeyUrl: 'https://docs.ollama.com/quickstart',
     capabilities: {
       chat: true,
       streaming: true,
@@ -362,17 +396,262 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     requiredConfig: [],
     optionalConfig: [
       { key: 'baseUrl', label: 'Base URL', type: 'text', placeholder: 'http://localhost:11434/v1' },
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'llama3.3' },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'gpt-oss:20b' },
+      { key: 'apiKey', label: 'API key (optional)', type: 'password' },
     ],
     free: true,
-    freeTier: 'Free (runs locally)',
+    freeTier: 'Free (self-hosted)',
+    openSource: true,
+    setupHint:
+      'Run "ollama pull gpt-oss:20b", keep "ollama serve" running, and use the model tag here. The URL must be reachable from the machine hosting DerList.',
+  },
+  {
+    id: 'vllm',
+    name: 'vLLM',
+    category: 'ai',
+    description: 'High-throughput open-source OpenAI-compatible inference server.',
+    website: 'https://docs.vllm.ai/',
+    apiKeyUrl: 'https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html',
+    capabilities: {
+      chat: true,
+      streaming: true,
+      vision: true,
+      functionCalling: true,
+      jsonMode: true,
+      embeddings: true,
+    },
+    requiredConfig: [
+      { key: 'model', label: 'Served model name', type: 'text', placeholder: 'my-model' },
+    ],
+    optionalConfig: [
+      { key: 'baseUrl', label: 'Base URL', type: 'text', placeholder: 'http://localhost:8000/v1' },
+      { key: 'apiKey', label: 'API key (optional)', type: 'password' },
+    ],
+    free: true,
+    freeTier: 'Free (self-hosted)',
+    openSource: true,
+    setupHint:
+      'Start vLLM with "vllm serve <model> --served-model-name my-model --port 8000", then use my-model here. API keys only protect part of vLLM, so keep it behind a trusted network or reverse proxy.',
+  },
+  {
+    id: 'sglang',
+    name: 'SGLang',
+    category: 'ai',
+    description: 'Open-source high-throughput serving engine with an OpenAI-compatible API.',
+    website: 'https://docs.sglang.io/',
+    apiKeyUrl: 'https://docs.sglang.ai/backend/openai_api_completions.html',
+    capabilities: {
+      chat: true,
+      streaming: true,
+      vision: true,
+      functionCalling: true,
+      jsonMode: true,
+      embeddings: true,
+    },
+    requiredConfig: [
+      { key: 'model', label: 'Served model name', type: 'text', placeholder: 'my-model' },
+    ],
+    optionalConfig: [
+      { key: 'baseUrl', label: 'Base URL', type: 'text', placeholder: 'http://localhost:30000/v1' },
+      { key: 'apiKey', label: 'API key (optional)', type: 'password' },
+    ],
+    free: true,
+    freeTier: 'Free (self-hosted)',
+    openSource: true,
+    setupHint:
+      'Start SGLang with "python -m sglang.launch_server --model-path <model> --served-model-name my-model --port 30000", then use my-model here.',
+  },
+  {
+    id: 'llamacpp',
+    name: 'llama.cpp (llama-server)',
+    category: 'ai',
+    description: 'Open-source single-model GGUF server with an OpenAI-compatible API.',
+    website: 'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
+    apiKeyUrl: 'https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md',
+    capabilities: {
+      chat: true,
+      streaming: true,
+      vision: true,
+      functionCalling: true,
+      jsonMode: true,
+      embeddings: false,
+    },
+    requiredConfig: [],
+    optionalConfig: [
+      {
+        key: 'baseUrl',
+        label: 'Base URL',
+        type: 'text',
+        placeholder: 'http://127.0.0.1:9931/v1',
+      },
+      { key: 'model', label: 'Model label (ignored)', type: 'text', placeholder: 'local-model' },
+      { key: 'apiKey', label: 'API key (optional)', type: 'password' },
+    ],
+    free: true,
+    freeTier: 'Free (self-hosted)',
+    openSource: true,
+    setupHint:
+      'Run "llama-server -m model.gguf --alias derlist --port 9931". The OpenAI model field is ignored by llama.cpp; --alias sets the advertised name.',
+  },
+  {
+    id: 'localai',
+    name: 'LocalAI',
+    category: 'ai',
+    description: 'Open-source, self-hosted OpenAI alternative with many local backends.',
+    website: 'https://localai.io/',
+    apiKeyUrl: 'https://localai.io/basics/getting_started/',
+    capabilities: {
+      chat: true,
+      streaming: true,
+      vision: true,
+      functionCalling: true,
+      jsonMode: true,
+      embeddings: true,
+    },
+    requiredConfig: [
+      { key: 'model', label: 'Installed model name', type: 'text', placeholder: 'qwen3-4b' },
+    ],
+    optionalConfig: [
+      { key: 'baseUrl', label: 'Base URL', type: 'text', placeholder: 'http://localhost:8080/v1' },
+      { key: 'apiKey', label: 'API key (optional)', type: 'password' },
+    ],
+    free: true,
+    freeTier: 'Free (self-hosted)',
+    openSource: true,
+    setupHint:
+      'Start LocalAI on port 8080, install a model, and use the model name from its YAML configuration. Set LOCALAI_API_KEY before exposing it beyond localhost.',
+  },
+  {
+    id: 'litellm',
+    name: 'LiteLLM Proxy',
+    category: 'ai',
+    description: 'Open-source gateway that gives many providers one OpenAI-compatible endpoint.',
+    website: 'https://docs.litellm.ai/docs/simple_proxy',
+    apiKeyUrl: 'https://docs.litellm.ai/docs/proxy/virtual_keys',
+    capabilities: {
+      chat: true,
+      streaming: true,
+      vision: true,
+      functionCalling: true,
+      jsonMode: true,
+      embeddings: true,
+    },
+    requiredConfig: [
+      {
+        key: 'apiKey',
+        label: 'Virtual key / master key',
+        type: 'password',
+        placeholder: 'sk-...',
+      },
+      { key: 'model', label: 'Model alias', type: 'text', placeholder: 'my-model' },
+    ],
+    optionalConfig: [
+      { key: 'baseUrl', label: 'Base URL', type: 'text', placeholder: 'http://localhost:4000/v1' },
+    ],
+    free: true,
+    freeTier: 'Free gateway (upstream model costs may apply)',
+    openSource: true,
+    setupHint:
+      'Run LiteLLM Proxy on port 4000 with a config.yaml. Use a virtual key as the API key and a model_name alias from that config as the model.',
+  },
+  {
+    id: 'jan',
+    name: 'Jan (Local)',
+    category: 'ai',
+    description: 'Open-source desktop app with a local OpenAI-compatible server.',
+    website: 'https://jan.ai/docs/api-server',
+    apiKeyUrl: 'https://jan.ai/docs/api-server',
+    capabilities: {
+      chat: true,
+      streaming: true,
+      vision: false,
+      functionCalling: true,
+      jsonMode: true,
+      embeddings: false,
+    },
+    requiredConfig: [
+      {
+        key: 'model',
+        label: 'Local model ID',
+        type: 'text',
+        placeholder: 'jan-v3-4b-base-instruct',
+      },
+    ],
+    optionalConfig: [
+      { key: 'baseUrl', label: 'Base URL', type: 'text', placeholder: 'http://127.0.0.1:1337/v1' },
+      { key: 'apiKey', label: 'API key (optional)', type: 'password' },
+    ],
+    free: true,
+    freeTier: 'Free (self-hosted)',
+    openSource: true,
+    setupHint:
+      'Enable the Local API Server in Jan on 127.0.0.1:1337 and use the local model ID shown in Jan. The server must be reachable from the machine hosting DerList.',
+  },
+  {
+    id: 'llamafile',
+    name: 'llamafile',
+    category: 'ai',
+    description: 'Open-source single-file executable with an OpenAI-compatible server.',
+    website: 'https://docs.mozilla.ai/llamafile/',
+    apiKeyUrl: 'https://docs.mozilla.ai/llamafile/',
+    capabilities: {
+      chat: true,
+      streaming: true,
+      vision: false,
+      functionCalling: false,
+      jsonMode: true,
+      embeddings: false,
+    },
+    requiredConfig: [],
+    optionalConfig: [
+      {
+        key: 'baseUrl',
+        label: 'Base URL',
+        type: 'text',
+        placeholder: 'http://127.0.0.1:8080/v1',
+      },
+      { key: 'model', label: 'Model label (ignored)', type: 'text', placeholder: 'local-model' },
+      { key: 'apiKey', label: 'API key (optional)', type: 'password' },
+    ],
+    free: true,
+    freeTier: 'Free (self-hosted)',
+    openSource: true,
+    setupHint:
+      'Run your .llamafile on port 8080. The loaded model is used; the OpenAI model field is only a label.',
+  },
+  {
+    id: 'xinference',
+    name: 'Xinference',
+    category: 'ai',
+    description: 'Advanced open-source model platform with a managed OpenAI-compatible API.',
+    website: 'https://github.com/xorbitsai/inference',
+    apiKeyUrl: 'https://inference.readthedocs.io/en/latest/getting_started/using_xinference.html',
+    capabilities: {
+      chat: true,
+      streaming: true,
+      vision: true,
+      functionCalling: true,
+      jsonMode: true,
+      embeddings: true,
+    },
+    requiredConfig: [{ key: 'model', label: 'Model UID', type: 'text', placeholder: 'qwen3-8b' }],
+    optionalConfig: [
+      { key: 'baseUrl', label: 'Base URL', type: 'text', placeholder: 'http://127.0.0.1:9997/v1' },
+      { key: 'apiKey', label: 'API key (if enabled)', type: 'password' },
+    ],
+    free: true,
+    freeTier: 'Free (self-hosted)',
+    openSource: true,
+    setupHint:
+      'Start xinference-local on 127.0.0.1:9997, launch a model, and use its model UID. Add an API key if your Xinference instance has authentication enabled.',
   },
   {
     id: 'lmstudio',
     name: 'LM Studio (Local)',
     category: 'ai',
-    description: 'Local OpenAI-compatible server.',
+    description: 'Proprietary local server. Free for personal/internal use, not open source.',
     website: 'https://lmstudio.ai',
+    apiKeyUrl: 'https://lmstudio.ai/docs/app/api',
     capabilities: {
       chat: true,
       streaming: true,
@@ -385,16 +664,21 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     optionalConfig: [
       { key: 'baseUrl', label: 'Base URL', type: 'text', placeholder: 'http://localhost:1234/v1' },
       { key: 'model', label: 'Model', type: 'text' },
+      { key: 'apiKey', label: 'API key (optional)', type: 'password' },
     ],
     free: true,
-    freeTier: 'Free (runs locally)',
+    freeTier: 'Free desktop app (proprietary)',
+    local: true,
+    setupHint:
+      'In LM Studio, load a model and start the Local Server on port 1234. It must be reachable from the machine hosting DerList.',
   },
   {
     id: 'azure-openai',
     name: 'Azure OpenAI',
     category: 'ai',
-    description: 'OpenAI on Azure enterprise.',
+    description: 'OpenAI models through Azure’s current v1 API.',
     website: 'https://azure.microsoft.com/en-us/products/ai-services/openai-service',
+    apiKeyUrl: 'https://portal.azure.com/',
     capabilities: {
       chat: true,
       streaming: true,
@@ -411,29 +695,8 @@ export const AI_PROVIDERS: CatalogEntry[] = [
         type: 'text',
         placeholder: 'https://your-resource.openai.azure.com',
       },
+      { key: 'model', label: 'Deployment', type: 'text', placeholder: 'your-deployment-name' },
     ],
-    optionalConfig: [{ key: 'model', label: 'Deployment', type: 'text', placeholder: 'gpt-4o' }],
-  },
-  {
-    id: 'aws-bedrock',
-    name: 'AWS Bedrock',
-    category: 'ai',
-    description: 'Managed models on AWS.',
-    website: 'https://aws.amazon.com/bedrock',
-    capabilities: {
-      chat: true,
-      streaming: true,
-      vision: true,
-      functionCalling: true,
-      jsonMode: true,
-      embeddings: true,
-    },
-    requiredConfig: [
-      { key: 'accessKey', label: 'Access Key', type: 'password' },
-      { key: 'secretKey', label: 'Secret Key', type: 'password' },
-      { key: 'region', label: 'Region', type: 'text', placeholder: 'us-east-1' },
-    ],
-    optionalConfig: [{ key: 'model', label: 'Model ID', type: 'text' }],
   },
 ];
 
@@ -446,6 +709,7 @@ export const SEARCH_PROVIDERS: CatalogEntry[] = [
     category: 'search',
     description: 'Web, image, news, and video search with rich results and LLM context.',
     website: 'https://brave.com/search/api',
+    apiKeyUrl: 'https://api.search.brave.com/app/keys',
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password', placeholder: 'BSA...' }],
     optionalConfig: [
       { key: 'maxResults', label: 'Max Results', type: 'text', placeholder: '8' },
@@ -460,6 +724,7 @@ export const SEARCH_PROVIDERS: CatalogEntry[] = [
     category: 'search',
     description: 'Google Shopping search.',
     website: 'https://serpapi.com',
+    apiKeyUrl: 'https://serpapi.com/manage-api-key',
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
   },
   {
@@ -698,6 +963,7 @@ export const PRICE_PROVIDERS: CatalogEntry[] = [
     category: 'price',
     description: 'Amazon price history & tracking.',
     website: 'https://keepa.com',
+    apiKeyUrl: 'https://keepa.com/#!api',
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
   },
   {

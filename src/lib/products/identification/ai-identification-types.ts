@@ -29,11 +29,7 @@ export type AIImportStatus =
 // AI Identification Status
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type AIIdentificationStatus =
-  | 'identified'
-  | 'uncertain'
-  | 'conflict'
-  | 'not_found';
+export type AIIdentificationStatus = 'identified' | 'uncertain' | 'conflict' | 'not_found';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Field Source Tracking
@@ -44,15 +40,7 @@ export type AIIdentificationStatus =
  * Tracks WHERE each piece of product data came from.
  */
 export type FieldSourceType =
-  | 'user'
-  | 'url'
-  | 'structured-data'
-  | 'search'
-  | 'serpapi'
-  | 'brave'
-  | 'keepa'
-  | 'ai'
-  | 'manual';
+  'user' | 'url' | 'structured-data' | 'search' | 'serpapi' | 'brave' | 'keepa' | 'ai' | 'manual';
 
 /**
  * Per-field source + confidence tracking.

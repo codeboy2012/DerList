@@ -45,7 +45,7 @@ export async function fetchProductPage(
   options: FetchProductPageOptions = {}
 ): Promise<FetchResult> {
   if (options.preferCrawl4AI !== false) {
-    const crawl4ai = getCrawl4AIConfig();
+    const crawl4ai = await getCrawl4AIConfig();
     if (crawl4ai) {
       try {
         return await fetchWithCrawl4AI(url, crawl4ai);

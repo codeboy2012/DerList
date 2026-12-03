@@ -4,13 +4,14 @@
  * Direct access to Gemini models via the Google AI Studio API (generativelanguage.googleapis.com).
  * Simpler setup than Vertex AI — just needs an API key from AI Studio.
  *
- * Endpoint: https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent
+ * Endpoint: https://generativelanguage.googleapis.com/v1/models/{MODEL}:generateContent
+ * Authentication: x-goog-api-key header (never put the key in the URL).
  */
 
 import type { AIOptions, AIProvider, AIResponse, Message } from './types';
 
-const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1/models';
+const DEFAULT_MODEL = 'gemini-4-hydrogen';
 
 interface GeminiConfig {
   apiKey: string;
@@ -76,12 +77,16 @@ export class GoogleGeminiProvider implements AIProvider {
       (body.generationConfig as Record<string, unknown>).responseMimeType = 'application/json';
     }
 
-    const url = `${GEMINI_API_BASE}/${model}:generateContent?key=${this.apiKey}`;
+    const url = `${GEMINI_API_BASE}/${model}:generateContent`;
 
     const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': this.apiKey,
+      },
       body: JSON.stringify(body),
+      signal: options?.signal,
     });
 
     if (!response.ok) {

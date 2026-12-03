@@ -7,31 +7,41 @@
  * Each tab shows configured providers as rich cards.
  * Adding a provider uses a modal dialog.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { GlassButton } from '@zakisheriff/liquid-glass';
 import {
   AlertCircle,
+  BookOpen,
   Bot,
+  Boxes,
   Check,
+  ChevronDown,
   DollarSign,
   ExternalLink,
-  Globe,
+  Gift,
   Key,
+  LayoutGrid,
   Loader2,
   Plus,
   Power,
-  Settings2,
+  Server,
   ShoppingCart,
   Sparkles,
   Trash2,
   Zap,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import {
+  describeAutoModel,
+  getProviderModelExamples,
+  isAutoModelProvider,
+} from '@/lib/providers/models';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Input } from '@/components/ui/Input';
 import { Modal, useDisclosure } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { ProviderBrandIcon } from './ProviderBrandIcon';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -46,6 +56,7 @@ interface ConfiguredProvider {
   priority: number;
   isDefault: boolean;
   lastStatus: string;
+  lastError: string | null;
   lastHealthCheck: string | null;
   createdAt: string;
 }
@@ -56,14 +67,38 @@ interface AvailableProvider {
   category: string;
   description: string;
   fields: { name: string; label: string; type: string; placeholder?: string; required?: boolean }[];
+  website?: string;
+  apiKeyUrl?: string;
   free?: boolean;
   freeTier?: string;
+  openSource?: boolean;
+  local?: boolean;
+  setupHint?: string;
 }
 
 // Provider list is passed from the server component (from the authoritative catalog)
 // No hard-coded provider definitions here.
 
 type TabId = 'AI' | 'SHOPPING_SEARCH' | 'PRICE';
+
+type PickerTabId = 'all' | 'free' | 'open-source' | 'hosted';
+
+/** A little longer than the server timeout (25s for AI) so diagnostics arrive first. */
+const CLIENT_TEST_TIMEOUT_MS = 30_000;
+
+interface TestResultState {
+  success: boolean;
+  message: string;
+  latency?: number;
+  status: 'HEALTHY' | 'UNHEALTHY' | 'UNKNOWN';
+  logs?: string[];
+}
+
+/** Trust the server's stored status; fall back to the outcome of the request. */
+function normalizeStatus(value: unknown, success: boolean): TestResultState['status'] {
+  if (value === 'HEALTHY' || value === 'UNHEALTHY' || value === 'UNKNOWN') return value;
+  return success ? 'HEALTHY' : 'UNKNOWN';
+}
 
 const TABS: { id: TabId; label: string; icon: typeof Bot; description: string }[] = [
   {
@@ -86,28 +121,13 @@ const TABS: { id: TabId; label: string; icon: typeof Bot; description: string }[
   },
 ];
 
-// Provider brand config for visual treatment
-const PROVIDER_BRAND: Record<string, { icon: typeof Bot; color: string; gradient: string }> = {
-  openrouter: {
-    icon: Globe,
-    color: 'text-violet-500',
-    gradient: 'from-violet-500/10 to-purple-500/10',
-  },
-  openai: {
-    icon: Sparkles,
-    color: 'text-emerald-500',
-    gradient: 'from-emerald-500/10 to-teal-500/10',
-  },
-  serpapi: {
-    icon: Globe,
-    color: 'text-blue-500',
-    gradient: 'from-blue-500/10 to-cyan-500/10',
-  },
-  keepa: {
-    icon: DollarSign,
-    color: 'text-orange-500',
-    gradient: 'from-orange-500/10 to-amber-500/10',
-  },
+// Provider brand tint for visual treatment (the mark itself comes from
+// PROVIDER_BRAND_ICONS).
+const PROVIDER_BRAND: Record<string, { gradient: string }> = {
+  openrouter: { gradient: 'from-violet-500/10 to-purple-500/10' },
+  openai: { gradient: 'from-emerald-500/10 to-teal-500/10' },
+  serpapi: { gradient: 'from-blue-500/10 to-cyan-500/10' },
+  keepa: { gradient: 'from-orange-500/10 to-amber-500/10' },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -124,18 +144,93 @@ export function ProviderSettings({
   availableProviders,
 }: ProviderSettingsProps) {
   const [activeTab, setActiveTab] = useState<TabId>('AI');
+  const [pickerTab, setPickerTab] = useState<PickerTabId>('all');
   const [providers, setProviders] = useState(initialProviders);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [isTesting, setIsTesting] = useState<string | null>(null);
-  const [testResults, setTestResults] = useState<
-    Record<string, { success: boolean; message: string }>
-  >({});
+  const [testResults, setTestResults] = useState<Record<string, TestResultState>>({});
   const addModal = useDisclosure();
   const toast = useToast();
 
   const tabProviders = providers.filter((p) => p.category === activeTab);
   const tabAvailable = availableProviders.filter((p) => p.category === activeTab);
+  const freeAvailable = tabAvailable.filter((p) => p.free);
+  const openSourceAvailable = tabAvailable.filter((p) => p.openSource);
+  const hostedAvailable = tabAvailable.filter((p) => !p.openSource);
   const activeTabMeta = TABS.find((t) => t.id === activeTab)!;
+
+  const pickerTabs: { id: PickerTabId; label: string; icon: typeof Bot; count: number }[] = [
+    { id: 'all', label: 'All providers', icon: LayoutGrid, count: tabAvailable.length },
+  ];
+  if (freeAvailable.length > 0) {
+    pickerTabs.push({
+      id: 'free',
+      label: 'Free — no credits',
+      icon: Gift,
+      count: freeAvailable.length,
+    });
+  }
+  if (openSourceAvailable.length > 0) {
+    pickerTabs.push({
+      id: 'open-source',
+      label: 'Open source',
+      icon: Server,
+      count: openSourceAvailable.length,
+    });
+  }
+  if (hostedAvailable.length > 0) {
+    pickerTabs.push({
+      id: 'hosted',
+      label: 'Hosted & proprietary',
+      icon: Boxes,
+      count: hostedAvailable.length,
+    });
+  }
+  const resolvedPickerTab: PickerTabId = pickerTabs.some((tab) => tab.id === pickerTab)
+    ? pickerTab
+    : 'all';
+  const pickerProviders =
+    resolvedPickerTab === 'free'
+      ? freeAvailable
+      : resolvedPickerTab === 'open-source'
+        ? openSourceAvailable
+        : resolvedPickerTab === 'hosted'
+          ? hostedAvailable
+          : tabAvailable;
+
+  const pickerTabRefs = useRef<Record<PickerTabId, HTMLButtonElement | null>>({
+    all: null,
+    free: null,
+    'open-source': null,
+    hosted: null,
+  });
+
+  const handlePickerTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const currentIndex = pickerTabs.findIndex((tab) => tab.id === resolvedPickerTab);
+    let nextIndex: number;
+
+    switch (event.key) {
+      case 'ArrowRight':
+        nextIndex = (currentIndex + 1) % pickerTabs.length;
+        break;
+      case 'ArrowLeft':
+        nextIndex = (currentIndex - 1 + pickerTabs.length) % pickerTabs.length;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = pickerTabs.length - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    const nextTab = pickerTabs[nextIndex];
+    setPickerTab(nextTab.id);
+    pickerTabRefs.current[nextTab.id]?.focus();
+  };
 
   // ─── Actions ───
 
@@ -160,24 +255,65 @@ export function ProviderSettings({
 
   const handleTest = async (id: string) => {
     setIsTesting(id);
-    setTestResults((prev) => ({ ...prev, [id]: { success: false, message: 'Testing...' } }));
+    setTestResults((prev) => ({
+      ...prev,
+      [id]: { success: false, message: 'Testing…', status: 'UNKNOWN' },
+    }));
 
     try {
-      const res = await fetch(`/api/providers/${id}/test`, { method: 'POST' });
-      const data = await res.json();
-      const result = {
-        success: data.success,
-        message: data.message || (data.success ? 'Connection healthy' : 'Connection failed'),
+      const res = await fetch(`/api/providers/${id}/test`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(CLIENT_TEST_TIMEOUT_MS),
+      });
+      const data = await res.json().catch(() => null);
+      const logs = Array.isArray(data?.logs)
+        ? data.logs.filter((line: unknown): line is string => typeof line === 'string')
+        : [];
+      const result: TestResultState = {
+        success: Boolean(data?.success),
+        message: data?.message || (data?.success ? 'Connection healthy' : 'Connection failed'),
+        latency: typeof data?.latency === 'number' ? data.latency : undefined,
+        status: normalizeStatus(data?.status, Boolean(data?.success)),
+        logs,
       };
       setTestResults((prev) => ({ ...prev, [id]: result }));
-      if (data.success) {
+      // Reflect the test outcome on the card immediately (the badge and the
+      // "skipped" note otherwise keep showing the status from page load).
+      setProviders((prev) =>
+        prev.map((provider) =>
+          provider.id === id
+            ? {
+                ...provider,
+                lastStatus: result.status,
+                lastError: result.success ? null : result.message,
+                lastHealthCheck: new Date().toISOString(),
+              }
+            : provider
+        )
+      );
+      if (result.success) {
         toast.success(`${providers.find((p) => p.id === id)?.name}: Connection verified`);
       } else {
         toast.error(`${providers.find((p) => p.id === id)?.name}: ${result.message}`);
       }
-    } catch {
-      setTestResults((prev) => ({ ...prev, [id]: { success: false, message: 'Test failed' } }));
-      toast.error('Connection test failed');
+    } catch (error) {
+      const timedOut =
+        error instanceof DOMException &&
+        (error.name === 'TimeoutError' || error.name === 'AbortError');
+      const result: TestResultState = {
+        success: false,
+        message: timedOut
+          ? 'No reply within 12 seconds — the test was cancelled.'
+          : 'Test failed before the provider replied.',
+        status: 'UNKNOWN',
+        logs: [
+          timedOut
+            ? 'Client timeout after 12 seconds. The server did not return test diagnostics.'
+            : `Client request error: ${error instanceof Error ? error.name : 'Unknown error'}`,
+        ],
+      };
+      setTestResults((prev) => ({ ...prev, [id]: result }));
+      toast.error(`${providers.find((p) => p.id === id)?.name}: ${result.message}`);
     } finally {
       setIsTesting(null);
     }
@@ -216,7 +352,11 @@ export function ProviderSettings({
   return (
     <div className="space-y-8">
       {/* Tab Navigation */}
-      <div className="flex gap-2">
+      <div
+        role="tablist"
+        aria-label="Provider categories"
+        className="border-border bg-surface/50 inline-flex max-w-full flex-wrap gap-1 rounded-lg border p-1"
+      >
         {TABS.map((tab) => {
           const count = providers.filter((p) => p.category === tab.id).length;
           const isActive = activeTab === tab.id;
@@ -225,11 +365,13 @@ export function ProviderSettings({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
+              role="tab"
+              aria-selected={isActive}
               className={cn(
-                'group relative flex items-center gap-2.5 rounded-md px-4 py-2.5 text-sm font-medium transition-all duration-200',
+                'group relative flex items-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-all duration-200',
                 isActive
-                  ? 'bg-accent/10 text-accent ring-accent/20 shadow-sm ring-1'
-                  : 'text-muted-foreground hover:bg-surface hover:text-foreground'
+                  ? 'bg-card text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
             >
               <tab.icon className={cn('h-4 w-4', isActive && 'text-accent')} />
@@ -238,9 +380,7 @@ export function ProviderSettings({
                 <span
                   className={cn(
                     'flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-semibold',
-                    isActive
-                      ? 'bg-accent text-accent-foreground'
-                      : 'bg-surface text-muted-foreground'
+                    isActive ? 'bg-accent/10 text-accent' : 'bg-surface text-muted-foreground'
                   )}
                 >
                   {count}
@@ -252,20 +392,27 @@ export function ProviderSettings({
       </div>
 
       {/* Tab Content Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{activeTabMeta.label}</h2>
           <p className="text-muted-foreground text-sm">{activeTabMeta.description}</p>
         </div>
-        <Button onClick={addModal.onOpen} className="gap-2 shadow-sm" size="md">
-          <Plus className="h-4 w-4" />
+        <GlassButton
+          onClick={() => {
+            setPickerTab('all');
+            addModal.onOpen();
+          }}
+          variant="filled"
+          tint="var(--accent)"
+          icon={<Plus className="h-4 w-4" />}
+        >
           Add Provider
-        </Button>
+        </GlassButton>
       </div>
 
       {/* Provider Cards Grid */}
       {tabProviders.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {tabProviders.map((provider) => (
             <ProviderCard
               key={provider.id}
@@ -287,19 +434,105 @@ export function ProviderSettings({
         open={addModal.open}
         onClose={addModal.onClose}
         title={`Add ${activeTabMeta.label} Provider`}
-        description="Choose a provider and enter your API credentials to get started."
-        size="lg"
+        description="Choose a provider and enter its connection details to get started."
+        size="2xl"
+        toolbar={
+          <div
+            role="tablist"
+            aria-label="Provider type"
+            aria-orientation="horizontal"
+            className="border-border bg-surface/50 flex flex-wrap gap-1 rounded-lg border p-1"
+          >
+            {pickerTabs.map((tab) => {
+              const isActive = resolvedPickerTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(node) => {
+                    pickerTabRefs.current[tab.id] = node;
+                  }}
+                  type="button"
+                  id={`provider-picker-tab-${tab.id}`}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-controls={`provider-picker-panel-${tab.id}`}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => setPickerTab(tab.id)}
+                  onKeyDown={handlePickerTabKeyDown}
+                  className={cn(
+                    'flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                    isActive
+                      ? 'bg-card text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  <tab.icon className={cn('h-3.5 w-3.5', isActive && 'text-accent')} />
+                  {tab.label}
+                  <span
+                    className={cn(
+                      'flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold',
+                      isActive ? 'bg-accent/10 text-accent' : 'bg-surface text-muted-foreground'
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        }
       >
-        <div className="space-y-4">
-          {tabAvailable.map((available) => (
-            <AddProviderCard
-              key={available.id}
-              provider={available}
-              isConfigured={providers.some((p) => p.providerId === available.id)}
-              onAdd={handleAdd}
-            />
-          ))}
-        </div>
+        {pickerTabs.map((tab) => {
+          const isActive = resolvedPickerTab === tab.id;
+
+          return (
+            <div
+              key={tab.id}
+              role="tabpanel"
+              id={`provider-picker-panel-${tab.id}`}
+              aria-labelledby={`provider-picker-tab-${tab.id}`}
+              tabIndex={0}
+              hidden={!isActive}
+              className="focus-visible:ring-ring space-y-5 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+            >
+              {isActive && (
+                <>
+                  {tab.id === 'open-source' && (
+                    <p className="text-muted-foreground bg-surface/60 rounded-md px-3 py-2.5 text-xs leading-relaxed">
+                      Run these on your own hardware. “Localhost” means the machine running DerList,
+                      not the browser. These are independent open-source projects; DerList provides
+                      the OpenAI-compatible connector.
+                    </p>
+                  )}
+
+                  {tab.id === 'free' && (
+                    <p className="text-muted-foreground bg-surface/60 rounded-md px-3 py-2.5 text-xs leading-relaxed">
+                      These providers work without buying credits or starting a trial. Free tiers
+                      can be rate limited, and the provider may train on free-tier requests.
+                    </p>
+                  )}
+
+                  {pickerProviders.length > 0 ? (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      {pickerProviders.map((available) => (
+                        <AddProviderCard
+                          key={available.id}
+                          provider={available}
+                          isConfigured={providers.some((p) => p.providerId === available.id)}
+                          onAdd={handleAdd}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground py-10 text-center text-sm">
+                      No providers in this group.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })}
       </Modal>
     </div>
   );
@@ -318,18 +551,15 @@ function ProviderCard({
   onDelete,
 }: {
   provider: ConfiguredProvider;
-  testResult?: { success: boolean; message: string };
+  testResult?: TestResultState;
   isTesting: boolean;
   isDeleting: boolean;
   onTest: () => void;
   onDelete: () => void;
 }) {
   const brand = PROVIDER_BRAND[provider.providerId] || {
-    icon: Settings2,
-    color: 'text-muted-foreground',
     gradient: 'from-gray-500/10 to-gray-400/10',
   };
-  const BrandIcon = brand.icon;
 
   const statusLabel =
     provider.lastStatus === 'HEALTHY'
@@ -346,36 +576,46 @@ function ProviderCard({
         : ('secondary' as const);
 
   return (
-    <Card className="group relative overflow-hidden transition-shadow duration-200 hover:shadow-md">
+    <GlassPanel
+      radius="16px"
+      className="group relative flex h-full flex-col transition-shadow duration-200 hover:shadow-md"
+    >
       {/* Gradient accent bar */}
-      <div className={cn('absolute inset-x-0 top-0 h-1 bg-gradient-to-r', brand.gradient)} />
+      <div
+        className={cn(
+          'absolute inset-x-0 top-0 h-1 rounded-t-[16px] bg-gradient-to-r',
+          brand.gradient
+        )}
+      />
 
-      <div className="p-5">
+      <div className="flex flex-1 flex-col p-5">
         {/* Header row */}
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <div
               className={cn(
                 'flex h-10 w-10 items-center justify-center rounded-md bg-gradient-to-br',
                 brand.gradient
               )}
             >
-              <BrandIcon className={cn('h-5 w-5', brand.color)} />
+              <ProviderBrandIcon providerId={provider.providerId} className="h-5 w-5" />
             </div>
-            <div>
-              <h3 className="leading-tight font-semibold">{provider.name}</h3>
-              <p className="text-muted-foreground text-xs">{provider.providerId}</p>
+            <div className="min-w-0">
+              <h3 className="truncate leading-tight font-semibold" title={provider.name}>
+                {provider.name}
+              </h3>
+              <p className="text-muted-foreground truncate text-xs">{provider.providerId}</p>
             </div>
           </div>
 
           {/* Status badge */}
-          <Badge variant={statusVariant} className="text-xs">
+          <Badge variant={statusVariant} className="shrink-0 text-xs">
             {statusLabel}
           </Badge>
         </div>
 
         {/* Meta row */}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {provider.isDefault && (
             <Badge variant="accent" className="gap-1 text-xs">
               <Zap className="h-3 w-3" />
@@ -397,57 +637,87 @@ function ProviderCard({
           )}
         </div>
 
-        {/* Test result */}
+        {provider.lastStatus === 'UNHEALTHY' && (
+          <p
+            className="text-danger/90 mt-2 line-clamp-2 text-xs"
+            title={provider.lastError ?? undefined}
+          >
+            Skipped for all requests until its next test passes
+            {provider.lastError ? ` — ${provider.lastError}` : '.'}
+          </p>
+        )}
+
+        {/* Test result and diagnostics */}
         {testResult && (
           <div
             className={cn(
-              'mt-3 flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium',
+              'mt-3 rounded-lg px-3 py-2 text-xs font-medium',
               testResult.success ? 'bg-success/5 text-success' : 'bg-danger/5 text-danger'
             )}
           >
-            {testResult.success ? (
-              <Check className="h-3.5 w-3.5" />
-            ) : (
-              <AlertCircle className="h-3.5 w-3.5" />
+            <div className="flex items-center gap-2">
+              {testResult.success ? (
+                <Check className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="min-w-0 flex-1">{testResult.message}</span>
+              {typeof testResult.latency === 'number' && (
+                <span className="shrink-0 opacity-70">{testResult.latency} ms</span>
+              )}
+            </div>
+
+            {testResult.logs && testResult.logs.length > 0 && (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-[11px] font-semibold opacity-80 hover:opacity-100">
+                  Diagnostics
+                </summary>
+                <pre className="bg-background/60 border-border mt-2 max-h-56 overflow-auto rounded-md border p-2 text-[11px] leading-relaxed font-normal break-words whitespace-pre-wrap">
+                  {testResult.logs.join('\n')}
+                </pre>
+              </details>
             )}
-            {testResult.message}
           </div>
         )}
 
-        {/* Actions */}
+        {/* Actions pinned to the bottom so buttons line up across the grid */}
+        <div className="flex-1" />
         <div className="border-border mt-4 flex items-center gap-2 border-t pt-4">
-          <Button
-            variant="secondary"
+          <GlassButton
+            variant="clear"
             size="sm"
             onClick={onTest}
             disabled={isTesting}
-            className="gap-2"
+            icon={
+              isTesting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Power className="h-3.5 w-3.5" />
+              )
+            }
           >
-            {isTesting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Power className="h-3.5 w-3.5" />
-            )}
             Test
-          </Button>
+          </GlassButton>
           <div className="flex-1" />
-          <Button
-            variant="ghost"
+          <GlassButton
+            variant="clear"
+            destructive
             size="sm"
             onClick={onDelete}
             disabled={isDeleting}
-            className="text-muted-foreground hover:text-danger gap-2"
+            icon={
+              isDeleting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )
+            }
           >
-            {isDeleting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="h-3.5 w-3.5" />
-            )}
             Remove
-          </Button>
+          </GlassButton>
         </div>
       </div>
-    </Card>
+    </GlassPanel>
   );
 }
 
@@ -464,7 +734,7 @@ function EmptyState({
 }) {
   const TabIcon = tab.icon;
   return (
-    <Card className="border-dashed">
+    <GlassPanel radius="16px" className="border-border border border-dashed">
       <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
         <div className="bg-surface flex h-14 w-14 items-center justify-center rounded-lg">
           <TabIcon className="text-muted-foreground h-6 w-6" />
@@ -473,12 +743,17 @@ function EmptyState({
         <p className="text-muted-foreground mt-1.5 max-w-sm text-sm">
           {tab.description}. Add a provider to unlock these features.
         </p>
-        <Button onClick={onAdd} className="mt-6 gap-2" size="md">
-          <Plus className="h-4 w-4" />
+        <GlassButton
+          onClick={onAdd}
+          variant="filled"
+          tint="var(--accent)"
+          className="mt-6"
+          icon={<Plus className="h-4 w-4" />}
+        >
           Add {tab.label} Provider
-        </Button>
+        </GlassButton>
       </div>
-    </Card>
+    </GlassPanel>
   );
 }
 
@@ -501,11 +776,17 @@ function AddProviderCard({
   const [error, setError] = useState<string | null>(null);
 
   const brand = PROVIDER_BRAND[provider.id] || {
-    icon: Settings2,
-    color: 'text-muted-foreground',
     gradient: 'from-gray-500/10 to-gray-400/10',
   };
-  const BrandIcon = brand.icon;
+  const primaryUrl = provider.apiKeyUrl ?? provider.website;
+  const hasKeyLink = Boolean(provider.apiKeyUrl);
+  const isSetupGuide = Boolean(provider.openSource || provider.local);
+  const primaryLabel = hasKeyLink
+    ? isSetupGuide
+      ? 'Setup guide'
+      : 'Get API key'
+    : 'Provider website';
+  const showWebsite = Boolean(provider.website && provider.website !== primaryUrl);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -523,7 +804,12 @@ function AddProviderCard({
     setError(null);
 
     try {
-      await onAdd(provider.id, config);
+      // `_modelMode` and `_manualModel` are form-local; only real configuration
+      // belongs in the stored provider credentials.
+      const payload = Object.fromEntries(
+        Object.entries(config).filter(([key]) => !key.startsWith('_'))
+      );
+      await onAdd(provider.id, payload);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add provider.');
     } finally {
@@ -534,8 +820,8 @@ function AddProviderCard({
   return (
     <div
       className={cn(
-        'border-border rounded-md border transition-all duration-200',
-        expanded ? 'bg-card ring-accent/10 shadow-sm ring-1' : 'hover:bg-card/50',
+        'border-border h-full rounded-md border transition-all duration-200',
+        expanded ? 'bg-card ring-accent/10 col-span-full shadow-sm ring-1' : 'hover:bg-card/50',
         isConfigured && 'opacity-60'
       )}
     >
@@ -552,12 +838,28 @@ function AddProviderCard({
             brand.gradient
           )}
         >
-          <BrandIcon className={cn('h-5 w-5', brand.color)} />
+          <ProviderBrandIcon providerId={provider.id} className="h-5 w-5" />
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h4 className="font-semibold">{provider.name}</h4>
+            {provider.free && (
+              <Badge
+                variant="success"
+                className="gap-1 text-[10px] tracking-wide uppercase"
+                title={provider.freeTier}
+              >
+                <Gift className="h-3 w-3" />
+                Free
+              </Badge>
+            )}
+            {provider.openSource && (
+              <Badge variant="secondary" className="gap-1 text-[10px] tracking-wide uppercase">
+                <Sparkles className="h-3 w-3" />
+                Open source
+              </Badge>
+            )}
             {isConfigured && (
               <Badge variant="success" className="gap-1 text-xs">
                 <Check className="h-3 w-3" />
@@ -565,17 +867,55 @@ function AddProviderCard({
               </Badge>
             )}
           </div>
-          <p className="text-muted-foreground mt-0.5 line-clamp-1 text-sm">
+          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm">
             {provider.description}
           </p>
+          {provider.free && provider.freeTier && (
+            <p className="text-success/90 mt-1 truncate text-[11px] font-medium">
+              {provider.freeTier}
+            </p>
+          )}
         </div>
 
         {!isConfigured && (
-          <div className="shrink-0">
-            <ExternalLink className="text-muted-foreground h-4 w-4" />
-          </div>
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              'text-muted-foreground h-4 w-4 shrink-0 transition-transform',
+              expanded && 'rotate-180'
+            )}
+          />
         )}
       </button>
+
+      {primaryUrl && (
+        <div className="border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-4 py-2.5">
+          <a
+            href={primaryUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-xs font-medium transition-colors"
+          >
+            {hasKeyLink && !isSetupGuide ? (
+              <Key className="h-3 w-3" aria-hidden />
+            ) : (
+              <BookOpen className="h-3 w-3" aria-hidden />
+            )}
+            {primaryLabel}
+            <ExternalLink className="h-3 w-3 opacity-70" aria-hidden />
+          </a>
+          {showWebsite && provider.website && (
+            <a
+              href={provider.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-muted-foreground hover:text-foreground text-xs transition-colors"
+            >
+              Website
+            </a>
+          )}
+        </div>
+      )}
 
       {/* Expanded form */}
       {expanded && (
@@ -587,26 +927,22 @@ function AddProviderCard({
             </div>
           )}
 
-          <div className="space-y-4">
+          {provider.setupHint && (
+            <div className="bg-surface/60 text-muted-foreground mb-4 rounded-md px-3 py-2.5 text-xs leading-relaxed">
+              <p className="text-foreground mb-1 font-medium">Setup</p>
+              {provider.setupHint}
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
             {provider.fields.map((field) => {
               // Special model selector for AI providers
-              if (
-                field.name === 'model' &&
-                (provider.id === 'openrouter' || provider.id === 'openai')
-              ) {
+              if (field.name === 'model' && isAutoModelProvider(provider.id)) {
                 const modelMode = config._modelMode ?? (config[field.name] ? 'manual' : 'auto');
                 const manualModel = config._manualModel ?? config[field.name] ?? '';
-                const defaultModel =
-                  provider.id === 'openrouter' ? 'openrouter/free' : 'gpt-4o-mini';
+                const autoSummary = describeAutoModel(provider.id);
                 const isAuto = modelMode === 'auto';
-                const examples =
-                  provider.id === 'openrouter'
-                    ? [
-                        'google/gemma-3-27b-it:free',
-                        'meta-llama/llama-4-maverick:free',
-                        'mistralai/mistral-small-3.1-24b-instruct:free',
-                      ]
-                    : ['gpt-4o-mini', 'gpt-4o', 'gpt-4-turbo'];
+                const examples = getProviderModelExamples(provider.id);
 
                 const setMode = (mode: string) => {
                   setConfig((prev) => ({
@@ -622,7 +958,7 @@ function AddProviderCard({
                 };
 
                 return (
-                  <div key={field.name} className="space-y-3">
+                  <div key={field.name} className="space-y-3 sm:col-span-2">
                     <label className="text-sm font-medium">AI Model</label>
                     <div className="space-y-2">
                       <label
@@ -641,12 +977,9 @@ function AddProviderCard({
                         <div className="flex-1">
                           <span className="text-sm font-medium">Automatic (Recommended)</span>
                           <p className="text-muted-foreground mt-0.5 text-xs">
-                            DerList selects the best available model automatically.
+                            DerList selects the best model for each task automatically.
                           </p>
-                          <p className="text-accent mt-1 text-xs">
-                            Uses:{' '}
-                            <code className="bg-surface rounded px-1.5 py-0.5">{defaultModel}</code>
-                          </p>
+                          <p className="text-accent mt-1 text-xs">{autoSummary}</p>
                         </div>
                       </label>
                       <label
@@ -708,25 +1041,31 @@ function AddProviderCard({
           </div>
 
           <div className="mt-5 flex items-center gap-3">
-            <Button type="submit" disabled={isSubmitting} className="gap-2" size="md">
-              {isSubmitting ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
+            <GlassButton
+              type="submit"
+              variant="filled"
+              tint="var(--accent)"
+              disabled={isSubmitting}
+              icon={
+                isSubmitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )
+              }
+            >
               Connect {provider.name}
-            </Button>
-            <Button
+            </GlassButton>
+            <GlassButton
               type="button"
-              variant="ghost"
-              size="md"
+              variant="clear"
               onClick={() => {
                 setExpanded(false);
                 setError(null);
               }}
             >
               Cancel
-            </Button>
+            </GlassButton>
           </div>
         </form>
       )}

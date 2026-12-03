@@ -1,12 +1,10 @@
 'use client';
 
 import { useActionState, useState } from 'react';
-
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import {
   Ban,
   CheckCircle2,
+  Crown,
   Key,
   LogOut,
   MoreHorizontal,
@@ -14,7 +12,8 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import type { ActionState } from '../../(auth)/actions';
 import {
   changeRoleAction,
@@ -23,6 +22,7 @@ import {
   enableUserAction,
   forceLogoutAction,
   resetPasswordAction,
+  transferOwnershipAction,
 } from './actions';
 
 interface UserActionsProps {
@@ -49,9 +49,10 @@ export function UserActions({ user, actorRole, actorId }: UserActionsProps) {
   const canModify = !isSelf && (!isOwnerTarget || actorRole === 'OWNER');
   const canDelete = actorRole === 'OWNER' && !isSelf && !isOwnerTarget;
   const canChangeRole = actorRole === 'OWNER' && !isSelf && !isOwnerTarget;
+  const canTransferOwnership = actorRole === 'OWNER' && !isSelf && !isOwnerTarget && !user.disabled;
 
   if (isSelf) {
-    return <span className="text-xs text-muted-foreground">You</span>;
+    return <span className="text-muted-foreground text-xs">You</span>;
   }
 
   return (
@@ -68,10 +69,10 @@ export function UserActions({ user, actorRole, actorId }: UserActionsProps) {
       </Button>
 
       {open && (
-        <div className="absolute right-0 top-full z-20 mt-1 w-52 rounded-lg border border-border bg-card p-1 shadow-xl">
+        <div className="border-border bg-card absolute top-full right-0 z-20 mt-1 w-52 rounded-lg border p-1 shadow-xl">
           {/* Enable/Disable */}
-          {canModify && (
-            user.disabled ? (
+          {canModify &&
+            (user.disabled ? (
               <ActionButton
                 action={enableUserAction}
                 userId={user.id}
@@ -87,8 +88,7 @@ export function UserActions({ user, actorRole, actorId }: UserActionsProps) {
                 label="Disable Account"
                 onDone={() => setOpen(false)}
               />
-            )
-          )}
+            ))}
 
           {/* Force Logout */}
           {canModify && (
@@ -105,9 +105,21 @@ export function UserActions({ user, actorRole, actorId }: UserActionsProps) {
           {canChangeRole && (
             <>
               {user.role === 'USER' ? (
-                <RoleChangeButton userId={user.id} newRole="ADMIN" label="Promote to Admin" icon={<ShieldCheck className="h-3.5 w-3.5" />} onDone={() => setOpen(false)} />
+                <RoleChangeButton
+                  userId={user.id}
+                  newRole="ADMIN"
+                  label="Promote to Admin"
+                  icon={<ShieldCheck className="h-3.5 w-3.5" />}
+                  onDone={() => setOpen(false)}
+                />
               ) : (
-                <RoleChangeButton userId={user.id} newRole="USER" label="Demote to User" icon={<ShieldAlert className="h-3.5 w-3.5" />} onDone={() => setOpen(false)} />
+                <RoleChangeButton
+                  userId={user.id}
+                  newRole="USER"
+                  label="Demote to User"
+                  icon={<ShieldAlert className="h-3.5 w-3.5" />}
+                  onDone={() => setOpen(false)}
+                />
               )}
             </>
           )}
@@ -117,16 +129,31 @@ export function UserActions({ user, actorRole, actorId }: UserActionsProps) {
             <button
               type="button"
               onClick={() => setShowResetPassword(true)}
-              className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs text-foreground transition-colors hover:bg-surface"
+              className="text-foreground hover:bg-surface flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors"
             >
               <Key className="h-3.5 w-3.5" aria-hidden />
               Reset Password
             </button>
           )}
 
+          {/* Transfer ownership */}
+          {canTransferOwnership && (
+            <div className="border-border mt-1 border-t pt-1">
+              <ActionButton
+                action={transferOwnershipAction}
+                userId={user.id}
+                icon={<Crown className="h-3.5 w-3.5" />}
+                label="Transfer Ownership"
+                className="text-warning hover:bg-warning/10"
+                confirm={`${user.displayName} becomes the Owner and you lose Owner access. Continue?`}
+                onDone={() => setOpen(false)}
+              />
+            </div>
+          )}
+
           {/* Delete */}
           {canDelete && (
-            <div className="mt-1 border-t border-border pt-1">
+            <div className="border-border mt-1 border-t pt-1">
               <ActionButton
                 action={deleteUserAction}
                 userId={user.id}
@@ -143,7 +170,13 @@ export function UserActions({ user, actorRole, actorId }: UserActionsProps) {
 
       {/* Password reset modal */}
       {showResetPassword && (
-        <ResetPasswordPanel userId={user.id} onClose={() => { setShowResetPassword(false); setOpen(false); }} />
+        <ResetPasswordPanel
+          userId={user.id}
+          onClose={() => {
+            setShowResetPassword(false);
+            setOpen(false);
+          }}
+        />
       )}
     </div>
   );
@@ -181,7 +214,7 @@ function ActionButton({
       <input type="hidden" name="userId" value={userId} />
       <button
         type="submit"
-        className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs text-foreground transition-colors hover:bg-surface ${className ?? ''}`}
+        className={`text-foreground hover:bg-surface flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors ${className ?? ''}`}
       >
         {icon}
         {label}
@@ -214,7 +247,7 @@ function RoleChangeButton({
       <input type="hidden" name="role" value={newRole} />
       <button
         type="submit"
-        className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs text-foreground transition-colors hover:bg-surface"
+        className="text-foreground hover:bg-surface flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs transition-colors"
       >
         {icon}
         {label}
@@ -229,8 +262,8 @@ function ResetPasswordPanel({ userId, onClose }: { userId: string; onClose: () =
 
   if (state.success) {
     return (
-      <div className="absolute right-0 top-full z-30 mt-1 w-64 rounded-lg border border-border bg-card p-4 shadow-xl">
-        <p className="text-xs text-success">Password reset successfully.</p>
+      <div className="border-border bg-card absolute top-full right-0 z-30 mt-1 w-64 rounded-lg border p-4 shadow-xl">
+        <p className="text-success text-xs">Password reset successfully.</p>
         <Button type="button" size="sm" variant="ghost" onClick={onClose} className="mt-2">
           Close
         </Button>
@@ -239,12 +272,17 @@ function ResetPasswordPanel({ userId, onClose }: { userId: string; onClose: () =
   }
 
   return (
-    <div className="absolute right-0 top-full z-30 mt-1 w-64 rounded-lg border border-border bg-card p-4 shadow-xl">
+    <div className="border-border bg-card absolute top-full right-0 z-30 mt-1 w-64 rounded-lg border p-4 shadow-xl">
       <form action={formAction} className="flex flex-col gap-3">
         <input type="hidden" name="userId" value={userId} />
-        <label className="text-xs font-medium text-foreground">New Password</label>
-        <Input name="newPassword" type="password" placeholder="Min 8 characters" autoComplete="new-password" />
-        {state.error && <p className="text-xs text-danger">{state.error}</p>}
+        <label className="text-foreground text-xs font-medium">New Password</label>
+        <Input
+          name="newPassword"
+          type="password"
+          placeholder="Min 8 characters"
+          autoComplete="new-password"
+        />
+        {state.error && <p className="text-danger text-xs">{state.error}</p>}
         <div className="flex gap-2">
           <Button type="submit" size="sm" disabled={pending}>
             {pending ? 'Resetting...' : 'Reset'}

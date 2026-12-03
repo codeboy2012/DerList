@@ -4,8 +4,9 @@
  * FeatureRouting — Visual UI for choosing which provider powers each feature.
  */
 import { useState } from 'react';
+import { GlassButton } from '@zakisheriff/liquid-glass';
 import { Loader2, Save } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 
@@ -68,7 +69,13 @@ const FEATURES = [
 
 interface FeatureRoutingProps {
   routing: Record<string, string>;
-  providers: { id: string; name: string; category: string; enabled: boolean }[];
+  providers: {
+    id: string;
+    name: string;
+    category: string;
+    enabled: boolean;
+    lastStatus: string;
+  }[];
 }
 
 export function FeatureRouting({ routing, providers }: FeatureRoutingProps) {
@@ -82,16 +89,18 @@ export function FeatureRouting({ routing, providers }: FeatureRoutingProps) {
   const [saving, setSaving] = useState(false);
   const toast = useToast();
 
+  const usableProviders = providers.filter((p) => p.enabled && p.lastStatus !== 'UNHEALTHY');
+
   const getProvidersForCategory = (category: string) => {
     // AI features can use AI providers; search features can use search providers
-    if (category === 'AI') return providers.filter((p) => p.category === 'AI' && p.enabled);
+    if (category === 'AI') return usableProviders.filter((p) => p.category === 'AI');
     if (category === 'SHOPPING_SEARCH')
-      return providers.filter(
-        (p) => (p.category === 'SHOPPING_SEARCH' || p.category === 'AI') && p.enabled
-      );
-    if (category === 'PRICE') return providers.filter((p) => p.category === 'PRICE' && p.enabled);
-    return providers.filter((p) => p.enabled);
+      return usableProviders.filter((p) => p.category === 'SHOPPING_SEARCH' || p.category === 'AI');
+    if (category === 'PRICE') return usableProviders.filter((p) => p.category === 'PRICE');
+    return usableProviders;
   };
+
+  const blockedCount = providers.length - usableProviders.length;
 
   const handleSave = async () => {
     setSaving(true);
@@ -112,28 +121,36 @@ export function FeatureRouting({ routing, providers }: FeatureRoutingProps) {
   };
 
   return (
-    <div className="border-border bg-card space-y-4 rounded-md border p-5">
+    <GlassPanel padding="20px" radius="16px" className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold">Feature Routing</h2>
           <p className="text-muted-foreground mt-0.5 text-xs">
-            Choose which provider powers each feature.
+            Choose which provider powers each feature. Models are picked for the task automatically;
+            set a model on a provider to override.
           </p>
+          {blockedCount > 0 && (
+            <p className="text-danger/90 mt-1 text-[11px]">
+              {blockedCount === 1 ? '1 provider is' : `${blockedCount} providers are`} excluded
+              because {blockedCount === 1 ? 'it' : 'they'} failed the last test.
+            </p>
+          )}
         </div>
-        <Button
-          variant="secondary"
+        <GlassButton
+          variant="clear"
           size="sm"
           onClick={handleSave}
           disabled={saving}
-          className="gap-1.5"
+          icon={
+            saving ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )
+          }
         >
-          {saving ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Save className="h-3.5 w-3.5" />
-          )}
           Save
-        </Button>
+        </GlassButton>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -158,6 +175,6 @@ export function FeatureRouting({ routing, providers }: FeatureRoutingProps) {
           );
         })}
       </div>
-    </div>
+    </GlassPanel>
   );
 }

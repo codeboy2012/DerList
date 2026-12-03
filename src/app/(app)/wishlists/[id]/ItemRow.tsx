@@ -162,7 +162,7 @@ export function ItemRow({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 overflow-hidden">
                 <h3
-                  className={`line-clamp-2 text-sm leading-snug font-semibold sm:text-base ${
+                  className={`line-clamp-2 text-sm leading-snug font-semibold sm:text-base 2xl:max-w-3xl ${
                     item.purchased ? 'text-muted-foreground line-through' : 'text-foreground'
                   }`}
                 >

@@ -127,7 +127,7 @@ export function WishlistItemsPanel({
                 <CheckCircle2 className="text-success h-4 w-4" aria-hidden />
                 Purchased ({purchased.length})
               </h2>
-              <div className="flex flex-col gap-2 opacity-70">{purchased.map(row)}</div>
+              <div className="grid gap-2 opacity-70 2xl:grid-cols-2">{purchased.map(row)}</div>
             </div>
           )}
         </div>
@@ -136,7 +136,7 @@ export function WishlistItemsPanel({
           {unpurchased.length > 0 && (
             <div className="flex flex-col gap-2">
               <h2 className="text-foreground text-sm font-medium">Items ({unpurchased.length})</h2>
-              <div className="flex flex-col gap-2">{unpurchased.map(row)}</div>
+              <div className="grid gap-2 2xl:grid-cols-2">{unpurchased.map(row)}</div>
             </div>
           )}
 
@@ -146,7 +146,7 @@ export function WishlistItemsPanel({
                 <CheckCircle2 className="text-success h-4 w-4" aria-hidden />
                 Purchased ({purchased.length})
               </h2>
-              <div className="flex flex-col gap-2 opacity-70">{purchased.map(row)}</div>
+              <div className="grid gap-2 opacity-70 2xl:grid-cols-2">{purchased.map(row)}</div>
             </div>
           )}
         </div>

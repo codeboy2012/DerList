@@ -1,9 +1,10 @@
 'use client';
 
 import { useActionState } from 'react';
+import { GlassButton } from '@zakisheriff/liquid-glass';
 import { Download, Loader2, ShieldAlert } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Input } from '@/components/ui/Input';
 import type { ActionState } from '../../../(auth)/actions';
 import { deleteAccountAction } from './account-actions';
@@ -18,7 +19,7 @@ export function DataPrivacyCard({ hasPassword }: { hasPassword: boolean }) {
   const [state, formAction, pending] = useActionState(deleteAccountAction, initialState);
 
   return (
-    <Card>
+    <GlassPanel>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Download className="text-accent h-4 w-4" aria-hidden />
@@ -32,12 +33,14 @@ export function DataPrivacyCard({ hasPassword }: { hasPassword: boolean }) {
             included.
           </p>
           <div>
-            <Button asChild variant="secondary" size="sm" className="gap-2">
-              <a href="/api/account/export" download>
-                <Download className="h-3.5 w-3.5" aria-hidden />
-                Export my data
-              </a>
-            </Button>
+            <GlassButton
+              href="/api/account/export"
+              variant="clear"
+              size="sm"
+              icon={<Download className="h-3.5 w-3.5" aria-hidden />}
+            >
+              Export my data
+            </GlassButton>
           </div>
         </div>
 
@@ -96,21 +99,25 @@ export function DataPrivacyCard({ hasPassword }: { hasPassword: boolean }) {
               )}
 
               <div>
-                <Button
+                <GlassButton
                   type="submit"
-                  variant="danger"
+                  variant="filled"
+                  destructive
                   size="sm"
                   disabled={pending}
-                  className="gap-2"
+                  icon={
+                    pending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    ) : undefined
+                  }
                 >
-                  {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
                   {pending ? 'Deleting…' : 'Delete my account permanently'}
-                </Button>
+                </GlassButton>
               </div>
             </form>
           </details>
         </div>
       </CardContent>
-    </Card>
+    </GlassPanel>
   );
 }

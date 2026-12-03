@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { GlassButton, GlassSwitch } from '@zakisheriff/liquid-glass';
 import { AlertTriangle, Check, List, Loader2, Shield, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import { useToast } from '@/components/ui/Toast';
 
 interface Props {
@@ -94,7 +94,7 @@ export function AISettingsForm({ permissions: initialPermissions }: Props) {
   return (
     <div className="space-y-6">
       {/* Wishlist Access */}
-      <Card className="p-6">
+      <GlassPanel padding="24px" radius="20px">
         <div className="mb-5 flex items-center gap-3">
           <div className="bg-accent/10 flex h-10 w-10 items-center justify-center rounded-md">
             <Shield className="text-accent h-5 w-5" />
@@ -111,47 +111,48 @@ export function AISettingsForm({ permissions: initialPermissions }: Props) {
           {PERMISSION_ITEMS.map((item) => {
             const enabled = permissions[item.key] ?? false;
             return (
-              <label
+              <div
                 key={item.key}
-                className="border-border hover:bg-surface/50 flex cursor-pointer items-center gap-4 rounded-md border p-4 transition-colors"
+                className="border-border bg-surface/30 flex items-center gap-4 rounded-lg border p-4"
               >
                 <div className="flex-1">
                   <span className="text-sm font-medium">{item.label}</span>
                   <p className="text-muted-foreground text-xs">{item.description}</p>
                 </div>
-                <div className="relative">
-                  <input
-                    type="checkbox"
-                    checked={enabled}
-                    onChange={() => togglePermission(item.key)}
-                    className="peer sr-only"
-                  />
-                  <div className="peer-checked:bg-accent h-6 w-11 rounded-full bg-gray-600 transition-colors after:absolute after:top-[2px] after:left-[2px] after:h-5 after:w-5 after:rounded-full after:bg-white after:transition-transform after:content-[''] peer-checked:after:translate-x-5" />
-                </div>
-              </label>
+                <GlassSwitch
+                  checked={enabled}
+                  onChange={() => togglePermission(item.key)}
+                  aria-label={item.label}
+                  tint="var(--accent)"
+                  className="shrink-0"
+                />
+              </div>
             );
           })}
         </div>
 
         <div className="mt-5 flex items-center gap-3">
-          <Button
+          <GlassButton
             onClick={handleSave}
             disabled={!hasChanges || isSaving}
+            variant="filled"
+            tint="var(--accent)"
             size="md"
-            className="gap-2"
+            icon={
+              isSaving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Check className="h-4 w-4" />
+              )
+            }
           >
-            {isSaving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Check className="h-4 w-4" />
-            )}
             Save Permissions
-          </Button>
+          </GlassButton>
         </div>
-      </Card>
+      </GlassPanel>
 
       {/* Danger zone */}
-      <Card className="border-danger/20 p-6">
+      <GlassPanel padding="24px" radius="20px" className="ring-danger/20 ring-1">
         <div className="mb-4 flex items-center gap-3">
           <AlertTriangle className="text-danger h-5 w-5" />
           <h3 className="font-semibold">Revoke All AI Access</h3>
@@ -159,11 +160,16 @@ export function AISettingsForm({ permissions: initialPermissions }: Props) {
         <p className="text-muted-foreground mb-4 text-sm">
           Immediately prevent the Shopping Assistant from accessing or modifying your wishlists.
         </p>
-        <Button variant="danger" size="sm" onClick={handleRevokeAll} className="gap-2">
-          <Shield className="h-3.5 w-3.5" />
+        <GlassButton
+          variant="filled"
+          destructive
+          size="sm"
+          onClick={handleRevokeAll}
+          icon={<Shield className="h-3.5 w-3.5" />}
+        >
           Revoke All Access
-        </Button>
-      </Card>
+        </GlassButton>
+      </GlassPanel>
     </div>
   );
 }

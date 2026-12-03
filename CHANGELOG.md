@@ -21,12 +21,17 @@ and this project follows [Semantic Versioning](https://semver.org/).
   owning public wishlist, so there is no global product page.
 - Account invitations with a read-only shared wishlist view, pending-invite management, and
   owner revocation.
+- Settings → Collections: browser-scoped defaults for collection sort, purchase filter, and
+  list/category view. Explicit controls on a collection override the defaults.
 - Settings → Product images: optional automatic background removal through a self-hosted rembg
   endpoint (`IMAGE_REMOVAL_URL`), plus a primary-image-only mode.
 - Optional `image-tools` Compose profile for rembg and `IMAGE_REMOVAL_TIMEOUT_MS` configuration.
+  The published-image Compose file now includes the same profile, model weights are cached in a
+  volume, and DerList requests the permissively licensed `u2net` model by default
+  (`IMAGE_REMOVAL_MODEL`) instead of rembg's non-commercial default.
 - Migration `20261130120000_add_image_preferences`.
-- Focused image-preference tests covering defaults, primary-image-only mode, and the
-  missing-service fallback.
+- Focused image-preference tests covering defaults, primary-image-only mode, model selection,
+  the rembg request, and the missing-service fallback.
 
 ### Changed
 

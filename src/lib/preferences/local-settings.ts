@@ -9,11 +9,17 @@
  */
 
 export type GlassMode = 'off' | 'subtle' | 'full';
-export type AccentKey = 'ember' | 'olive' | 'teal' | 'plum' | 'ochre' | 'graphite';
+export type SeasonalTheme = 'none' | 'christmas' | 'winter';
+export type AccentKey =
+  'violet' | 'holly' | 'pine' | 'olive' | 'teal' | 'plum' | 'ochre' | 'graphite';
 
 export interface LocalPreferences {
   /** Accent colour used across the app. */
   accent: AccentKey;
+  /** Optional seasonal decoration (snowfall and festive ambient light). */
+  seasonal: SeasonalTheme;
+  /** Pure-black surfaces for OLED displays. */
+  oled: boolean;
   /** Liquid Glass intensity for panels, headers and cards. */
   glass: GlassMode;
   /** Disable non-essential animation. */
@@ -31,7 +37,9 @@ export interface LocalPreferences {
 export const PREFERENCES_STORAGE_KEY = 'derlist.preferences.v1';
 
 export const DEFAULT_PREFERENCES: LocalPreferences = {
-  accent: 'ember',
+  accent: 'violet',
+  seasonal: 'none',
+  oled: false,
   glass: 'off',
   reduceMotion: false,
   reduceTransparency: false,
@@ -44,12 +52,14 @@ export const ACCENT_PALETTE: Record<
   AccentKey,
   { label: string; accent: string; hover: string; glow: string }
 > = {
-  ember: {
-    label: 'Ember',
-    accent: '#ff6b35',
-    hover: '#ff8253',
-    glow: 'rgba(255, 107, 53, 0.18)',
+  violet: {
+    label: 'Violet',
+    accent: '#8b5cf6',
+    hover: '#7c3aed',
+    glow: 'rgba(139, 92, 246, 0.22)',
   },
+  holly: { label: 'Holly', accent: '#ef4444', hover: '#f87171', glow: 'rgba(239, 68, 68, 0.18)' },
+  pine: { label: 'Pine', accent: '#34d399', hover: '#6ee7b7', glow: 'rgba(52, 211, 153, 0.16)' },
   olive: { label: 'Olive', accent: '#a9c47f', hover: '#bdd694', glow: 'rgba(169, 196, 127, 0.16)' },
   teal: { label: 'Teal', accent: '#4fd1c5', hover: '#6ee7de', glow: 'rgba(79, 209, 197, 0.16)' },
   plum: { label: 'Plum', accent: '#e09ac2', hover: '#eeb3d3', glow: 'rgba(224, 154, 194, 0.16)' },
@@ -79,10 +89,14 @@ export function normalizePreferences(input: unknown): LocalPreferences {
     typeof raw.accent === 'string' && (ACCENT_KEYS as string[]).includes(raw.accent)
       ? (raw.accent as AccentKey)
       : DEFAULT_PREFERENCES.accent;
+  const seasonal: SeasonalTheme =
+    raw.seasonal === 'christmas' || raw.seasonal === 'winter' ? raw.seasonal : 'none';
 
   return {
     accent,
+    seasonal,
     glass,
+    oled: bool('oled'),
     reduceMotion: bool('reduceMotion'),
     reduceTransparency: bool('reduceTransparency'),
     alwaysShowFocus: bool('alwaysShowFocus'),
@@ -120,8 +134,10 @@ export function writePreferences(preferences: LocalPreferences): void {
 export function applyPreferences(preferences: LocalPreferences): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const palette = ACCENT_PALETTE[preferences.accent] ?? ACCENT_PALETTE.ember;
+  const palette = ACCENT_PALETTE[preferences.accent] ?? ACCENT_PALETTE.violet;
 
+  root.dataset.oled = String(preferences.oled);
+  root.dataset.season = preferences.seasonal;
   root.dataset.glass = preferences.glass;
   root.dataset.motion = preferences.reduceMotion ? 'reduced' : 'full';
   root.dataset.transparency = preferences.reduceTransparency ? 'reduced' : 'full';
@@ -149,13 +165,15 @@ export const PREFERENCES_BOOT_SCRIPT = `
     var stored = window.localStorage.getItem(key);
     var p = stored ? Object.assign({}, defaults, JSON.parse(stored)) : defaults;
     var root = document.documentElement;
-    root.dataset.glass = p.glass || 'subtle';
+    root.dataset.oled = String(!!p.oled);
+    root.dataset.season = p.seasonal || 'none';
+    root.dataset.glass = p.glass || 'off';
     root.dataset.motion = p.reduceMotion ? 'reduced' : 'full';
     root.dataset.transparency = p.reduceTransparency ? 'reduced' : 'full';
     root.dataset.focus = p.alwaysShowFocus ? 'always' : 'auto';
     root.dataset.blurImages = String(!!p.blurImages);
     root.dataset.hidePrices = String(!!p.hidePrices);
-    var a = palette[p.accent] || palette.ember;
+    var a = palette[p.accent] || palette.violet;
     root.style.setProperty('--accent', a.accent);
     root.style.setProperty('--accent-hover', a.hover);
     root.style.setProperty('--ring', a.accent);

@@ -4,8 +4,8 @@
   "description": "The modern, open-source universal wishlist, shopping planner and PC builder.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#050507",
-  "theme_color": "#3b82f6",
+  "background_color": "#08060f",
+  "theme_color": "#08060f",
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -13,7 +13,7 @@
       "type": "image/png"
     },
     {
-      "src": "/icons/icon-512-mobile.png",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
     },

@@ -122,6 +122,8 @@ Wishlists are the collections in DerList. Each one belongs to exactly one accoun
 - Search within a collection by title, brand, model, category, notes, or retailer.
 - Sort by price, name, newest, or priority; filter by purchased state.
 - Switch between a flat list and the category view.
+- Choose per-browser defaults for the starting sort, purchase filter, and list/category view in
+  **Settings → Collections**. Explicit controls on a collection still override them.
 - Curate **Top Picks** for a collection, or let DerList surface the highest-priority unpurchased
   products as **Most Wanted**.
 
@@ -151,7 +153,9 @@ blank field.
 ### Product image controls
 
 - Optionally remove the background from a product's primary image on save or import. This uses a
-  self-hosted rembg endpoint configured with `IMAGE_REMOVAL_URL`; without it, originals are kept.
+  self-hosted rembg endpoint configured with `IMAGE_REMOVAL_URL`. DerList requests the
+  permissively licensed `u2net` model by default (`IMAGE_REMOVAL_MODEL`); without an endpoint,
+  originals are kept.
 - Keep only the main product image. Gallery and metadata extras are dropped while the primary
   image stays intact.
 - Preferences are account-wide and apply to fast import, manual products, adding an existing
@@ -308,6 +312,7 @@ DerList is designed to run as a small Docker Compose stack:
 - a background worker;
 - PostgreSQL 16;
 - persistent database and upload volumes;
+- an optional rembg service for product-image background removal;
 - an optional Crawl4AI crawler for product-page imports;
 - an optional Caddy reverse proxy for HTTPS.
 
@@ -381,6 +386,35 @@ The published-image Compose file binds the app to `127.0.0.1:${APP_PORT:-3000}` 
 intentional: use the Caddy profile or another trusted reverse proxy for internet access rather than
 exposing the app port directly.
 
+### Optional background removal
+
+Both Compose files include an optional `image-tools` profile running
+[rembg](https://github.com/danielgatis/rembg), a self-hosted background-removal service. It is not
+started by default, and images are only sent to it when an account turns the feature on.
+
+Add these values to `.env`:
+
+```env
+IMAGE_REMOVAL_URL=http://rembg:7000
+IMAGE_REMOVAL_MODEL=u2net
+```
+
+Then start the published-image stack with the profile:
+
+```bash
+docker compose -f docker-compose.ghcr.yml --profile image-tools up -d
+```
+
+For the source-build stack, use `docker compose --profile image-tools up -d`. The first start
+downloads the U²-Net weights into the `rembg_models` volume. DerList requests `u2net` explicitly
+because rembg's built-in default, BRIA RMBG-2.0, is licensed for non-commercial use only.
+[U²-Net](https://github.com/xuebinqin/U-2-Net) is a smaller, Apache-2.0 general-purpose model. You
+can change `IMAGE_REMOVAL_MODEL`, but check the licence of any replacement model.
+
+Turn on **Settings → Product images → Remove backgrounds automatically** for an account after the
+service is running. If the service is unavailable or exceeds `IMAGE_REMOVAL_TIMEOUT_MS`, DerList
+keeps the original image; it does not fail the product save.
+
 ### Optional Crawl4AI crawling
 
 Product-page imports, identification and price sync prefer
@@ -409,9 +443,84 @@ For the source-build stack, use `docker compose --profile web-tools up -d`. The 
 `http://127.0.0.1:11235/playground` on the Docker host. Crawl4AI 0.9+ requires an API token; the
 bundled service receives `CRAWL4AI_API_KEY` as `CRAWL4AI_API_TOKEN`.
 
+Without Docker, run the bundled local server (Python 3.12 and headless Chromium):
+
+```bash
+./scripts/local-crawler.sh install   # once: venv, Crawl4AI, Chromium
+./scripts/local-crawler.sh start     # background server on 127.0.0.1:11235
+```
+
+It keeps its environment and logs in `~/Library/Application Support/DerList/crawl4ai` and prints the
+token file to paste into **Settings → Providers → Crawl4AI** (Self-hosted). `status`, `logs` and
+`stop` work the same way, and `CRAWL4AI_PORT` changes the port.
+
+The local server runs on Patchright's undetected Chromium with stealth mode and a current Chrome
+user agent, so `navigator.webdriver` stays hidden and plugins/languages look like a normal browser.
+After each navigation it waits out bot interstitials, clicks "Continue shopping" walls, reloads once
+for Cloudflare, and only then returns HTML. A page that still looks like a challenge is reported as
+a failure, so DerList falls back to a direct fetch instead of saving bot-wall HTML as a product page.
+
+reCAPTCHA v2/v3, hCaptcha and Cloudflare Turnstile are detected automatically. To solve them, start
+the server with a [CapSolver](https://www.capsolver.com/) key (the integration Crawl4AI documents):
+
+```bash
+export CAPSOLVER_API_KEY=<your key>
+./scripts/local-crawler.sh start
+```
+
+Each result then carries `captcha` details, and a solved token is injected into the page. Tuning
+variables: `CRAWL4AI_CHALLENGE_WAIT_MS` (default `20000`), `CRAWL4AI_PAGE_TIMEOUT_MS` (default
+`30000`), and `CRAWL4AI_HEADLESS=0` to watch the browser while debugging. IP-reputation walls
+(PerimeterX "Robot or human?", hard Cloudflare challenges) can still refuse home connections; a
+residential proxy or Crawl4AI Cloud is the reliable route for those.
+
+#### Shared crawler API keys
+
+Every account gets its own Crawl4AI API key when it is created; accounts that predate this feature
+see **Set up Crawl4AI API** on **Settings → Providers**. The card shows the shared crawler address,
+reveals or copies the key, and regenerates it (the previous key stops working immediately). Keys are
+stored encrypted and only ever shown to their own account.
+
+The local server accepts either the instance token from `scripts/local-crawler.sh` or a DerList
+account key. Account keys are verified server-to-server at `POST /api/crawl4ai/verify`, so a crawler
+exposed beyond this machine still accepts only active DerList accounts:
+
+```bash
+curl -X POST http://127.0.0.1:11235/crawl \
+  -H "Authorization: Bearer dl4_…" -H "Content-Type: application/json" \
+  -d '{"urls":["https://example.com"]}'
+```
+
+To share the crawler on your network or the internet:
+
+```bash
+CRAWL4AI_HOST=0.0.0.0 ./scripts/local-crawler.sh start
+```
+
+The crawler itself stays on loopback and the launcher runs a small TCP proxy on `0.0.0.0:11235`
+(`scripts/crawl4ai-lan-proxy.mjs`), because macOS 15 drops LAN sockets from the unsigned Python
+that runs Crawl4AI. Allow incoming connections if macOS asks. Then forward TCP port `11235` on your
+router to this Mac (give it a fixed address with a DHCP reservation), and set `DERLIST_VERIFY_URL` if
+DerList is not reachable at `http://127.0.0.1:3000/api/crawl4ai/verify`. The proxy speaks plain HTTP,
+so prefer a VPN or TLS-terminating tunnel if the crawler leaves your own network. Deleting or
+disabling an account invalidates its key.
+
 To use Crawl4AI Cloud instead, point `CRAWL4AI_URL` at `https://api.crawl4ai.com` and set
 `CRAWL4AI_API_KEY` to a key from <https://crawl4ai.com>. The same variables cover both
 deployments. Empty `CRAWL4AI_URL` disables crawling and uses direct page fetches.
+
+Cloud calls use `POST https://api.crawl4ai.com/tools/scrape` (`format: "both"`), which returns the
+page HTML plus markdown. Cloud runs the anti-bot work on its own browsers: scrapes cost credits
+(about 0.05 for a cached page, more when it has to drive a browser), listed in each reply's `usage`.
+
+**Give 1,000 credits, get 1,000.** For each friend who signs up with your link and makes a first
+call. Up to 100 friends: <https://crawl4ai.com/r/chapmlinks-734c>
+
+The instance owner can also choose the crawler provider in **Settings → Providers → Crawl4AI**:
+pick **Self-hosted** (server URL and optional token) or **Crawl4AI Cloud** (API key), then Save.
+That choice is stored in the database and takes effect immediately, no restart needed; it takes
+precedence over `CRAWL4AI_URL`. Any server that answers `GET /health` and `POST /crawl` works,
+including the bundled Compose profile and a local Crawl4AI server.
 
 ### Configuration
 
@@ -429,6 +538,7 @@ image does not contain `.env` files.
 | `ADMIN_PASSWORD`                            | No              | First-run owner password. Change the example value before starting.                                                                          |
 | `ADMIN_USERNAME`                            | No              | First-run owner username.                                                                                                                    |
 | `ADMIN_DISPLAY_NAME`                        | No              | Owner display name. Defaults to `Admin`.                                                                                                     |
+| `INSTANCE_OWNER_EMAIL`                      | No              | Address that becomes OWNER while no owner exists: on registration or its next sign-in. Moved afterwards in Admin → Users.                    |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | No              | Enables GitHub OAuth when both are set.                                                                                                      |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No              | Enables Google OAuth when both are set.                                                                                                      |
 | `SMTP_HOST`                                 | No              | SMTP server. Email verification and password recovery stay hidden without it.                                                                |
@@ -437,6 +547,9 @@ image does not contain `.env` files.
 | `SMTP_USER` / `SMTP_PASSWORD`               | No              | SMTP credentials when your server requires them.                                                                                             |
 | `SMTP_FROM`                                 | No              | Sender address, for example `DerList <no-reply@example.com>`.                                                                                |
 | `PROVIDER_ENCRYPTION_KEY`                   | No              | AES-256-GCM key for stored provider credentials. Required only if you configure providers.                                                   |
+| `IMAGE_REMOVAL_URL`                         | No              | Self-hosted rembg endpoint, for example `http://rembg:7000`. Empty disables background removal.                                              |
+| `IMAGE_REMOVAL_MODEL`                       | No              | Model requested from rembg. Defaults to the permissively licensed `u2net`.                                                                   |
+| `IMAGE_REMOVAL_TIMEOUT_MS`                  | No              | Per-image timeout in milliseconds. Defaults to `20000`.                                                                                      |
 | `CRAWL4AI_URL`                              | No              | Crawl4AI base URL: `http://crawl4ai:11235` for the bundled profile, or `https://api.crawl4ai.com` for Cloud. Empty uses direct page fetches. |
 | `CRAWL4AI_API_KEY`                          | No              | Crawl4AI API token/key for the configured self-hosted server or Cloud.                                                                       |
 | `CRAWL4AI_TIMEOUT_MS`                       | No              | Per-page Crawl4AI timeout. Defaults to `45000`.                                                                                              |
@@ -468,12 +581,13 @@ OAuth callback URLs:
 
 ### Data, volumes, and persistence
 
-| Volume         | Mount                     | Contents                                    |
-| -------------- | ------------------------- | ------------------------------------------- |
-| `pgdata`       | PostgreSQL data directory | Database files.                             |
-| `uploads`      | `/app/uploads`            | Uploaded images and other persistent files. |
-| `caddy_data`   | `/data` in Caddy          | TLS certificates and Caddy state.           |
-| `caddy_config` | `/config` in Caddy        | Caddy configuration state.                  |
+| Volume         | Mount                     | Contents                                                             |
+| -------------- | ------------------------- | -------------------------------------------------------------------- |
+| `pgdata`       | PostgreSQL data directory | Database files.                                                      |
+| `uploads`      | `/app/uploads`            | Uploaded images and other persistent files.                          |
+| `rembg_models` | `/root/.rembg` in rembg   | Cached background-removal model weights; safe to recreate if needed. |
+| `caddy_data`   | `/data` in Caddy          | TLS certificates and Caddy state.                                    |
+| `caddy_config` | `/config` in Caddy        | Caddy configuration state.                                           |
 
 Back up the database with `pg_dump` and the uploads volume separately. Do not copy a live
 PostgreSQL data directory as your only backup.
@@ -607,7 +721,8 @@ docker compose up -d --build
 
 Use `docker-compose.yml` when developing the image itself. For a published release, prefer
 `docker-compose.ghcr.yml` so you run the verified image rather than a local rebuild. The source
-Compose file publishes `APP_PORT` on the host; put it behind a firewall or trusted proxy.
+Compose file publishes `APP_PORT` on the host; put it behind a firewall or trusted proxy. Add
+`--profile image-tools` to either command to include optional background removal.
 
 ## Development
 
@@ -804,6 +919,7 @@ It stands on a lot of open-source work, including:
 - [Arctic](https://arcticjs.dev/), [Argon2](https://github.com/ranisalt/node-argon2), and
   [Zod](https://zod.dev/)
 - [Nodemailer](https://nodemailer.com/) and [Lucide](https://lucide.dev/)
+- [rembg](https://github.com/danielgatis/rembg) for optional self-hosted background removal
 - [Crawl4AI](https://crawl4ai.com/) for optional self-hosted or Cloud page crawling
 - [Vitest](https://vitest.dev/) and [Playwright](https://playwright.dev/)
 - [GitHub Actions](https://github.com/features/actions) and

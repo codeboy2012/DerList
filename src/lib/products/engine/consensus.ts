@@ -16,8 +16,15 @@ import type { ConsensusResult, PriceCandidateInfo, VotableResult } from './types
  */
 export function buildConsensus(results: VotableResult[]): ConsensusResult {
   const defaultResult: ConsensusResult = {
-    price: null, currency: null, title: null, image: null, brand: null,
-    overallConfidence: 0, priceSource: 'none', agreement: 0, needsReview: true,
+    price: null,
+    currency: null,
+    title: null,
+    image: null,
+    brand: null,
+    overallConfidence: 0,
+    priceSource: 'none',
+    agreement: 0,
+    needsReview: true,
     priceCandidates: [],
   };
 
@@ -77,19 +84,22 @@ export function buildConsensus(results: VotableResult[]): ConsensusResult {
 
   // ── Smart Confidence Scoring ──
   const maxConf = Math.max(...results.map((r) => r.confidence));
-  const priceConf = priceResults.length > 0 ? Math.max(...priceResults.map((r) => r.confidence)) : 0;
-  
+  const priceConf =
+    priceResults.length > 0 ? Math.max(...priceResults.map((r) => r.confidence)) : 0;
+
   let baseConfidence = Math.round(maxConf * 0.35 + priceConf * 0.35 + agreement * 100 * 0.3);
-  
+
   // Boost: multiple extractors agree
   if (priceResults.length >= 3 && agreement >= 0.8) baseConfidence += 5;
   // Boost: retailer-specific parser found price
   if (priceResults.some((r) => r.source.includes('parser'))) baseConfidence += 3;
-  
+
   // Reduce: possible financing/coupon noise
-  const hasSuspiciousLowPrice = priceResults.some((r) => r.price != null && r.price < 10 && r.confidence < 50);
+  const hasSuspiciousLowPrice = priceResults.some(
+    (r) => r.price != null && r.price < 10 && r.confidence < 50
+  );
   if (hasSuspiciousLowPrice) baseConfidence -= 5;
-  
+
   // Reduce: wide price disagreement (prices differ by >50%)
   if (priceResults.length >= 2) {
     const allPrices = priceResults.map((r) => r.price!);
@@ -97,7 +107,7 @@ export function buildConsensus(results: VotableResult[]): ConsensusResult {
     const minP = Math.min(...allPrices);
     if (maxP > 0 && (maxP - minP) / maxP > 0.5) baseConfidence -= 10;
   }
-  
+
   const overallConfidence = Math.min(Math.max(baseConfidence, 0), 100);
 
   const needsReview = overallConfidence < 60 || (priceResults.length > 1 && agreement < 0.5);

@@ -13,12 +13,12 @@ import { prisma } from '@/lib/prisma';
 import { ProviderManager } from '@/lib/providers';
 import type { Message } from '@/lib/providers/types';
 import {
-  type AIPermissions,
-  type ToolResult,
-  TOOL_DEFINITIONS,
   executeTool,
   parseToolCalls,
   stripToolCalls,
+  TOOL_DEFINITIONS,
+  type AIPermissions,
+  type ToolResult,
 } from './assistant-tools';
 import { ProductService, type ProductDraft } from './product';
 
@@ -104,7 +104,7 @@ export class AssistantService {
     const permissions = await this.getUserPermissions(userId);
 
     // Get AI provider
-    const aiProvider = await this.providers.getAIProvider(userId);
+    const aiProvider = await this.providers.getAIProvider(userId, { feature: 'aiChat' });
 
     if (!aiProvider) {
       const reply = 'No AI provider configured. Add one in Settings → Providers.';
@@ -168,7 +168,10 @@ export class AssistantService {
           .join('\n');
 
         messages.push({ role: 'assistant', content: aiReply });
-        messages.push({ role: 'user', content: `[TOOL RESULTS]\n${toolResultMessage}\n[/TOOL RESULTS]\n\nBriefly summarize what happened to the user. Do not use action blocks.` });
+        messages.push({
+          role: 'user',
+          content: `[TOOL RESULTS]\n${toolResultMessage}\n[/TOOL RESULTS]\n\nBriefly summarize what happened to the user. Do not use action blocks.`,
+        });
 
         // Get follow-up response with enough tokens for thinking + output
         response = await aiProvider.chat(messages, { maxTokens: 4000, temperature: 0.7 });
@@ -187,18 +190,16 @@ export class AssistantService {
       try {
         const searchResults = await this.products.search(message, userId);
         if (searchResults.external.length > 0) {
-          products = searchResults.external.slice(0, 5).map(
-            (r): ProductDraft => ({
-              title: r.title,
-              url: r.url,
-              currentPrice: r.price ?? undefined,
-              currency: r.currency,
-              image: r.image ?? undefined,
-              retailer: r.retailer ?? undefined,
-              source: 'search',
-              confidence: 75,
-            })
-          );
+          products = searchResults.external.slice(0, 5).map((r): ProductDraft => ({
+            title: r.title,
+            url: r.url,
+            currentPrice: r.price ?? undefined,
+            currency: r.currency,
+            image: r.image ?? undefined,
+            retailer: r.retailer ?? undefined,
+            source: 'search',
+            confidence: 75,
+          }));
         }
       } catch {
         // Search failed — still return the AI response
@@ -253,9 +254,22 @@ export class AssistantService {
   private isProductQuery(message: string): boolean {
     const lower = message.toLowerCase();
     const patterns = [
-      'find', 'search', 'look for', 'recommend', 'suggest',
-      'best', 'cheapest', 'buy', 'price', 'compare',
-      'monitor', 'gpu', 'cpu', 'laptop', 'keyboard', 'headphone',
+      'find',
+      'search',
+      'look for',
+      'recommend',
+      'suggest',
+      'best',
+      'cheapest',
+      'buy',
+      'price',
+      'compare',
+      'monitor',
+      'gpu',
+      'cpu',
+      'laptop',
+      'keyboard',
+      'headphone',
     ];
     return patterns.some((p) => lower.includes(p));
   }

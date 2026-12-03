@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Key, Link2, Monitor } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { isGitHubEnabled, isGoogleEnabled } from '@/lib/auth/oauth';
@@ -10,7 +11,8 @@ import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
 import { GithubIcon } from '@/components/ui/brand-icons';
 import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import { disconnectOAuthAction } from '../actions';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { DataPrivacyCard } from './DataPrivacyCard';
@@ -63,7 +65,7 @@ export default async function AccountSettingsPage({ searchParams }: AccountPageP
   if (!account) return null;
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {/* Success/Error messages from OAuth linking and verification */}
       {params.success === 'provider_linked' && (
         <div className="border-success/30 bg-success/5 text-success rounded-lg border px-4 py-3 text-sm">
@@ -89,7 +91,7 @@ export default async function AccountSettingsPage({ searchParams }: AccountPageP
       />
 
       {/* Connected Accounts */}
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Link2 className="text-accent h-4 w-4" aria-hidden />
@@ -130,20 +132,20 @@ export default async function AccountSettingsPage({ searchParams }: AccountPageP
 
             {/* Link buttons for unlinked providers */}
             {githubEnabled && !oauthAccounts.some((a) => a.provider === 'github') && (
-              <a
+              <Link
                 href="/auth/github"
                 className="border-border text-muted-foreground hover:border-border/80 hover:text-foreground flex items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors"
               >
                 <GithubIcon className="h-4 w-4" /> Link GitHub
-              </a>
+              </Link>
             )}
             {googleEnabled && !oauthAccounts.some((a) => a.provider === 'google') && (
-              <a
+              <Link
                 href="/auth/google"
                 className="border-border text-muted-foreground hover:border-border/80 hover:text-foreground flex items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors"
               >
                 <Link2 className="h-4 w-4" /> Link Google
-              </a>
+              </Link>
             )}
 
             {oauthAccounts.length === 0 && !githubEnabled && !googleEnabled && (
@@ -151,10 +153,10 @@ export default async function AccountSettingsPage({ searchParams }: AccountPageP
             )}
           </div>
         </CardContent>
-      </Card>
+      </GlassPanel>
 
       {/* Change Password */}
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Key className="text-accent h-4 w-4" aria-hidden />
@@ -164,10 +166,10 @@ export default async function AccountSettingsPage({ searchParams }: AccountPageP
         <CardContent>
           <ChangePasswordForm hasPassword={accountHasPassword} />
         </CardContent>
-      </Card>
+      </GlassPanel>
 
       {/* Active Sessions */}
-      <Card>
+      <GlassPanel>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Monitor className="text-accent h-4 w-4" aria-hidden />
@@ -202,7 +204,7 @@ export default async function AccountSettingsPage({ searchParams }: AccountPageP
             </div>
           )}
         </CardContent>
-      </Card>
+      </GlassPanel>
 
       <DataPrivacyCard hasPassword={accountHasPassword} />
     </div>

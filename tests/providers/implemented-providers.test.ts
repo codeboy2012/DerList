@@ -11,6 +11,32 @@ describe('provider capability registry', () => {
     expect(isProviderImplemented('price', 'keepa')).toBe(true);
   });
 
+  it('implements and labels the open-source self-hosted presets', () => {
+    const openSourceIds = [
+      'ollama',
+      'vllm',
+      'sglang',
+      'llamacpp',
+      'localai',
+      'litellm',
+      'jan',
+      'llamafile',
+      'xinference',
+    ];
+
+    for (const id of openSourceIds) {
+      expect(isProviderImplemented('ai', id), id).toBe(true);
+      const entry = AI_PROVIDERS.find((candidate) => candidate.id === id);
+      expect(entry?.openSource, id).toBe(true);
+      expect(entry?.setupHint, id).toBeTruthy();
+    }
+  });
+
+  it('does not label proprietary local providers as open source', () => {
+    const lmStudio = AI_PROVIDERS.find((entry) => entry.id === 'lmstudio');
+    expect(lmStudio?.openSource).toBeUndefined();
+  });
+
   it('does not advertise catalog entries without a factory implementation', () => {
     // Known catalog entries that have no implementation yet.
     expect(isProviderImplemented('ai', 'cohere')).toBe(false);

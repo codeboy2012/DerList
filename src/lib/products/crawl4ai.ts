@@ -15,6 +15,7 @@
  */
 
 import { assertPublicHost, assertSafeUrl } from '@/lib/security/safe-fetch';
+import { loadCrawlerSettings, resolveCrawlerConnection } from './crawl4ai-settings';
 
 const DEFAULT_TIMEOUT_MS = 45_000;
 const HEALTH_TIMEOUT_MS = 5_000;
@@ -52,10 +53,33 @@ interface Crawl4AIRequestResult {
 }
 
 /**
- * Read operator configuration. Returns null when no crawler is configured, so
- * callers keep the direct-fetch path unchanged.
+ * Read the configured crawler. The instance setting (Settings → Providers)
+ * wins; without one, the CRAWL4AI_* environment variables are used. Returns
+ * null when no crawler is configured, so callers keep the direct-fetch path.
  */
-export function getCrawl4AIConfig(): Crawl4AIConfig | null {
+export async function getCrawl4AIConfig(): Promise<Crawl4AIConfig | null> {
+  const stored = await loadCrawlerSettings().catch(() => null);
+
+  if (stored) {
+    // An incomplete setting disables crawling until the owner fixes it;
+    // falling back to env here would hide the mistake.
+    const connection = resolveCrawlerConnection(stored);
+    if (!connection) return null;
+
+    return { ...connection, timeoutMs: getConfiguredTimeout() };
+  }
+
+  return getEnvCrawl4AIConfig();
+}
+
+/** Per-page timeout shared by both deployments. */
+function getConfiguredTimeout(): number {
+  const timeout = Number.parseInt(process.env.CRAWL4AI_TIMEOUT_MS ?? '', 10);
+  return Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS;
+}
+
+/** Legacy/env configuration. */
+function getEnvCrawl4AIConfig(): Crawl4AIConfig | null {
   const configuredUrl = process.env.CRAWL4AI_URL?.trim();
   if (!configuredUrl) return null;
 
@@ -70,7 +94,6 @@ export function getCrawl4AIConfig(): Crawl4AIConfig | null {
     return null;
   }
 
-  const timeout = Number.parseInt(process.env.CRAWL4AI_TIMEOUT_MS ?? '', 10);
   const apiKey =
     process.env.CRAWL4AI_API_KEY?.trim() || process.env.CRAWL4AI_API_TOKEN?.trim() || undefined;
   const isCloud =
@@ -79,7 +102,7 @@ export function getCrawl4AIConfig(): Crawl4AIConfig | null {
   return {
     baseUrl: `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, ''),
     apiKey,
-    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
+    timeoutMs: getConfiguredTimeout(),
     mode: isCloud ? 'cloud' : 'self-hosted',
   };
 }
@@ -92,7 +115,7 @@ export function getCrawl4AIConfig(): Crawl4AIConfig | null {
  * API key or the configured URL.
  */
 export async function checkCrawl4AIHealth(): Promise<Crawl4AIHealthStatus> {
-  const config = getCrawl4AIConfig();
+  const config = await getCrawl4AIConfig();
 
   if (!config) {
     return {

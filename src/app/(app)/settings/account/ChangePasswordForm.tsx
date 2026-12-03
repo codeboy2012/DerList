@@ -1,8 +1,8 @@
 'use client';
 
 import { useActionState } from 'react';
+import { GlassButton } from '@zakisheriff/liquid-glass';
 import { CheckCircle2, Loader2 } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import type { ActionState } from '../../../(auth)/actions';
 import { changePasswordAction } from '../actions';
@@ -93,10 +93,16 @@ export function ChangePasswordForm({ hasPassword }: { hasPassword: boolean }) {
         )}
       </div>
 
-      <Button type="submit" disabled={pending} className="w-fit gap-2">
-        {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+      <GlassButton
+        type="submit"
+        variant="filled"
+        tint="var(--accent)"
+        disabled={pending}
+        className="w-fit"
+        icon={pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : undefined}
+      >
         {pending ? 'Saving…' : hasPassword ? 'Change Password' : 'Set Password'}
-      </Button>
+      </GlassButton>
     </form>
   );
 }

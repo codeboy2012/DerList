@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { cn } from '@/utils/cn';
 
 interface LogoProps {
@@ -10,32 +11,64 @@ interface LogoProps {
 }
 
 const markSizes = {
-  sm: 'h-6 w-6 text-[11px]',
-  md: 'h-8 w-8 text-sm',
-  lg: 'h-12 w-12 text-xl',
+  sm: 'h-6 w-6',
+  md: 'h-8 w-8',
+  lg: 'h-12 w-12',
+};
+
+const logoHeights = {
+  sm: 'h-6',
+  md: 'h-8',
+  lg: 'h-12',
+};
+
+const logoSizes = {
+  sm: '110px',
+  md: '140px',
+  lg: '210px',
 };
 
 /**
- * DerList wordmark with a compact ember monogram that stays legible on dark
- * surfaces without shipping a raster logo in the header.
+ * BrandMark — the DerList app icon without the wordmark.
+ *
+ * The transparent source is used here so callers can place the mark on their
+ * own surface. The favicon/PWA assets are cut out the same way.
+ */
+export function BrandMark({ className }: { className?: string }) {
+  return (
+    <Image
+      src="/brand/derlist-mark.webp"
+      alt=""
+      width={512}
+      height={512}
+      sizes="64px"
+      loading="eager"
+      unoptimized
+      className={cn('h-full w-auto', className)}
+    />
+  );
+}
+
+/**
+ * DerList lockup with the new gradient wordmark.
  */
 export function Logo({ size = 'md', className, showText = true }: LogoProps) {
+  if (!showText) {
+    return <LogoIcon size={size} className={className} />;
+  }
+
   return (
-    <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <span
-        aria-hidden
-        className={cn(
-          'bg-accent text-accent-foreground flex shrink-0 items-center justify-center rounded-md font-bold tracking-[-0.04em]',
-          markSizes[size]
-        )}
-      >
-        D
-      </span>
-      {showText && (
-        <span className="text-foreground text-[17px] leading-none font-semibold tracking-[-0.02em]">
-          DerList
-        </span>
-      )}
+    <span className={cn('inline-flex items-center', className)}>
+      <Image
+        src="/brand/derlist-lockup.webp"
+        alt="DerList"
+        width={1600}
+        height={382}
+        sizes={logoSizes[size]}
+        loading="eager"
+        unoptimized
+        className={cn('w-auto', logoHeights[size])}
+      />
     </span>
   );
 }
@@ -49,12 +82,21 @@ export function LogoIcon({ size = 'md', className }: Omit<LogoProps, 'showText'>
       role="img"
       aria-label="DerList"
       className={cn(
-        'bg-accent text-accent-foreground flex items-center justify-center rounded-md font-bold tracking-[-0.04em]',
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-lg',
         markSizes[size],
         className
       )}
     >
-      D
+      <Image
+        src="/icons/icon-192.png"
+        alt=""
+        width={192}
+        height={192}
+        sizes="64px"
+        loading="eager"
+        unoptimized
+        className="h-full w-full object-contain"
+      />
     </span>
   );
 }

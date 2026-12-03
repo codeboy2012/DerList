@@ -48,6 +48,9 @@ services:
       DATABASE_URL: 'postgresql://${POSTGRES_USER:-derlist}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-derlist}'
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       NODE_ENV: production
+      IMAGE_REMOVAL_URL: ${IMAGE_REMOVAL_URL:-}
+      IMAGE_REMOVAL_MODEL: ${IMAGE_REMOVAL_MODEL:-u2net}
+      IMAGE_REMOVAL_TIMEOUT_MS: ${IMAGE_REMOVAL_TIMEOUT_MS:-20000}
       CRAWL4AI_URL: ${CRAWL4AI_URL:-}
       CRAWL4AI_API_KEY: ${CRAWL4AI_API_KEY:-}
       CRAWL4AI_TIMEOUT_MS: ${CRAWL4AI_TIMEOUT_MS:-45000}
@@ -72,9 +75,33 @@ services:
     networks:
       - derlist
 
+  # ── Background removal (optional) ──
+  # Enable with:
+  #   IMAGE_REMOVAL_URL=http://rembg:7000 docker compose -f docker-compose.ghcr.yml --profile image-tools up -d
+  # The app simply keeps original images when this service is not running.
+  # DerList requests u2net explicitly; rembg's default model (bria-rmbg) has
+  # non-commercial license terms. Models are cached in the rembg_models volume.
+  rembg:
+    image: danielgatis/rembg:latest
+    restart: unless-stopped
+    profiles:
+      - image-tools
+    entrypoint: ['sh', '-c']
+    command:
+      - |
+        rembg d "$$IMAGE_REMOVAL_MODEL" || true
+        exec rembg s --host 0.0.0.0 --port 7000 --no-ui --log_level info
+    environment:
+      REMBG_HOME: /root/.rembg
+      IMAGE_REMOVAL_MODEL: ${IMAGE_REMOVAL_MODEL:-u2net}
+    volumes:
+      - rembg_models:/root/.rembg
+    networks:
+      - derlist
+
   # ── Crawl4AI page crawler (optional) ──
   # Enable with:
-  #   CRAWL4AI_URL=http://crawl4ai:11235 docker compose --profile web-tools up
+  #   CRAWL4AI_URL=http://crawl4ai:11235 docker compose -f docker-compose.ghcr.yml --profile web-tools up -d
   # Crawl4AI 0.9+ requires CRAWL4AI_API_TOKEN inside the container; DerList
   # passes its CRAWL4AI_API_KEY to the service. Without a token the server
   # binds to loopback inside the container and DerList falls back to direct
@@ -145,6 +172,7 @@ services:
 volumes:
   pgdata:
   uploads:
+  rembg_models:
   caddy_data:
   caddy_config:
 

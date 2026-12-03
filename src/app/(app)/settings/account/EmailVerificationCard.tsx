@@ -1,10 +1,11 @@
 'use client';
 
 import { useActionState } from 'react';
+import { GlassButton } from '@zakisheriff/liquid-glass';
 import { CheckCircle2, Loader2, MailCheck, MailWarning } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import type { ActionState } from '../../../(auth)/actions';
 import { resendVerificationAction } from '../actions';
 
@@ -26,7 +27,7 @@ export function EmailVerificationCard({
   const [state, formAction, pending] = useActionState(resendVerificationAction, initialState);
 
   return (
-    <Card>
+    <GlassPanel>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <MailCheck className="text-accent h-4 w-4" aria-hidden />
@@ -73,16 +74,17 @@ export function EmailVerificationCard({
             )}
 
             <form action={formAction}>
-              <Button
+              <GlassButton
                 type="submit"
-                variant="secondary"
+                variant="clear"
                 size="sm"
                 disabled={pending}
-                className="gap-2"
+                icon={
+                  pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : undefined
+                }
               >
-                {pending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
                 {pending ? 'Sending…' : 'Resend verification email'}
-              </Button>
+              </GlassButton>
             </form>
           </div>
         )}
@@ -94,6 +96,6 @@ export function EmailVerificationCard({
           </p>
         )}
       </CardContent>
-    </Card>
+    </GlassPanel>
   );
 }

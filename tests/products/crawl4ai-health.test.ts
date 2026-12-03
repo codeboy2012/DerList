@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkCrawl4AIHealth } from '@/lib/products/crawl4ai';
 
+// Crawler settings live in the database; these tests cover the env/direct path.
+vi.mock('@/lib/products/crawl4ai-settings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/products/crawl4ai-settings')>()),
+  loadCrawlerSettings: vi.fn().mockResolvedValue(null),
+}));
+
 const ENV_KEYS = [
   'CRAWL4AI_URL',
   'CRAWL4AI_API_KEY',

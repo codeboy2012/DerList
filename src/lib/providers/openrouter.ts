@@ -21,10 +21,10 @@ const DEFAULT_MAX_TOKENS = 1024;
 /** Fallback free models if the primary fails */
 const FREE_FALLBACKS = [
   'openrouter/free',
-  'meta-llama/llama-4-maverick:free',
-  'google/gemma-3-27b-it:free',
-  'mistralai/mistral-small-3.1-24b-instruct:free',
-  'qwen/qwen3-235b-a22b:free',
+  'nvidia/nemotron-3-ultra-550b-a55b:free',
+  'google/gemma-4-31b-it:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'recursive/flint-v1.0:free',
 ];
 
 /** Errors where we should retry with a different model */
@@ -53,6 +53,14 @@ interface OpenRouterConfig {
   apiKey: string;
   model?: string | null;
   baseUrl?: string;
+  /** Override the retry list. Non-OpenRouter providers must pass an empty list. */
+  fallbackModels?: string[];
+  providerName?: string;
+  apiKeyHeader?: string;
+  apiKeyPrefix?: string;
+  supportsTemperature?: boolean;
+  maxTokensParameter?: 'max_tokens' | 'max_completion_tokens';
+  organization?: string;
 }
 
 export class OpenRouterProvider implements AIProvider {
@@ -62,12 +70,26 @@ export class OpenRouterProvider implements AIProvider {
   private readonly apiKey: string;
   private readonly model: string;
   private readonly baseUrl: string;
+  private readonly fallbackModels: string[];
+  private readonly providerName: string;
+  private readonly apiKeyHeader: string;
+  private readonly apiKeyPrefix: string;
+  private readonly supportsTemperature: boolean;
+  private readonly maxTokensParameter: 'max_tokens' | 'max_completion_tokens';
+  private readonly organization?: string;
 
   constructor(config: OpenRouterConfig) {
     this.apiKey = config.apiKey;
     // Empty/null → FREE router (not 'auto' which may route to paid)
     this.model = config.model?.trim() || FREE_ROUTER;
     this.baseUrl = config.baseUrl ?? OPENROUTER_API_URL;
+    this.fallbackModels = config.fallbackModels ?? FREE_FALLBACKS;
+    this.providerName = config.providerName ?? 'OpenRouter';
+    this.apiKeyHeader = config.apiKeyHeader ?? 'Authorization';
+    this.apiKeyPrefix = config.apiKeyPrefix ?? 'Bearer ';
+    this.supportsTemperature = config.supportsTemperature ?? true;
+    this.maxTokensParameter = config.maxTokensParameter ?? 'max_tokens';
+    this.organization = config.organization;
   }
 
   isAvailable(): boolean {
@@ -81,7 +103,7 @@ export class OpenRouterProvider implements AIProvider {
 
     // Build retry list: requested model first, then free fallbacks
     const modelsToTry = [requestedModel];
-    for (const fb of FREE_FALLBACKS) {
+    for (const fb of this.fallbackModels) {
       if (!modelsToTry.includes(fb)) modelsToTry.push(fb);
     }
 
@@ -98,7 +120,7 @@ export class OpenRouterProvider implements AIProvider {
 
       if (process.env.NODE_ENV === 'development') {
         console.log(
-          `[OpenRouter] Attempt ${attempt} | Requested: ${requestedModel} | Sending: ${model} | Fallback: ${isFallback}`
+          `[${this.providerName}] Attempt ${attempt} | Requested: ${requestedModel} | Sending: ${model} | Fallback: ${isFallback}`
         );
       }
 
@@ -109,12 +131,14 @@ export class OpenRouterProvider implements AIProvider {
           maxTokens,
           temperature,
           options?.json,
-          options?.signal
+          options?.signal,
+          this.supportsTemperature,
+          this.maxTokensParameter
         );
 
         if (process.env.NODE_ENV === 'development') {
           console.log(
-            `[OpenRouter] Success | Sent: ${model} | Actual: ${result.model} | Tokens: ${result.tokensUsed ?? '?'}`
+            `[${this.providerName}] Success | Sent: ${model} | Actual: ${result.model} | Tokens: ${result.tokensUsed ?? '?'}`
           );
         }
 
@@ -132,7 +156,7 @@ export class OpenRouterProvider implements AIProvider {
         // 402 billing error — retry with free models
         if (isBillingError(status, msg)) {
           if (process.env.NODE_ENV === 'development') {
-            console.log(`[OpenRouter] 402 billing error on model: ${model} — retrying free models`);
+            console.log(`[${this.providerName}] 402 billing error on model: ${model} — retrying`);
           }
           lastError = error instanceof Error ? error : new Error(msg);
           continue; // Try next (free) model
@@ -161,7 +185,7 @@ export class OpenRouterProvider implements AIProvider {
     }
 
     // All models failed
-    throw lastError ?? new Error('All OpenRouter models unavailable');
+    throw lastError ?? new Error(`All ${this.providerName} models unavailable`);
   }
 
   private async makeRequest(
@@ -170,14 +194,20 @@ export class OpenRouterProvider implements AIProvider {
     maxTokens: number,
     temperature: number,
     json?: boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    supportsTemperature = true,
+    maxTokensParameter: 'max_tokens' | 'max_completion_tokens' = 'max_tokens'
   ): Promise<AIResponse> {
     const body: Record<string, unknown> = {
       model,
       messages,
-      max_tokens: maxTokens,
-      temperature,
+      [maxTokensParameter]: maxTokens,
     };
+
+    // GPT-6.2 and other current reasoning models reject sampling parameters.
+    if (supportsTemperature) {
+      body.temperature = temperature;
+    }
 
     if (json) {
       body.response_format = { type: 'json_object' };
@@ -191,21 +221,31 @@ export class OpenRouterProvider implements AIProvider {
       }
     }
 
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      [this.apiKeyHeader]: `${this.apiKeyPrefix}${this.apiKey}`,
+    };
+
+    if (this.organization) {
+      headers['OpenAI-Organization'] = this.organization;
+    }
+
+    // Attribution headers are only meaningful for the OpenRouter gateway.
+    if (this.baseUrl.includes('openrouter.ai')) {
+      headers['HTTP-Referer'] = 'https://derlist.app';
+      headers['X-Title'] = 'DerList';
+    }
+
     const response = await fetch(this.baseUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.apiKey}`,
-        'HTTP-Referer': 'https://derlist.app',
-        'X-Title': 'DerList',
-      },
+      headers,
       body: JSON.stringify(body),
       signal,
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      throw new Error(`OpenRouter API error (${response.status}): ${errorText}`);
+      throw new Error(`${this.providerName} API error (${response.status}): ${errorText}`);
     }
 
     const data = await response.json();
@@ -238,5 +278,16 @@ export function createOpenRouterProvider(
     apiKey,
     model: (config.model as string) || null,
     baseUrl: (config.baseUrl as string) ?? undefined,
+    fallbackModels: Array.isArray(config.fallbackModels)
+      ? (config.fallbackModels as string[])
+      : undefined,
+    providerName: (config.providerName as string) || undefined,
+    apiKeyHeader: (config.apiKeyHeader as string) || undefined,
+    apiKeyPrefix: (config.apiKeyPrefix as string) ?? undefined,
+    supportsTemperature:
+      typeof config.supportsTemperature === 'boolean' ? config.supportsTemperature : undefined,
+    maxTokensParameter:
+      config.maxTokensParameter === 'max_completion_tokens' ? 'max_completion_tokens' : undefined,
+    organization: (config.organization as string) || undefined,
   });
 }

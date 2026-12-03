@@ -7,7 +7,7 @@ import {
   List,
   Package,
   Plus,
-  Search,
+  Settings,
   ShoppingCart,
   TrendingDown,
 } from 'lucide-react';
@@ -137,7 +137,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
 
   if (isEmpty) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6 lg:justify-center">
         <div className="flex flex-col gap-1">
           <h1 className="text-foreground text-4xl leading-none tracking-tight">
             Welcome, {user.displayName.split(' ')[0]}
@@ -224,7 +224,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-8">
       {/* Greeting */}
       <div className="flex flex-col gap-1">
         <h1 className="text-foreground text-4xl leading-none tracking-tight">
@@ -271,8 +271,8 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
           </Link>
         </Button>
         <Button asChild size="sm" variant="outline" className="gap-2">
-          <Link href="/settings/profile">
-            <Search className="h-3.5 w-3.5" /> Settings
+          <Link href="/settings">
+            <Settings className="h-3.5 w-3.5" /> Settings
           </Link>
         </Button>
       </div>
@@ -335,7 +335,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
       )}
 
       {/* Main grid */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         {/* Recent wishlists */}
         <Card className="min-w-0">
           <CardHeader className="flex-row items-center justify-between pb-3">

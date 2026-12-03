@@ -5,15 +5,15 @@
  * This is the core of the Product Intelligence Engine.
  */
 
-import type { ExtractionResult, PipelineInput, PipelineResult, VotableResult } from './types';
-import { buildConsensus } from './consensus';
-import { getParserForDomain } from '../parsers';
 import {
-  extractFromJsonLd,
-  extractFromOpenGraph,
-  extractFromMicrodata,
   extractFromHtmlHeuristic,
+  extractFromJsonLd,
+  extractFromMicrodata,
+  extractFromOpenGraph,
 } from '../extractors';
+import { getParserForDomain } from '../parsers';
+import { buildConsensus } from './consensus';
+import type { ExtractionResult, PipelineInput, PipelineResult, VotableResult } from './types';
 
 /**
  * Run the full extraction pipeline on a product page.

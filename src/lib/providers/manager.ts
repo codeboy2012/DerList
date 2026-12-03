@@ -12,6 +12,7 @@ import { createGoogleGeminiProvider } from './google-gemini';
 import { createGoogleVertexProvider } from './google-vertex';
 import { createGoogleVertexDerListProvider } from './google-vertex-derlist';
 import { createKeepaProvider } from './keepa';
+import { getProviderDefaultModel, resolveProviderModel, type AIFeature } from './models';
 import { createOpenRouterProvider } from './openrouter';
 import { createBraveSearchProvider } from './search/brave';
 import { createSerpApiProvider } from './serpapi';
@@ -31,13 +32,26 @@ function createProviderFromConfig(
     // ── AI Providers ──
 
     case 'openrouter':
-      return createOpenRouterProvider(config.config);
-
-    case 'openai':
-      // OpenAI is OpenAI-compatible — use OpenRouter provider with OpenAI base URL
       return createOpenRouterProvider({
         ...config.config,
-        baseUrl: (config.config.baseUrl as string) || 'https://api.openai.com/v1/chat/completions',
+        baseUrl: normalizeChatCompletionsUrl(
+          (config.config.baseUrl as string) || 'https://openrouter.ai/api/v1'
+        ),
+      });
+
+    case 'openai':
+      // OpenAI is OpenAI-compatible — use the shared chat adapter with current defaults.
+      return createOpenRouterProvider({
+        apiKey: config.config.apiKey as string,
+        model: getConfiguredModel(config.providerId, config.config),
+        baseUrl: normalizeChatCompletionsUrl(
+          (config.config.baseUrl as string) || 'https://api.openai.com/v1'
+        ),
+        fallbackModels: [],
+        providerName: 'OpenAI',
+        supportsTemperature: false,
+        maxTokensParameter: 'max_completion_tokens',
+        organization: (config.config.organization as string) || undefined,
       });
 
     case 'anthropic':
@@ -63,26 +77,53 @@ function createProviderFromConfig(
       // These providers use OpenAI-compatible chat/completions API
       return createOpenRouterProvider({
         apiKey: config.config.apiKey as string,
-        model: config.config.model as string,
-        baseUrl: getOpenAICompatibleBaseUrl(config.providerId, config.config),
+        model: getConfiguredModel(config.providerId, config.config),
+        baseUrl: normalizeChatCompletionsUrl(
+          getOpenAICompatibleBaseUrl(config.providerId, config.config)
+        ),
+        fallbackModels: [],
+        providerName: PROVIDER_LABELS[config.providerId] ?? 'AI provider',
       });
 
     case 'ollama':
+    case 'vllm':
+    case 'sglang':
+    case 'llamacpp':
+    case 'localai':
+    case 'litellm':
+    case 'jan':
+    case 'llamafile':
+    case 'xinference':
     case 'lmstudio':
-      // Local providers — OpenAI-compatible with custom base URL, no API key required
+      // Self-hosted providers — OpenAI-compatible with a custom base URL.
+      // API keys are optional for most; LiteLLM requires a virtual/master key.
       return createOpenRouterProvider({
         apiKey: (config.config.apiKey as string) || 'not-needed',
-        model: config.config.model as string,
-        baseUrl: getLocalProviderUrl(config.providerId, config.config),
+        model: getConfiguredModel(config.providerId, config.config),
+        baseUrl: normalizeChatCompletionsUrl(
+          getSelfHostedProviderUrl(config.providerId, config.config)
+        ),
+        fallbackModels: [],
+        providerName: PROVIDER_LABELS[config.providerId] ?? 'Self-hosted AI provider',
       });
 
-    case 'azure-openai':
-      // Azure uses OpenAI-compatible format with a specific endpoint
+    case 'azure-openai': {
+      // Azure's v1 API is OpenAI-compatible and no longer needs a dated api-version.
+      const baseUrl = ((config.config.baseUrl as string) || '').trim().replace(/\/+$/, '');
+      const endpoint = baseUrl.endsWith('/openai/v1') ? baseUrl : `${baseUrl}/openai/v1`;
+
       return createOpenRouterProvider({
         apiKey: config.config.apiKey as string,
-        model: config.config.model as string,
-        baseUrl: `${config.config.baseUrl}/openai/deployments/${config.config.model || 'gpt-4o'}/chat/completions?api-version=2024-02-01`,
+        model: getConfiguredModel(config.providerId, config.config),
+        baseUrl: `${endpoint}/chat/completions`,
+        apiKeyHeader: 'api-key',
+        apiKeyPrefix: '',
+        fallbackModels: [],
+        providerName: 'Azure OpenAI',
+        supportsTemperature: false,
+        maxTokensParameter: 'max_completion_tokens',
       });
+    }
 
     // ── Search Providers ──
 
@@ -100,6 +141,41 @@ function createProviderFromConfig(
     default:
       return null;
   }
+}
+
+const PROVIDER_LABELS: Record<string, string> = {
+  xai: 'xAI',
+  mistral: 'Mistral AI',
+  deepseek: 'DeepSeek',
+  groq: 'Groq',
+  cerebras: 'Cerebras',
+  together: 'Together AI',
+  fireworks: 'Fireworks AI',
+  perplexity: 'Perplexity',
+  ollama: 'Ollama',
+  vllm: 'vLLM',
+  sglang: 'SGLang',
+  llamacpp: 'llama.cpp',
+  localai: 'LocalAI',
+  litellm: 'LiteLLM',
+  jan: 'Jan',
+  llamafile: 'llamafile',
+  xinference: 'Xinference',
+  lmstudio: 'LM Studio',
+};
+
+/**
+ * Accept either a base URL or a full chat-completions URL in provider settings.
+ */
+function normalizeChatCompletionsUrl(value: string): string {
+  const url = value.trim().replace(/\/+$/, '');
+  return /\/(chat\/completions|responses)$/.test(url) ? url : `${url}/chat/completions`;
+}
+
+function getConfiguredModel(providerId: string, config: Record<string, unknown>): string {
+  const configured = config.model;
+  if (typeof configured === 'string' && configured.trim()) return configured.trim();
+  return getProviderDefaultModel(providerId);
 }
 
 /**
@@ -126,15 +202,23 @@ function getOpenAICompatibleBaseUrl(providerId: string, config: Record<string, u
 }
 
 /**
- * Get the base URL for local inference providers.
+ * Get the base URL for self-hosted inference providers.
  */
-function getLocalProviderUrl(providerId: string, config: Record<string, unknown>): string {
+function getSelfHostedProviderUrl(providerId: string, config: Record<string, unknown>): string {
   if (config.baseUrl && typeof config.baseUrl === 'string') {
     return config.baseUrl;
   }
 
   const defaults: Record<string, string> = {
     ollama: 'http://localhost:11434/v1/chat/completions',
+    vllm: 'http://localhost:8000/v1/chat/completions',
+    sglang: 'http://localhost:30000/v1/chat/completions',
+    llamacpp: 'http://127.0.0.1:9931/v1/chat/completions',
+    localai: 'http://localhost:8080/v1/chat/completions',
+    litellm: 'http://localhost:4000/v1/chat/completions',
+    jan: 'http://127.0.0.1:1337/v1/chat/completions',
+    llamafile: 'http://127.0.0.1:8080/v1/chat/completions',
+    xinference: 'http://127.0.0.1:9997/v1/chat/completions',
     lmstudio: 'http://localhost:1234/v1/chat/completions',
   };
 
@@ -145,16 +229,32 @@ function getLocalProviderUrl(providerId: string, config: Record<string, unknown>
 // Provider Manager
 // ─────────────────────────────────────────────────────────────────────────────
 
+export interface AIProviderOptions {
+  /** Feature the request is for, used to pick a task-appropriate model. */
+  feature?: AIFeature;
+}
+
+/** Apply the resolved (manual → task tier → default) model to a stored config. */
+function withResolvedModel(config: ProviderConfig, feature?: AIFeature): ProviderConfig {
+  const model = resolveProviderModel(config.providerId, config.config.model, feature);
+  if (!model) return config;
+  return { ...config, config: { ...config.config, model } };
+}
+
 export class ProviderManager {
   /**
    * Get all available AI providers for a user, ordered by priority.
    */
-  async getAIProviders(userId: string): Promise<AIProvider[]> {
+  async getAIProviders(userId: string, options?: AIProviderOptions): Promise<AIProvider[]> {
     const configs = await ProviderRepository.listByCategory(userId, 'AI');
     const providers: AIProvider[] = [];
 
     for (const config of configs) {
-      const provider = createProviderFromConfig(config);
+      // A provider that definitively failed its last test (invalid key, no
+      // credits, missing model) is skipped until it is fixed and re-tested.
+      // Transient failures (timeouts, rate limits) stay UNKNOWN and eligible.
+      if (config.lastStatus === 'UNHEALTHY') continue;
+      const provider = createProviderFromConfig(withResolvedModel(config, options?.feature));
       if (provider && 'chat' in provider && provider.isAvailable()) {
         providers.push(provider as AIProvider);
       }
@@ -167,8 +267,8 @@ export class ProviderManager {
    * Get the best available AI provider for a user.
    * Returns null if no AI provider is configured.
    */
-  async getAIProvider(userId: string): Promise<AIProvider | null> {
-    const providers = await this.getAIProviders(userId);
+  async getAIProvider(userId: string, options?: AIProviderOptions): Promise<AIProvider | null> {
+    const providers = await this.getAIProviders(userId, options);
     return providers[0] ?? null;
   }
 
@@ -183,7 +283,7 @@ export class ProviderManager {
   ): Promise<AIProvider | SearchProvider | PriceProvider | null> {
     const config = await ProviderRepository.findById(id, userId);
     if (!config) return null;
-    return createProviderFromConfig(config);
+    return createProviderFromConfig(withResolvedModel(config));
   }
 
   /**
@@ -242,12 +342,18 @@ export class ProviderManager {
    */
   async withAIFailover<T>(
     userId: string,
-    operation: (provider: AIProvider) => Promise<T>
+    operation: (provider: AIProvider) => Promise<T>,
+    options?: AIProviderOptions
   ): Promise<T> {
-    const providers = await this.getAIProviders(userId);
+    const providers = await this.getAIProviders(userId, options);
 
     if (providers.length === 0) {
-      throw new Error('No AI provider configured. Add one in Settings → Providers.');
+      const configured = await ProviderRepository.listByCategory(userId, 'AI');
+      throw new Error(
+        configured.length > 0
+          ? 'Every configured AI provider failed its last test. Fix or re-test one in Settings → Providers.'
+          : 'No AI provider configured. Add one in Settings → Providers.'
+      );
     }
 
     let lastError: Error | null = null;

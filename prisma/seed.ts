@@ -28,6 +28,14 @@ async function main() {
     return;
   }
 
+  // There is exactly one owner. Registration or an Admin → Users transfer may
+  // already have taken the role, so never create a second owner.
+  const owners = await prisma.user.count({ where: { role: Role.OWNER } });
+  if (owners > 0) {
+    console.log('✅ An owner already exists — skipping seed.');
+    return;
+  }
+
   // Check if any user with this email or username already exists
   const existing = await prisma.user.findFirst({
     where: {

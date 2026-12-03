@@ -16,7 +16,7 @@
 import type { AIOptions, AIProvider, AIResponse, Message } from './types';
 
 const DEFAULT_REGION = 'us-central1';
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-4-hydrogen';
 
 interface VertexConfig {
   projectId: string;
@@ -53,7 +53,10 @@ function toGeminiMessages(messages: Message[]): {
  * Obtain an access token from service account credentials.
  * Uses the JWT grant flow (no external library needed).
  */
-async function getAccessTokenFromServiceAccount(saJson: string): Promise<string> {
+async function getAccessTokenFromServiceAccount(
+  saJson: string,
+  signal?: AbortSignal
+): Promise<string> {
   const sa = JSON.parse(saJson);
   const now = Math.floor(Date.now() / 1000);
   const expiry = now + 3600;
@@ -84,6 +87,7 @@ async function getAccessTokenFromServiceAccount(saJson: string): Promise<string>
       grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
       assertion: jwt,
     }),
+    signal,
   });
 
   if (!tokenResp.ok) {
@@ -213,7 +217,10 @@ export class GoogleVertexProvider implements AIProvider {
       url = `${baseUrl}?key=${this.apiKey}`;
     } else if (this.serviceAccountJson) {
       // Service account auth — get OAuth2 bearer token
-      const token = await getAccessTokenFromServiceAccount(this.serviceAccountJson);
+      const token = await getAccessTokenFromServiceAccount(
+        this.serviceAccountJson,
+        options?.signal
+      );
       headers['Authorization'] = `Bearer ${token}`;
     } else {
       throw new Error(
@@ -225,6 +232,7 @@ export class GoogleVertexProvider implements AIProvider {
       method: 'POST',
       headers,
       body: JSON.stringify(body),
+      signal: options?.signal,
     });
 
     if (!response.ok) {

@@ -16,6 +16,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchWithCrawl4AI } from '@/lib/products/crawl4ai';
 import { fetchProductPage } from '@/lib/products/fetch';
 
+// Crawler settings live in the database; these tests cover the env/direct path.
+vi.mock('@/lib/products/crawl4ai-settings', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/products/crawl4ai-settings')>()),
+  loadCrawlerSettings: vi.fn().mockResolvedValue(null),
+}));
+
 const safeFetchState = vi.hoisted(() => ({ calls: 0 }));
 
 vi.mock('@/lib/security/safe-fetch', async (importOriginal) => {

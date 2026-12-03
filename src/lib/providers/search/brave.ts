@@ -86,10 +86,12 @@ export class BraveSearchProvider implements SearchProvider {
 
   constructor(config: BraveConfig) {
     this.apiKey = config.apiKey;
-    this.maxResults = config.maxResults ?? 8;
-    this.maxSources = config.maxSources ?? 10;
-    this.enableImages = config.enableImages ?? true;
-    this.enableNews = config.enableNews ?? false;
+    // Settings come from text inputs, so numbers/booleans arrive as strings.
+    // Brave rejects count > 20 and non-standard values with a 422.
+    this.maxResults = toInt(config.maxResults, 8, 1, 20);
+    this.maxSources = toInt(config.maxSources, 10, 1, 20);
+    this.enableImages = toBoolean(config.enableImages, true);
+    this.enableNews = toBoolean(config.enableNews, false);
   }
 
   isAvailable(): boolean {
@@ -104,7 +106,7 @@ export class BraveSearchProvider implements SearchProvider {
    * position when available.
    */
   async search(query: string, options?: SearchOptions): Promise<SearchResult[]> {
-    const limit = Math.max(1, Math.min(options?.maxResults ?? this.maxResults, 20));
+    const limit = toInt(options?.maxResults ?? this.maxResults, this.maxResults, 1, 20);
 
     const [web, images] = await Promise.all([
       this.webSearch(query),
@@ -213,7 +215,8 @@ export class BraveSearchProvider implements SearchProvider {
       q: query,
       count: String(Math.min(this.maxResults, 10)),
       search_lang: 'en',
-      safesearch: 'moderate',
+      // Brave accepts only "off" or "strict"; "moderate" is rejected with a 422.
+      safesearch: 'strict',
     });
 
     const data = await this.request(`/images/search?${params}`);
@@ -302,7 +305,9 @@ export class BraveSearchProvider implements SearchProvider {
     });
 
     if (!response.ok) {
-      throw new Error(`Brave Search API error (${response.status})`);
+      throw new Error(
+        `Brave Search API error (${response.status})${await describeError(response)}`
+      );
     }
 
     return response.json();
@@ -367,9 +372,41 @@ export function createBraveSearchProvider(
   if (!apiKey) return null;
   return new BraveSearchProvider({
     apiKey,
-    maxResults: (config.maxResults as number) ?? 8,
-    maxSources: (config.maxSources as number) ?? 10,
-    enableImages: (config.enableImages as boolean) ?? true,
-    enableNews: (config.enableNews as boolean) ?? false,
+    maxResults: config.maxResults as number,
+    maxSources: config.maxSources as number,
+    enableImages: config.enableImages as boolean,
+    enableNews: config.enableNews as boolean,
   });
+}
+
+function toInt(value: unknown, fallback: number, min: number, max: number): number {
+  const parsed =
+    typeof value === 'number' ? value : Number.parseInt(String(value ?? '').trim(), 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
+function toBoolean(value: unknown, fallback: boolean): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') {
+    return !['false', '0', 'off', 'no'].includes(value.trim().toLowerCase());
+  }
+  return fallback;
+}
+
+/** Surface Brave's own explanation (422s are parameter validation errors). */
+async function describeError(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as {
+      error?: { detail?: string; meta?: { errors?: { loc?: string[]; msg?: string }[] } };
+    };
+    const detail =
+      body.error?.detail ??
+      body.error?.meta?.errors
+        ?.map((e) => `${e.loc?.join('.') ?? 'request'}: ${e.msg ?? 'invalid'}`)
+        .join('; ');
+    return detail ? `: ${detail.slice(0, 200)}` : '';
+  } catch {
+    return '';
+  }
 }

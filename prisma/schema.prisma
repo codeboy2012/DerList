@@ -72,6 +72,17 @@ model User {
   /// Soft-disable flag. Disabled users cannot authenticate.
   disabled Boolean @default(false)
 
+  /// Per-account key for the shared self-hosted Crawl4AI crawler. Created at
+  /// signup; accounts that predate it set one up in Settings. Stored encrypted
+  /// (AES-256-GCM) so the account can reveal it later, plus a SHA-256 hash used
+  /// to authenticate crawler requests without decrypting every row.
+  crawl4aiApiKey          String?
+  crawl4aiApiKeyIv        String?
+  crawl4aiApiKeyTag       String?
+  crawl4aiApiKeyHash      String?   @unique
+  crawl4aiApiKeyPrefix    String?
+  crawl4aiApiKeyCreatedAt DateTime?
+
   /// DEPRECATED: Legacy AI provider fields - replaced by dedicated provider tables
   /// These fields are kept for migration compatibility and will be removed after migration
   aiProviderId     String?
@@ -804,6 +815,16 @@ model ProviderRegistry {
 // ─────────────────────────────────────────────────────────────────────────────
 // Session
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// Instance-wide operator settings that can be changed without a restart.
+/// Values are JSON encoded; secrets are encrypted before they are stored.
+model InstanceSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("instance_settings")
+}
 
 /// A database-backed session. Tokens are stored as SHA-256 hashes so that
 /// a database leak does not directly expose valid session credentials.

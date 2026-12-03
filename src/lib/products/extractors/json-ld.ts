@@ -6,9 +6,20 @@ import type { ExtractionResult } from '../engine/types';
 
 export function extractFromJsonLd(html: string): ExtractionResult {
   const result: ExtractionResult = {
-    title: null, description: null, price: null, currency: null,
-    image: null, gallery: [], brand: null, sku: null, mpn: null,
-    gtin: null, inStock: null, availability: null, confidence: 0, source: 'json-ld',
+    title: null,
+    description: null,
+    price: null,
+    currency: null,
+    image: null,
+    gallery: [],
+    brand: null,
+    sku: null,
+    mpn: null,
+    gtin: null,
+    inStock: null,
+    availability: null,
+    confidence: 0,
+    source: 'json-ld',
   };
 
   const product = findProductJsonLd(html);
@@ -23,7 +34,10 @@ export function extractFromJsonLd(html: string): ExtractionResult {
 
   // Images
   const imgs = extractImagesFromLd(product);
-  if (imgs.length > 0) { result.image = imgs[0]; result.gallery = imgs.slice(1); }
+  if (imgs.length > 0) {
+    result.image = imgs[0];
+    result.gallery = imgs.slice(1);
+  }
 
   // Price from offers
   const offers = product.offers;
@@ -33,14 +47,22 @@ export function extractFromJsonLd(html: string): ExtractionResult {
       if (!o || typeof o !== 'object') continue;
       const offer = o as Record<string, unknown>;
       const p = parseFloat(String(offer.price ?? offer.lowPrice ?? '').replace(/[^0-9.]/g, ''));
-      if (!isNaN(p) && p > 0) { result.price = p; result.currency = asStr(offer.priceCurrency); break; }
+      if (!isNaN(p) && p > 0) {
+        result.price = p;
+        result.currency = asStr(offer.priceCurrency);
+        break;
+      }
     }
     // Availability
     for (const o of offerList) {
       if (!o || typeof o !== 'object') continue;
       const offer = o as Record<string, unknown>;
       const avail = asStr(offer.availability);
-      if (avail) { result.availability = avail; result.inStock = avail.toLowerCase().includes('instock'); break; }
+      if (avail) {
+        result.availability = avail;
+        result.inStock = avail.toLowerCase().includes('instock');
+        break;
+      }
     }
   }
 
@@ -64,7 +86,9 @@ function findProductJsonLd(html: string): Record<string, unknown> | null {
       const data = JSON.parse(match[1]);
       const product = findProductInData(data);
       if (product) return product;
-    } catch { /* skip */ }
+    } catch {
+      /* skip */
+    }
   }
   return null;
 }
@@ -73,21 +97,33 @@ function findProductInData(data: unknown): Record<string, unknown> | null {
   if (!data || typeof data !== 'object') return null;
   const obj = data as Record<string, unknown>;
   if (obj['@graph'] && Array.isArray(obj['@graph'])) {
-    for (const item of obj['@graph']) { const r = findProductInData(item); if (r) return r; }
+    for (const item of obj['@graph']) {
+      const r = findProductInData(item);
+      if (r) return r;
+    }
     return null;
   }
-  if (Array.isArray(data)) { for (const item of data) { const r = findProductInData(item); if (r) return r; } return null; }
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      const r = findProductInData(item);
+      if (r) return r;
+    }
+    return null;
+  }
   const type = obj['@type'];
   if (typeof type === 'string' && (type === 'Product' || type.includes('Product'))) return obj;
-  if (Array.isArray(type) && type.some((t: string) => t === 'Product' || t.includes('Product'))) return obj;
+  if (Array.isArray(type) && type.some((t: string) => t === 'Product' || t.includes('Product')))
+    return obj;
   return null;
 }
 
 function extractBrandFromLd(data: Record<string, unknown>): string | null {
   if (typeof data.brand === 'string') return data.brand;
-  if (data.brand && typeof data.brand === 'object') return asStr((data.brand as Record<string, unknown>).name);
+  if (data.brand && typeof data.brand === 'object')
+    return asStr((data.brand as Record<string, unknown>).name);
   if (typeof data.manufacturer === 'string') return data.manufacturer;
-  if (data.manufacturer && typeof data.manufacturer === 'object') return asStr((data.manufacturer as Record<string, unknown>).name);
+  if (data.manufacturer && typeof data.manufacturer === 'object')
+    return asStr((data.manufacturer as Record<string, unknown>).name);
   return null;
 }
 
@@ -95,9 +131,23 @@ function extractImagesFromLd(data: Record<string, unknown>): string[] {
   const imgs: string[] = [];
   const img = data.image;
   if (typeof img === 'string' && img.startsWith('http')) imgs.push(img);
-  else if (Array.isArray(img)) { for (const i of img) { if (typeof i === 'string' && i.startsWith('http')) imgs.push(i); else if (i && typeof i === 'object') { const u = asStr((i as Record<string,unknown>).url); if (u) imgs.push(u); } } }
-  else if (img && typeof img === 'object') { const u = asStr((img as Record<string,unknown>).url) ?? asStr((img as Record<string,unknown>).contentUrl); if (u) imgs.push(u); }
+  else if (Array.isArray(img)) {
+    for (const i of img) {
+      if (typeof i === 'string' && i.startsWith('http')) imgs.push(i);
+      else if (i && typeof i === 'object') {
+        const u = asStr((i as Record<string, unknown>).url);
+        if (u) imgs.push(u);
+      }
+    }
+  } else if (img && typeof img === 'object') {
+    const u =
+      asStr((img as Record<string, unknown>).url) ??
+      asStr((img as Record<string, unknown>).contentUrl);
+    if (u) imgs.push(u);
+  }
   return imgs;
 }
 
-function asStr(v: unknown): string | null { return typeof v === 'string' && v.trim() ? v.trim() : null; }
+function asStr(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() ? v.trim() : null;
+}

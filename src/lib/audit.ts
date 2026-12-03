@@ -1,5 +1,4 @@
 import { headers } from 'next/headers';
-
 import { prisma } from '@/lib/prisma';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -18,6 +17,7 @@ export const AuditAction = {
   USER_ENABLED: 'user.enabled',
   USER_DELETED: 'user.deleted',
   USER_ROLE_CHANGED: 'user.role_changed',
+  USER_OWNERSHIP_TRANSFERRED: 'user.ownership_transferred',
   USER_PASSWORD_RESET: 'user.password_reset',
   USER_SESSIONS_REVOKED: 'user.sessions_revoked',
 
@@ -118,6 +118,7 @@ const ACTION_LABELS: Record<AuditActionType, string> = {
   [AuditAction.USER_ENABLED]: 'Enabled user',
   [AuditAction.USER_DELETED]: 'Deleted user',
   [AuditAction.USER_ROLE_CHANGED]: 'Changed role',
+  [AuditAction.USER_OWNERSHIP_TRANSFERRED]: 'Transferred ownership',
   [AuditAction.USER_PASSWORD_RESET]: 'Reset password',
   [AuditAction.USER_SESSIONS_REVOKED]: 'Revoked sessions',
   [AuditAction.INVITATION_CREATED]: 'Created invitation',

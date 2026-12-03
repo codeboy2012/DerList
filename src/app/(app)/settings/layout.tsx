@@ -5,8 +5,8 @@ import { SettingsNav } from './SettingsNav';
 
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
+    <div className="derlist-glass-scope mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8">
+      <div className="flex items-center gap-3 lg:col-span-2">
         <Link
           href="/dashboard"
           className="text-muted-foreground hover:bg-surface hover:text-foreground flex h-8 w-8 items-center justify-center rounded-md transition-colors"
@@ -17,10 +17,8 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
         <h1 className="text-foreground text-3xl leading-none">Settings</h1>
       </div>
 
-      <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
-        <SettingsNav />
-        <div className="flex-1">{children}</div>
-      </div>
+      <SettingsNav />
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

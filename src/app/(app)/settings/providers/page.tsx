@@ -8,8 +8,11 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getCrawl4AIConfig } from '@/lib/products/crawl4ai';
+import { getCrawl4AIKeySummary } from '@/lib/products/crawl4ai-account-key';
+import { DEFAULT_SELF_HOSTED_URL, loadCrawlerSettings } from '@/lib/products/crawl4ai-settings';
 import { isProviderImplemented } from '@/lib/providers/capabilities';
 import { AI_PROVIDERS, PRICE_PROVIDERS, SEARCH_PROVIDERS } from '@/lib/providers/registry/catalog';
+import { Crawl4AIApiKey } from './Crawl4AIApiKey';
 import { Crawl4AIStatus } from './Crawl4AIStatus';
 import { FeatureRouting } from './FeatureRouting';
 import { ProviderSettings } from './ProviderSettings';
@@ -29,6 +32,7 @@ export default async function ProvidersPage() {
       priority: true,
       isDefault: true,
       lastStatus: true,
+      lastError: true,
       lastHealthCheck: true,
       createdAt: true,
     },
@@ -77,11 +81,22 @@ export default async function ProvidersPage() {
           required: false,
         })),
       ],
+      website: entry.website,
+      apiKeyUrl: entry.apiKeyUrl,
       free: entry.free,
       freeTier: entry.freeTier,
+      openSource: entry.openSource,
+      local: entry.local,
+      setupHint: entry.setupHint,
     }));
 
-  const crawl4ai = getCrawl4AIConfig();
+  const crawl4ai = await getCrawl4AIConfig();
+  const crawlerSettings = await loadCrawlerSettings().catch(() => null);
+  const crawl4aiKey = await getCrawl4AIKeySummary(user.id).catch(() => ({
+    hasKey: false,
+    prefix: null,
+    createdAt: null,
+  }));
 
   return (
     <div className="space-y-8">
@@ -94,7 +109,22 @@ export default async function ProvidersPage() {
       </div>
 
       {/* Crawl4AI status */}
-      <Crawl4AIStatus configured={Boolean(crawl4ai)} mode={crawl4ai?.mode ?? null} />
+      <Crawl4AIStatus
+        configured={Boolean(crawl4ai)}
+        mode={crawl4ai?.mode ?? null}
+        canManage={user.role === 'OWNER'}
+        provider={crawlerSettings?.provider ?? crawl4ai?.mode ?? 'self-hosted'}
+        selfHostedUrl={crawlerSettings?.selfHostedUrl ?? ''}
+        hasSelfHostedApiKey={Boolean(crawlerSettings?.selfHostedApiKey)}
+        hasCloudApiKey={Boolean(crawlerSettings?.cloudApiKey)}
+      />
+
+      {/* Per-account key for the shared self-hosted crawler */}
+      <Crawl4AIApiKey
+        hasKey={crawl4aiKey.hasKey}
+        prefix={crawl4aiKey.prefix}
+        endpoint={crawlerSettings?.selfHostedUrl || DEFAULT_SELF_HOSTED_URL}
+      />
 
       {/* Feature Routing */}
       <FeatureRouting
@@ -104,6 +134,7 @@ export default async function ProvidersPage() {
           name: p.name,
           category: p.category,
           enabled: p.enabled,
+          lastStatus: p.lastStatus,
         }))}
       />
 

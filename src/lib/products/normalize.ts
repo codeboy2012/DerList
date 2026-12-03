@@ -7,21 +7,51 @@
 /** Common tracking/affiliate query parameters to strip. */
 const TRACKING_PARAMS = new Set([
   // Universal
-  'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
-  'utm_id', 'utm_source_platform',
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'utm_id',
+  'utm_source_platform',
   // Facebook/Meta
-  'fbclid', 'fb_action_ids', 'fb_action_types', 'fb_source', 'fb_ref',
+  'fbclid',
+  'fb_action_ids',
+  'fb_action_types',
+  'fb_source',
+  'fb_ref',
   // Google
-  'gclid', 'gclsrc', 'dclid', 'gbraid', 'wbraid',
+  'gclid',
+  'gclsrc',
+  'dclid',
+  'gbraid',
+  'wbraid',
   // Microsoft
   'msclkid',
   // Amazon
-  'tag', 'linkCode', 'linkId', 'ref_', 'ref', 'pf_rd_p', 'pf_rd_r',
-  'pf_rd_s', 'pf_rd_t', 'pf_rd_i',
+  'tag',
+  'linkCode',
+  'linkId',
+  'ref_',
+  'ref',
+  'pf_rd_p',
+  'pf_rd_r',
+  'pf_rd_s',
+  'pf_rd_t',
+  'pf_rd_i',
   // Misc affiliate/tracking
-  'affiliate_id', 'aff_id', 'click_id', 'campaign_id',
-  'source', 'medium', 'mc_cid', 'mc_eid',
-  '_ga', '_gl', 'yclid', 'twclid',
+  'affiliate_id',
+  'aff_id',
+  'click_id',
+  'campaign_id',
+  'source',
+  'medium',
+  'mc_cid',
+  'mc_eid',
+  '_ga',
+  '_gl',
+  'yclid',
+  'twclid',
 ]);
 
 /**

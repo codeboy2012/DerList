@@ -1,0 +1,8 @@
+# Versions proven to work together on macOS (crawl4ai 0.9.x needs pyopenssl>=25.3,
+# which does not build here); cryptography is pinned because newer releases fail
+# to build on this toolchain.
+crawl4ai==0.7.6
+cryptography==43.0.3
+pyopenssl==24.3.0
+fastapi
+uvicorn

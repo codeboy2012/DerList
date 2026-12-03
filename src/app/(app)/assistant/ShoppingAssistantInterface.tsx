@@ -293,7 +293,7 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
   // ─── No providers state ───
   if (!hasProviders) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <div className="bg-surface flex h-16 w-16 items-center justify-center rounded-lg">
           <Bot className="text-muted-foreground h-8 w-8" />
         </div>
@@ -314,7 +314,7 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
   const messages = activeConversation?.messages ?? [];
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col">
+    <div className="flex flex-1 flex-col">
       {/* Header */}
       <div className="border-border flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-3">

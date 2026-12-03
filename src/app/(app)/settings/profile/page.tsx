@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { siteConfig } from '@/lib/site-config';
-
+import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { GlassPanel } from '@/components/ui/GlassPanel';
 import { ProfileForm } from './ProfileForm';
 
 export const metadata: Metadata = {
@@ -28,15 +27,15 @@ export default async function ProfileSettingsPage() {
   if (!user) return null;
 
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
-      <Card>
+    <div className="flex flex-col gap-6">
+      <GlassPanel>
         <CardHeader>
           <CardTitle>Profile</CardTitle>
         </CardHeader>
         <CardContent>
           <ProfileForm user={user} />
         </CardContent>
-      </Card>
+      </GlassPanel>
     </div>
   );
 }

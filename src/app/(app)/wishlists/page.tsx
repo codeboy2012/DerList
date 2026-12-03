@@ -106,7 +106,7 @@ export default async function WishlistsPage({ searchParams }: PageProps) {
 
       {/* Search + filter */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <form action="/wishlists" method="get" className="flex flex-1 gap-2">
+        <form action="/wishlists" method="get" className="flex flex-1 gap-2 min-[1920px]:max-w-3xl">
           {filter !== 'active' && <input type="hidden" name="filter" value={filter} />}
           <div className="relative flex-1">
             <Search
@@ -185,7 +185,7 @@ export default async function WishlistsPage({ searchParams }: PageProps) {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]">
           {wishlists.map((wl, index) => {
             const archivedItems = archivedByWishlist.get(wl.id) ?? 0;
             return (
@@ -276,7 +276,7 @@ function SharedTab({
             <Badge variant="accent">{pendingInvitations.length}</Badge>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(600px,1fr))]">
             {pendingInvitations.map((invitation) => (
               <div
                 key={invitation.id}
@@ -343,7 +343,7 @@ function SharedTab({
             </CardContent>
           </Card>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]">
             {sharedWishlists.map((entry) => (
               <Link
                 key={entry.id}
