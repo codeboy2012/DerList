@@ -22,7 +22,7 @@ const FEATURE_TIERS: Record<AIFeature, ModelTier> = {
 };
 
 const GOOGLE_MODELS: Partial<Record<ModelTier, string>> = {
-  quality: 'gemini-4-argon',
+  quality: 'gemini-4-carbon',
   balanced: 'gemini-4-carbon',
   speed: 'gemini-4-hydrogen',
 };
@@ -30,9 +30,9 @@ const GOOGLE_MODELS: Partial<Record<ModelTier, string>> = {
 /** Model lines for providers that offer more than one tier. */
 const PROVIDER_MODEL_TIERS: Record<string, Partial<Record<ModelTier, string>>> = {
   openai: {
-    quality: 'gpt-6.2-astra',
-    balanced: 'gpt-6.2-sol',
-    speed: 'gpt-6-luna',
+    quality: 'gpt-5.5',
+    balanced: 'gpt-5.4',
+    speed: 'gpt-5.6-luna',
   },
   anthropic: {
     quality: 'claude-opus-5-5',
@@ -47,11 +47,11 @@ const PROVIDER_MODEL_TIERS: Record<string, Partial<Record<ModelTier, string>>> =
 /** Default model per provider when the user has not chosen one. */
 export const DEFAULT_CHAT_MODELS: Record<string, string> = {
   openrouter: 'openrouter/free',
-  openai: 'gpt-6.2-sol',
+  openai: 'gpt-5.5',
   anthropic: 'claude-sonnet-5-5',
-  google: 'gemini-4-hydrogen',
-  'google-vertex': 'gemini-4-hydrogen',
-  'google-vertex-derlist': 'gemini-4-hydrogen',
+  google: 'gemini-4-carbon',
+  'google-vertex': 'gemini-4-carbon',
+  'google-vertex-derlist': 'gemini-4-carbon',
   xai: 'grok-4.7',
   mistral: 'mistral-large-4',
   deepseek: 'deepseek-flash',
@@ -60,7 +60,7 @@ export const DEFAULT_CHAT_MODELS: Record<string, string> = {
   together: 'deepseek-ai/DeepSeek-V4.1-Flash',
   fireworks: 'accounts/fireworks/models/gpt-oss-120b',
   perplexity: 'sonar-pro',
-  'azure-openai': 'gpt-6.2-sol',
+  'azure-openai': 'gpt-5.5',
   ollama: 'gpt-oss:20b',
   vllm: 'local-model',
   sglang: 'local-model',

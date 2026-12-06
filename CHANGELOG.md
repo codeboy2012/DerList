@@ -21,6 +21,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
   owning public wishlist, so there is no global product page.
 - Account invitations with a read-only shared wishlist view, pending-invite management, and
   owner revocation.
+- Add Products → SearchOS: live web search and suggestions through a self-hosted
+  SearchOS gateway, with read-only results and the normal ProductEditor review before
+  saving. Configured with `SEARCHOS_URL` and `SEARCHOS_API_KEY`; the key stays
+  server-side and the rest of the import methods keep working when SearchOS is unset.
 - Settings → Collections: browser-scoped defaults for collection sort, purchase filter, and
   list/category view. Explicit controls on a collection override the defaults.
 - Settings → Product images: optional automatic background removal through a self-hosted rembg
@@ -35,6 +39,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Background removal is on by default for every existing and new account. It remains available
+  as a per-account opt-out in Settings → Product images.
 - Dark-only minimal redesign across the marketing site, public pages, authentication screens,
   settings, and app shell: neutral ink surfaces, sans headings, a single appearance, simpler
   cards, rebuilt masthead/footer, and responsive top navigation.

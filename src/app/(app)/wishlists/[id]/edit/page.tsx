@@ -4,8 +4,8 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { getCurrentUser, requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { siteConfig } from '@/lib/site-config';
 import { wishlistMetadataTitle } from '@/lib/wishlists/metadata';
+import { publicWishlistUrl } from '@/lib/wishlists/public-url';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EditWishlistForm } from './EditWishlistForm';
@@ -49,9 +49,7 @@ export default async function EditWishlistPage({ params }: PageProps) {
   }
 
   const publicIdentifier = wishlist.slug.trim() || wishlist.id;
-  const publicUrl = `${siteConfig.url.replace(/\/$/, '')}/${encodeURIComponent(
-    wishlist.owner.username
-  )}/${encodeURIComponent(publicIdentifier)}`;
+  const publicUrl = publicWishlistUrl(wishlist.owner.username, publicIdentifier);
 
   return (
     <div className="flex flex-col gap-6">

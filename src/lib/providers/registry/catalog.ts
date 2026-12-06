@@ -26,6 +26,8 @@ export interface CatalogEntry {
   }[];
   free?: boolean;
   freeTier?: string;
+  /** DerList's recommended provider for this category. */
+  recommended?: boolean;
   /** True for independent open-source software, not a hosted API. */
   openSource?: boolean;
   /** True when the software runs on the user's own machine (may be proprietary). */
@@ -115,7 +117,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     id: 'google',
     name: 'Google Gemini',
     category: 'ai',
-    description: 'Gemini 4 Argon/Carbon/Neon/Hydrogen multimodal via Google AI Studio.',
+    description: 'Gemini 4 Carbon/Neon/Hydrogen multimodal via Google AI Studio.',
     website: 'https://ai.google.dev',
     apiKeyUrl: 'https://aistudio.google.com/app/apikey',
     capabilities: {
@@ -128,7 +130,7 @@ export const AI_PROVIDERS: CatalogEntry[] = [
     },
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password' }],
     optionalConfig: [
-      { key: 'model', label: 'Model', type: 'text', placeholder: 'gemini-4-hydrogen' },
+      { key: 'model', label: 'Model', type: 'text', placeholder: 'gemini-4-carbon' },
     ],
     free: true,
     freeTier: 'Free tier with rate limits',
@@ -707,16 +709,53 @@ export const SEARCH_PROVIDERS: CatalogEntry[] = [
     id: 'brave',
     name: 'Brave Search',
     category: 'search',
-    description: 'Web, image, news, and video search with rich results and LLM context.',
+    description:
+      'Recommended search provider. Web, images, news, answers, LLM context, suggestions, spell check, local POIs, rich results, and usage reporting.',
     website: 'https://brave.com/search/api',
     apiKeyUrl: 'https://api.search.brave.com/app/keys',
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password', placeholder: 'BSA...' }],
     optionalConfig: [
-      { key: 'maxResults', label: 'Max Results', type: 'text', placeholder: '8' },
+      { key: 'maxResults', label: 'Max Results (1–20)', type: 'text', placeholder: '8' },
+      { key: 'country', label: 'Country', type: 'text', placeholder: 'US' },
+      { key: 'searchLang', label: 'Search Language', type: 'text', placeholder: 'en' },
+      {
+        key: 'safesearch',
+        label: 'Safe Search',
+        type: 'select',
+        options: ['strict', 'moderate', 'off'],
+      },
       { key: 'enableImages', label: 'Enable Images', type: 'text', placeholder: 'true' },
+      { key: 'enableNews', label: 'Enable News', type: 'text', placeholder: 'false' },
+      {
+        key: 'enableRichResults',
+        label: 'Enable Rich Results',
+        type: 'text',
+        placeholder: 'false',
+      },
+      {
+        key: 'enableLLMContext',
+        label: 'Enable LLM Context',
+        type: 'text',
+        placeholder: 'false',
+      },
+      {
+        key: 'answerModel',
+        label: 'Answers Model',
+        type: 'select',
+        options: ['brave-pro', 'brave'],
+      },
+      {
+        key: 'adminKey',
+        label: 'Admin API Key (usage reporting)',
+        type: 'password',
+        placeholder: 'bsk_admin_...',
+      },
     ],
     free: true,
     freeTier: '2,000 queries/month free',
+    recommended: true,
+    setupHint:
+      'Brave is the recommended search provider. Create a Search API key, then add it here. An Admin API key is optional and only unlocks the Usage dashboard. Brave is selected automatically as the default shopping search provider.',
   },
   {
     id: 'serpapi',

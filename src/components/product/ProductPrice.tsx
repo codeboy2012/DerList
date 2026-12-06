@@ -4,13 +4,14 @@
  * Features:
  * - Locale-aware formatting with commas ($1,551.69)
  * - Original price with strikethrough
- * - Discount badge (% OFF or SAVE $X)
+ * - Discount badge (% OFF or $X OFF)
  * - Currency shown only for non-USD
  * - Consistent height regardless of discount
  * - Never wraps, never overflows
  */
 
 import { cn } from '@/utils/cn';
+import { formatDealLabel } from '@/lib/format';
 
 interface ProductPriceProps {
   /** Current/sale price */
@@ -49,13 +50,15 @@ export function ProductPrice({
   size = 'md',
 }: ProductPriceProps) {
   const hasDiscount = originalPrice != null && originalPrice > price;
-  const discountPercent = hasDiscount
-    ? Math.round(((originalPrice - price) / originalPrice) * 100)
-    : 0;
-  const savingsAmount = hasDiscount ? originalPrice - price : 0;
 
   const priceText = formatPrice(price, currency);
   const originalText = hasDiscount ? formatPrice(originalPrice, currency) : '';
+  const dealLabel = formatDealLabel({
+    currentPrice: price,
+    originalPrice,
+    dealInfo,
+    currency,
+  });
 
   // Show currency code only for non-USD
   const showCurrencyCode = currency !== 'USD';
@@ -100,12 +103,9 @@ export function ProductPrice({
       )}
 
       {/* Discount badge */}
-      {(hasDiscount || dealInfo) && (
+      {dealLabel && (
         <span className="mt-0.5 inline-flex items-center rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] leading-none font-semibold whitespace-nowrap text-emerald-400">
-          {dealInfo ||
-            (discountPercent >= 5
-              ? `${discountPercent}% OFF`
-              : `SAVE ${formatPrice(savingsAmount, currency)}`)}
+          {dealLabel}
         </span>
       )}
     </div>

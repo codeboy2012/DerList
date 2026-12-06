@@ -9,8 +9,9 @@
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, ExternalLink, Loader2, Package, Search, Star } from 'lucide-react';
+import { cn } from '@/utils/cn';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -70,6 +71,9 @@ export function ProductLookupTab({
 }: ProductLookupTabProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [results, setResults] = useState<LookupResult[]>([]);
   const [provider, setProvider] = useState<string | null>(null);
   const [selected, setSelected] = useState<LookupResult | null>(null);
@@ -77,11 +81,44 @@ export function ProductLookupTab({
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
 
-  const handleSearch = async (event: React.FormEvent) => {
-    event.preventDefault();
+  // Brave suggestions are best-effort; a failed lookup must not affect search.
+  useEffect(() => {
     const trimmed = query.trim();
+    if (!suggestionsOpen || trimmed.length < 2) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/products/suggest?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        });
+        const data = (await response.json().catch(() => null)) as {
+          success?: boolean;
+          suggestions?: unknown;
+        } | null;
+        if (controller.signal.aborted || !response.ok || !data?.success) return;
+        if (!Array.isArray(data.suggestions)) return;
+        setSuggestions(data.suggestions.filter((item): item is string => typeof item === 'string'));
+        setActiveSuggestion(-1);
+      } catch {
+        // Suggestions are optional; ignore failures.
+      }
+    }, 250);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [query, suggestionsOpen]);
+
+  const runSearch = async (searchQuery: string) => {
+    const trimmed = searchQuery.trim();
     if (trimmed.length < 2) return;
 
+    setQuery(trimmed);
+    setSuggestionsOpen(false);
+    setSuggestions([]);
+    setActiveSuggestion(-1);
     setIsLoading(true);
     setError(null);
     setSelected(null);
@@ -105,6 +142,42 @@ export function ProductLookupTab({
       setError('Product lookup failed. Check your connection and try again.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    void runSearch(query);
+  };
+
+  const applySuggestion = (text: string) => {
+    setQuery(text);
+    setSuggestionsOpen(false);
+    setSuggestions([]);
+    setActiveSuggestion(-1);
+    void runSearch(text);
+  };
+
+  const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      setSuggestionsOpen(false);
+      return;
+    }
+
+    if (!suggestionsOpen || suggestions.length === 0) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveSuggestion((current) => (current + 1) % suggestions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveSuggestion((current) => (current - 1 + suggestions.length) % suggestions.length);
+    } else if (event.key === 'Enter') {
+      const suggestion = suggestions[activeSuggestion] ?? suggestions[0];
+      if (suggestion) {
+        event.preventDefault();
+        applySuggestion(suggestion);
+      }
     }
   };
 
@@ -170,14 +243,59 @@ export function ProductLookupTab({
           Search for a product
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            id="product-lookup-query"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="e.g. Keychron Q1 Pro, RTX 5070 Ti, Sony WH-1000XM6"
-            autoComplete="off"
-            className="flex-1"
-          />
+          <div className="relative min-w-0 flex-1">
+            <Input
+              id="product-lookup-query"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setSuggestions([]);
+                setActiveSuggestion(-1);
+                setSuggestionsOpen(true);
+              }}
+              onFocus={() => setSuggestionsOpen(true)}
+              onBlur={() => {
+                window.setTimeout(() => setSuggestionsOpen(false), 120);
+              }}
+              onKeyDown={handleInputKeyDown}
+              placeholder="e.g. Keychron Q1 Pro, RTX 5070 Ti, Sony WH-1000XM6"
+              autoComplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={suggestionsOpen && suggestions.length > 0}
+              aria-controls="product-lookup-suggestions"
+              className="w-full"
+            />
+
+            {suggestionsOpen && query.trim().length >= 2 && suggestions.length > 0 && (
+              <div
+                id="product-lookup-suggestions"
+                role="listbox"
+                aria-label="Product search suggestions"
+                className="border-border bg-card absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border shadow-lg"
+              >
+                {suggestions.map((suggestion, index) => (
+                  <button
+                    key={suggestion}
+                    type="button"
+                    role="option"
+                    aria-selected={index === activeSuggestion}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      applySuggestion(suggestion);
+                    }}
+                    className={cn(
+                      'hover:bg-surface flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors',
+                      index === activeSuggestion && 'bg-surface text-foreground'
+                    )}
+                  >
+                    <Search className="text-muted-foreground h-3 w-3 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{suggestion}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <Button
             type="submit"
             disabled={isLoading || query.trim().length < 2}
@@ -192,8 +310,8 @@ export function ProductLookupTab({
           </Button>
         </div>
         <p className="text-muted-foreground text-xs">
-          Uses your configured shopping search provider. It does not search other users&apos;
-          wishlists.
+          Uses your configured shopping search provider. Brave suggestions appear as you type when
+          Brave is connected. It does not search other users&apos; wishlists.
         </p>
       </form>
 

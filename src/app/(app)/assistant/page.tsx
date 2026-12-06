@@ -1,44 +1,55 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { getProviderManager } from '@/lib/providers';
+import { listAssistantModels } from '@/lib/providers/model-catalog';
 import { ShoppingAssistantInterface } from './ShoppingAssistantInterface';
 
 export default async function AssistantPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/auth/login');
 
-  // Get existing conversations
-  const conversations = await prisma.shoppingConversation.findMany({
-    where: { userId: user.id },
-    orderBy: { updatedAt: 'desc' },
-    take: 20,
-    select: {
-      id: true,
-      title: true,
-      updatedAt: true,
-      messages: {
-        orderBy: { createdAt: 'asc' },
-        select: { id: true, role: true, content: true, data: true, createdAt: true },
+  const [conversations, dbUser, models] = await Promise.all([
+    prisma.shoppingConversation.findMany({
+      where: { userId: user.id },
+      orderBy: { updatedAt: 'desc' },
+      take: 30,
+      select: {
+        id: true,
+        title: true,
+        providerConfigId: true,
+        model: true,
+        updatedAt: true,
+        messages: {
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, role: true, content: true, data: true, createdAt: true },
+        },
       },
-    },
-  });
+    }),
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        aiProviderConfig: true,
+        assistantMemoryEnabled: true,
+        assistantPromptMode: true,
+        assistantMemory: true,
+      },
+    }),
+    listAssistantModels(user.id).catch(() => []),
+  ]);
 
-  // Check if user has any AI provider configured
-  const providers = getProviderManager();
-  const hasProviders = await providers.hasAI(user.id);
-
-  // Get AI permissions from user config
-  const dbUser = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { aiProviderConfig: true },
-  });
   const config = (dbUser?.aiProviderConfig as Record<string, unknown>) ?? {};
   const aiPermissions = (config.assistantPermissions as Record<string, boolean>) ?? {};
+  const memory = Array.isArray(dbUser?.assistantMemory)
+    ? (dbUser.assistantMemory as unknown[]).filter(
+        (fact): fact is string => typeof fact === 'string'
+      )
+    : [];
 
   const serializedConversations = conversations.map((c) => ({
     id: c.id,
     title: c.title,
+    providerConfigId: c.providerConfigId,
+    model: c.model,
     updatedAt: c.updatedAt.toISOString(),
     messages: c.messages.map((m) => ({
       id: m.id,
@@ -53,8 +64,12 @@ export default async function AssistantPage() {
     <ShoppingAssistantInterface
       userId={user.id}
       initialConversations={serializedConversations}
-      hasProviders={hasProviders}
+      hasProviders={models.length > 0}
       permissions={aiPermissions}
+      models={models}
+      memoryEnabled={dbUser?.assistantMemoryEnabled ?? false}
+      memoryCount={memory.length}
+      promptMode={dbUser?.assistantPromptMode ?? 'derlist'}
     />
   );
 }

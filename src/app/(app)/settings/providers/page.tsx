@@ -8,11 +8,9 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getCrawl4AIConfig } from '@/lib/products/crawl4ai';
-import { getCrawl4AIKeySummary } from '@/lib/products/crawl4ai-account-key';
-import { DEFAULT_SELF_HOSTED_URL, loadCrawlerSettings } from '@/lib/products/crawl4ai-settings';
+import { loadCrawlerSettings } from '@/lib/products/crawl4ai-settings';
 import { isProviderImplemented } from '@/lib/providers/capabilities';
 import { AI_PROVIDERS, PRICE_PROVIDERS, SEARCH_PROVIDERS } from '@/lib/providers/registry/catalog';
-import { Crawl4AIApiKey } from './Crawl4AIApiKey';
 import { Crawl4AIStatus } from './Crawl4AIStatus';
 import { FeatureRouting } from './FeatureRouting';
 import { ProviderSettings } from './ProviderSettings';
@@ -39,8 +37,14 @@ export default async function ProvidersPage() {
     orderBy: [{ category: 'asc' }, { priority: 'asc' }],
   });
 
+  // Brave is the recommended shopping provider and is treated as the default
+  // by ProviderManager even for older rows that predate the default flag.
+  const braveSearchProvider = providers.find(
+    (provider) => provider.category === 'SHOPPING_SEARCH' && provider.providerId === 'brave'
+  );
   const serializedProviders = providers.map((p) => ({
     ...p,
+    isDefault: braveSearchProvider ? p.id === braveSearchProvider.id : p.isDefault,
     lastHealthCheck: p.lastHealthCheck?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
   }));
@@ -85,6 +89,7 @@ export default async function ProvidersPage() {
       apiKeyUrl: entry.apiKeyUrl,
       free: entry.free,
       freeTier: entry.freeTier,
+      recommended: entry.recommended,
       openSource: entry.openSource,
       local: entry.local,
       setupHint: entry.setupHint,
@@ -92,11 +97,6 @@ export default async function ProvidersPage() {
 
   const crawl4ai = await getCrawl4AIConfig();
   const crawlerSettings = await loadCrawlerSettings().catch(() => null);
-  const crawl4aiKey = await getCrawl4AIKeySummary(user.id).catch(() => ({
-    hasKey: false,
-    prefix: null,
-    createdAt: null,
-  }));
 
   return (
     <div className="space-y-8">
@@ -117,13 +117,6 @@ export default async function ProvidersPage() {
         selfHostedUrl={crawlerSettings?.selfHostedUrl ?? ''}
         hasSelfHostedApiKey={Boolean(crawlerSettings?.selfHostedApiKey)}
         hasCloudApiKey={Boolean(crawlerSettings?.cloudApiKey)}
-      />
-
-      {/* Per-account key for the shared self-hosted crawler */}
-      <Crawl4AIApiKey
-        hasKey={crawl4aiKey.hasKey}
-        prefix={crawl4aiKey.prefix}
-        endpoint={crawlerSettings?.selfHostedUrl || DEFAULT_SELF_HOSTED_URL}
       />
 
       {/* Feature Routing */}

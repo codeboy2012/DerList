@@ -10,7 +10,7 @@ export function formatDate(
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-  },
+  }
 ): string {
   const date = typeof input === 'string' ? new Date(input) : input;
   return new Intl.DateTimeFormat('en-US', options).format(date);
@@ -23,7 +23,7 @@ export function formatDate(
  */
 export function formatPrice(
   value: number,
-  options: Intl.NumberFormatOptions & { currency?: string } = {},
+  options: Intl.NumberFormatOptions & { currency?: string } = {}
 ): string {
   const { currency = 'USD', ...rest } = options;
   return new Intl.NumberFormat('en-US', {
@@ -32,6 +32,76 @@ export function formatPrice(
     maximumFractionDigits: 2,
     ...rest,
   }).format(value);
+}
+
+export interface DealLabelInput {
+  currentPrice?: number | string | null;
+  originalPrice?: number | string | null;
+  /** Stored deal text. Bare amounts such as "50.00" are formatted as a discount. */
+  dealInfo?: string | null;
+  currency?: string;
+}
+
+const AMOUNT_ONLY = /^\s*[$€£¥]?\s*\d[\d,]*(?:\.\d+)?\s*$/;
+
+function toAmount(value: number | string | null | undefined): number | null {
+  if (value == null || value === '') return null;
+  const amount = typeof value === 'number' ? value : Number(value.replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(amount) ? amount : null;
+}
+
+/**
+ * Turn a product's prices and deal text into a readable discount label.
+ *
+ * Prefer the percentage derived from the prices ("19% OFF"); fall back to the
+ * absolute saving ("$50 OFF") when the discount is under 5%. A non-numeric
+ * deal string such as "Lightning Deal" is preserved as-is.
+ */
+export function formatDealLabel({
+  currentPrice,
+  originalPrice,
+  dealInfo,
+  currency = 'USD',
+}: DealLabelInput): string | null {
+  const rawDeal = dealInfo?.trim() || null;
+  const dealAmount = rawDeal && AMOUNT_ONLY.test(rawDeal) ? toAmount(rawDeal) : null;
+
+  // Preserve human-written deal text such as "Lightning Deal".
+  if (rawDeal && dealAmount == null) return rawDeal;
+
+  const price = toAmount(currentPrice);
+  const original = toAmount(originalPrice);
+  const hasDiscount = price != null && original != null && original > price;
+
+  if (hasDiscount) {
+    const percent = Math.round(((original - price) / original) * 100);
+    if (percent >= 5) return `${percent}% OFF`;
+
+    const savings = Math.round((original - price) * 100) / 100;
+    try {
+      return `${formatPrice(savings, {
+        currency,
+        minimumFractionDigits: Number.isInteger(savings) ? 0 : 2,
+        maximumFractionDigits: 2,
+      })} OFF`;
+    } catch {
+      return `$${savings.toFixed(2)} OFF`;
+    }
+  }
+
+  if (dealAmount != null && dealAmount > 0) {
+    try {
+      return `${formatPrice(dealAmount, {
+        currency,
+        minimumFractionDigits: Number.isInteger(dealAmount) ? 0 : 2,
+        maximumFractionDigits: 2,
+      })} OFF`;
+    } catch {
+      return `$${dealAmount.toFixed(2)} OFF`;
+    }
+  }
+
+  return null;
 }
 
 /**

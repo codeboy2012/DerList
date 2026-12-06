@@ -7,7 +7,7 @@
  * partially entered URLs, text, research, or manual form fields.
  */
 import { useRef, useState } from 'react';
-import { Code2, FileUp, Link2, List, PencilLine, Search, Sparkles } from 'lucide-react';
+import { Code2, FileUp, Globe, Link2, List, PencilLine, Search, Sparkles } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { UniversalInput } from '@/components/product';
 import type { ExistingImportItem } from '@/components/product/ImportBatchReview';
@@ -15,8 +15,9 @@ import { AIResearchTab } from './AIResearchTab';
 import { ImportUnavailableTab } from './ImportUnavailableTab';
 import { ManualAddForm } from './ManualAddForm';
 import { ProductLookupTab } from './ProductLookupTab';
+import { SearchOSImportTab } from './SearchOSImportTab';
 
-type TabId = 'lookup' | 'url' | 'text' | 'website' | 'file' | 'research' | 'manual';
+type TabId = 'lookup' | 'searchos' | 'url' | 'text' | 'website' | 'file' | 'research' | 'manual';
 
 const tabs: Array<{
   id: TabId;
@@ -30,6 +31,13 @@ const tabs: Array<{
     description:
       'Search your configured shopping provider, then pick a matching product to review.',
     icon: <Search className="h-3.5 w-3.5" aria-hidden />,
+  },
+  {
+    id: 'searchos',
+    label: 'Web Search',
+    description:
+      'Search the live web through Brave (recommended) or SearchOS, then review a result as a normal product.',
+    icon: <Globe className="h-3.5 w-3.5" aria-hidden />,
   },
   {
     id: 'url',
@@ -78,6 +86,7 @@ interface ImportTabsProps {
   wishlistTitle: string;
   categories: string[];
   existingItems: ExistingImportItem[];
+  searchOSConfigured: boolean;
 }
 
 export function ImportTabs({
@@ -85,6 +94,7 @@ export function ImportTabs({
   wishlistTitle,
   categories,
   existingItems,
+  searchOSConfigured,
 }: ImportTabsProps) {
   const [active, setActive] = useState<TabId>('lookup');
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -158,6 +168,20 @@ export function ImportTabs({
             wishlistId={wishlistId}
             wishlistTitle={wishlistTitle}
             existingItems={existingItems}
+          />
+        </div>
+
+        <div
+          role="tabpanel"
+          id="import-panel-searchos"
+          aria-labelledby="import-tab-searchos"
+          hidden={active !== 'searchos'}
+        >
+          <SearchOSImportTab
+            wishlistId={wishlistId}
+            wishlistTitle={wishlistTitle}
+            existingItems={existingItems}
+            configured={searchOSConfigured}
           />
         </div>
 

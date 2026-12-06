@@ -52,9 +52,9 @@ model User {
   avatarUrl String?
 
   /// Send each product's primary image through the background-removal service
-  /// before it is saved. The service is optional; the original is kept when
-  /// removal is unavailable.
-  autoRemoveBackground Boolean @default(false)
+  /// before it is saved. On by default for every account; the original is kept
+  /// when removal is unavailable.
+  autoRemoveBackground Boolean @default(true)
 
   /// Keep only the primary product image. Additional images (gallery/metadata)
   /// are discarded on save, while the primary image stays intact.
@@ -72,10 +72,8 @@ model User {
   /// Soft-disable flag. Disabled users cannot authenticate.
   disabled Boolean @default(false)
 
-  /// Per-account key for the shared self-hosted Crawl4AI crawler. Created at
-  /// signup; accounts that predate it set one up in Settings. Stored encrypted
-  /// (AES-256-GCM) so the account can reveal it later, plus a SHA-256 hash used
-  /// to authenticate crawler requests without decrypting every row.
+  /// LEGACY: Per-account Crawl4AI keys are no longer issued or verified. The
+  /// shared crawler is instance-wide; these columns remain for migration safety.
   crawl4aiApiKey          String?
   crawl4aiApiKeyIv        String?
   crawl4aiApiKeyTag       String?
@@ -87,6 +85,16 @@ model User {
   /// These fields are kept for migration compatibility and will be removed after migration
   aiProviderId     String?
   aiProviderConfig Json?
+
+  /// Durable facts the shopping assistant has learned about this user. Only
+  /// written when the user enables memory in Settings → AI Settings.
+  assistantMemory        Json?
+  assistantMemoryEnabled Boolean @default(false)
+
+  /// Which assistant instructions to use: 'derlist' (default), 'minimal', or
+  /// 'custom' (assistantCustomPrompt). Per account, never instance-wide.
+  assistantPromptMode   String  @default("derlist")
+  assistantCustomPrompt String? @db.Text
 
   // ── Relations ──
 
@@ -113,6 +121,9 @@ model User {
 
   /// Wishlist invitations this user has received.
   wishlistInvitationsReceived WishlistInvitation[] @relation("WishlistInvitationInvitee")
+
+  /// Pending access requests this user has sent from public wishlist pages.
+  wishlistAccessRequests WishlistAccessRequest[]
 
   /// Uploaded media files.
   uploads Media[]
@@ -1125,6 +1136,9 @@ model Wishlist {
   /// Pending invitations to collaborate on this wishlist.
   invitations WishlistInvitation[]
 
+  /// Pending access requests from signed-in visitors.
+  accessRequests WishlistAccessRequest[]
+
   @@unique([ownerId, slug])
   @@index([ownerId])
   @@index([visibility])
@@ -1190,6 +1204,32 @@ model WishlistInvitation {
   @@index([invitedById])
   @@index([wishlistId])
   @@map("wishlist_invitations")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Wishlist Access Request
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// A pending request from a signed-in account asking the owner for access to a
+/// public wishlist. Approving creates a WishlistMember row; declining deletes
+/// the request. A request never grants access on its own.
+model WishlistAccessRequest {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  /// The wishlist the visitor asked to access.
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  wishlistId String
+
+  /// The signed-in account that sent the request.
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  @@unique([wishlistId, userId])
+  @@index([wishlistId])
+  @@index([userId])
+  @@map("wishlist_access_requests")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1686,6 +1726,11 @@ model ShoppingConversation {
 
   /// Conversation title (usually derived from first message)
   title String
+
+  /// Provider configuration and model chosen for this conversation. Null
+  /// means use the account's default provider with feature-aware models.
+  providerConfigId String?
+  model            String?
 
   /// Conversation messages
   messages ShoppingMessage[]

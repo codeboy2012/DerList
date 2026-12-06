@@ -8,6 +8,9 @@ vi.mock('@/lib/repositories', () => ({
   ProviderRepository: {
     findById: vi.fn(),
     updateHealth: vi.fn(),
+    clearDefault: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   },
 }));
 
@@ -37,6 +40,138 @@ function createService(chat: ReturnType<typeof vi.fn>) {
     chat,
   };
 }
+
+describe('recommended Brave search default', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('clears the previous default and makes a new Brave config default', async () => {
+    vi.mocked(ProviderRepository.create).mockResolvedValue({
+      ...configuredProvider,
+      category: 'SHOPPING_SEARCH',
+      providerId: 'brave',
+      name: 'Brave Search',
+      isDefault: true,
+    });
+
+    const service = new ProviderSettingsService({} as ProviderManager);
+    const result = await service.addProvider({
+      userId: 'user-1',
+      category: 'SHOPPING_SEARCH',
+      providerId: 'brave',
+      name: 'Brave Search',
+      config: { apiKey: 'brave-key' },
+    });
+
+    expect(ProviderRepository.clearDefault).toHaveBeenCalledWith('user-1', 'SHOPPING_SEARCH');
+    expect(ProviderRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'brave', isDefault: true })
+    );
+    expect(result.isDefault).toBe(true);
+  });
+
+  it('does not make another search provider default automatically', async () => {
+    vi.mocked(ProviderRepository.create).mockResolvedValue({
+      ...configuredProvider,
+      category: 'SHOPPING_SEARCH',
+      providerId: 'serpapi',
+      name: 'SerpAPI',
+      isDefault: false,
+    });
+
+    const service = new ProviderSettingsService({} as ProviderManager);
+    await service.addProvider({
+      userId: 'user-1',
+      category: 'SHOPPING_SEARCH',
+      providerId: 'serpapi',
+      name: 'SerpAPI',
+      config: { apiKey: 'serp-key' },
+    });
+
+    expect(ProviderRepository.clearDefault).not.toHaveBeenCalled();
+    expect(ProviderRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ providerId: 'serpapi', isDefault: false })
+    );
+  });
+});
+
+describe('provider config edits', () => {
+  const braveProvider = {
+    ...configuredProvider,
+    category: 'SHOPPING_SEARCH' as const,
+    providerId: 'brave',
+    name: 'Brave Search',
+    config: { apiKey: 'search-key', maxResults: '10' },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(ProviderRepository.findById).mockResolvedValue(braveProvider);
+  });
+
+  it('merges an Admin key without dropping the saved Search API key', async () => {
+    vi.mocked(ProviderRepository.update).mockResolvedValue({
+      ...braveProvider,
+      config: { ...braveProvider.config, adminKey: 'admin-key' },
+    });
+
+    const service = new ProviderSettingsService({} as ProviderManager);
+    await service.updateProvider('config-1', 'user-1', {
+      config: { adminKey: 'admin-key' },
+    });
+
+    expect(ProviderRepository.update).toHaveBeenCalledWith('config-1', 'user-1', {
+      config: { apiKey: 'search-key', maxResults: '10', adminKey: 'admin-key' },
+    });
+  });
+
+  it('can clear the Admin key while keeping the Search key', async () => {
+    vi.mocked(ProviderRepository.findById).mockResolvedValue({
+      ...braveProvider,
+      config: { ...braveProvider.config, adminKey: 'admin-key' },
+    });
+    vi.mocked(ProviderRepository.update).mockResolvedValue({
+      ...braveProvider,
+      config: { ...braveProvider.config, adminKey: '' },
+    });
+
+    const service = new ProviderSettingsService({} as ProviderManager);
+    await service.updateProvider('config-1', 'user-1', { clearAdminKey: true });
+
+    expect(ProviderRepository.update).toHaveBeenCalledWith('config-1', 'user-1', {
+      config: { apiKey: 'search-key', maxResults: '10', adminKey: '' },
+    });
+  });
+
+  it('ignores blank secret fields so a form cannot erase saved keys', async () => {
+    vi.mocked(ProviderRepository.update).mockResolvedValue(braveProvider);
+
+    const service = new ProviderSettingsService({} as ProviderManager);
+    await service.updateProvider('config-1', 'user-1', {
+      config: { apiKey: '   ', adminKey: '   ' },
+    });
+
+    expect(ProviderRepository.update).toHaveBeenCalledWith('config-1', 'user-1', {
+      config: { apiKey: 'search-key', maxResults: '10' },
+    });
+  });
+
+  it('returns only safe key-presence flags for the edit dialog', async () => {
+    const service = new ProviderSettingsService({} as ProviderManager);
+    const state = await service.getProviderEditState('config-1', 'user-1');
+
+    expect(state).toEqual({
+      id: 'config-1',
+      providerId: 'brave',
+      name: 'Brave Search',
+      category: 'SHOPPING_SEARCH',
+      hasApiKey: true,
+      hasAdminKey: false,
+    });
+    expect(state).not.toHaveProperty('config');
+  });
+});
 
 describe('provider settings test action', () => {
   beforeEach(() => {

@@ -8,9 +8,9 @@
  * - `autoRemoveBackground` sends the primary image to a self-hosted rembg
  *   service and stores the transparent PNG as a normal upload.
  *
- * Background removal is deliberately optional. Without `IMAGE_REMOVAL_URL`
- * nothing is processed and the original image is kept, so saving a product
- * never fails because an external service is missing.
+ * Background removal is on by default for every account. Without
+ * `IMAGE_REMOVAL_URL` nothing is processed and the original image is kept, so
+ * saving a product never fails because an external service is missing.
  *
  * The model defaults to `u2net`. rembg's own default is `bria-rmbg`, whose
  * weights need a paid commercial license; u2net is a smaller, permissively
@@ -49,7 +49,7 @@ export async function getImagePreferences(userId: string): Promise<ImagePreferen
     select: { autoRemoveBackground: true, mainImageOnly: true },
   });
 
-  return user ?? { autoRemoveBackground: false, mainImageOnly: false };
+  return user ?? { autoRemoveBackground: true, mainImageOnly: false };
 }
 
 export function isBackgroundRemovalConfigured(): boolean {

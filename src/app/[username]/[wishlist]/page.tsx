@@ -2,15 +2,20 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { ArrowUpRight, Gift, Globe2, Lock } from 'lucide-react';
+import { ArrowUpRight, Clock, Gift, Globe2, Lock, UserPlus } from 'lucide-react';
+import { getCurrentUser } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { siteConfig } from '@/lib/site-config';
 import {
+  getPublicViewerAccess,
   getPublicWishlist,
+  type PublicViewerAccess,
   type PublicWishlist,
   type PublicWishlistItem,
 } from '@/lib/wishlists/public';
+import { publicWishlistPath } from '@/lib/wishlists/public-url';
 import { Logo } from '@/components/ui/Logo';
+import { requestWishlistAccessAction } from './actions';
 
 // Metadata and the page render in the same request, so this lookup and its
 // 404 guard are shared.
@@ -22,10 +27,11 @@ const getPublicWishlistForRequest = cache(async (username: string, identifier: s
 
 interface PageProps {
   params: Promise<{ username: string; wishlist: string }>;
+  searchParams?: Promise<{ requested?: string; view?: string }>;
 }
 
 function publicPath(wishlist: PublicWishlist): string {
-  return `/${encodeURIComponent(wishlist.owner.username)}/${encodeURIComponent(wishlist.slug)}`;
+  return publicWishlistPath(wishlist.owner.username, wishlist.slug.trim() || wishlist.id);
 }
 
 function publicItemPath(wishlist: PublicWishlist, itemId: string): string {
@@ -37,6 +43,39 @@ function formatPrice(item: PublicWishlistItem): string | null {
   const amount = Number(item.currentPrice);
   if (!Number.isFinite(amount)) return null;
   return `${amount.toFixed(2)} ${item.currency}`;
+}
+
+interface PublicCategoryGroup {
+  name: string;
+  items: PublicWishlistItem[];
+}
+
+/** Group public items for the category view, with uncategorized items last. */
+function groupItemsByCategory(items: PublicWishlistItem[]): PublicCategoryGroup[] {
+  const groups = new Map<string, PublicWishlistItem[]>();
+  const uncategorized: PublicWishlistItem[] = [];
+
+  for (const item of items) {
+    const category = item.category?.trim();
+    if (!category) {
+      uncategorized.push(item);
+      continue;
+    }
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category)!.push(item);
+  }
+
+  const grouped = [...groups.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([name, groupItems]) => ({ name, items: groupItems }));
+
+  if (uncategorized.length > 0) {
+    const other = grouped.find((group) => group.name === 'Other');
+    if (other) other.items.push(...uncategorized);
+    else grouped.push({ name: 'Other', items: uncategorized });
+  }
+
+  return grouped;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -61,12 +100,93 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function PublicWishlistPage({ params }: PageProps) {
+export default async function PublicWishlistPage({ params, searchParams }: PageProps) {
   const { username, wishlist: identifier } = await params;
   const wishlist = await getPublicWishlistForRequest(username, identifier);
 
+  const viewer = await getCurrentUser();
+  const viewerAccess: PublicViewerAccess | 'anonymous' = viewer
+    ? await getPublicViewerAccess(wishlist.id, wishlist.ownerId, viewer.id)
+    : 'anonymous';
+  const search = await searchParams;
+  const requested = search?.requested === '1';
+  const categoryView = search?.view === 'category';
+
   const itemCount = wishlist.items.length;
   const ownerInitial = wishlist.owner.displayName.trim().charAt(0).toUpperCase() || 'D';
+  const hasCategorizedItems = wishlist.items.some((item) => item.category?.trim());
+  const categoryGroups =
+    categoryView && hasCategorizedItems ? groupItemsByCategory(wishlist.items) : null;
+
+  const renderItem = (item: PublicWishlistItem) => {
+    const price = formatPrice(item);
+    const itemPath = publicItemPath(wishlist, item.id);
+    const subtitle = [item.brand, item.retailer, item.category].filter(Boolean).join(' · ');
+
+    return (
+      <li key={item.id} className="min-w-0">
+        <article className="border-border bg-surface flex h-full flex-col overflow-hidden rounded-lg border transition-shadow hover:shadow-lg">
+          <div
+            className={`border-border/70 bg-background/60 relative flex items-center justify-center overflow-hidden border-b ${
+              item.image ? 'aspect-[4/3]' : 'h-24'
+            }`}
+          >
+            <Link
+              href={itemPath}
+              aria-label={`View ${item.title}`}
+              className="absolute inset-0 flex items-center justify-center"
+            >
+              {item.image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- public page renders arbitrary retailer images without the Next image proxy.
+                <img
+                  src={item.image}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-contain p-4"
+                />
+              ) : (
+                <Gift className="text-muted-foreground/30 h-10 w-10" aria-hidden />
+              )}
+            </Link>
+          </div>
+
+          <div className="flex flex-1 flex-col gap-2 p-4">
+            <h2 className="text-foreground line-clamp-2 text-sm font-semibold break-words">
+              <Link href={itemPath} className="hover:underline">
+                {item.title}
+              </Link>
+            </h2>
+            {subtitle && (
+              <p className="text-muted-foreground line-clamp-1 text-xs break-words">{subtitle}</p>
+            )}
+            {item.quantity > 1 && (
+              <p className="text-muted-foreground text-xs">Quantity: {item.quantity}</p>
+            )}
+
+            <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+              {price ? (
+                <span className="text-foreground text-sm font-semibold">{price}</span>
+              ) : (
+                <span className="text-muted-foreground text-xs">No price listed</span>
+              )}
+              {item.url && (
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                  className="text-accent inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                >
+                  View product
+                  <ArrowUpRight className="h-3 w-3" aria-hidden />
+                </a>
+              )}
+            </div>
+          </div>
+        </article>
+      </li>
+    );
+  };
 
   return (
     <div className="bg-background flex min-h-screen flex-col">
@@ -137,91 +257,92 @@ export default async function PublicWishlistPage({ params }: PageProps) {
             </span>
             <span className="inline-flex items-center gap-1">
               <Lock className="h-3 w-3" aria-hidden />
-              Read-only — only the owner can edit
+              Read-only for visitors
             </span>
+
+            <div className="ml-auto">
+              {viewerAccess === 'owner' && (
+                <Link
+                  href={`/wishlists/${wishlist.id}`}
+                  className="text-accent inline-flex items-center gap-1 font-medium hover:underline"
+                >
+                  Manage list
+                  <ArrowUpRight className="h-3 w-3" aria-hidden />
+                </Link>
+              )}
+              {viewerAccess === 'member' && (
+                <Link
+                  href={`/wishlists/shared/${wishlist.id}`}
+                  className="text-accent inline-flex items-center gap-1 font-medium hover:underline"
+                >
+                  Open shared list
+                  <ArrowUpRight className="h-3 w-3" aria-hidden />
+                </Link>
+              )}
+              {viewerAccess === 'pending' && (
+                <span className="text-warning inline-flex items-center gap-1">
+                  <Clock className="h-3 w-3" aria-hidden />
+                  Access requested
+                </span>
+              )}
+              {viewerAccess === 'none' && (
+                <form action={requestWishlistAccessAction}>
+                  <input type="hidden" name="wishlistId" value={wishlist.id} />
+                  <button
+                    type="submit"
+                    className="text-accent inline-flex items-center gap-1 font-medium hover:underline"
+                  >
+                    <UserPlus className="h-3 w-3" aria-hidden />
+                    Request access
+                  </button>
+                </form>
+              )}
+              {viewerAccess === 'anonymous' && (
+                <Link
+                  href={`/login?redirect=${encodeURIComponent(`${publicPath(wishlist)}?view=category`)}`}
+                  className="text-accent inline-flex items-center gap-1 font-medium hover:underline"
+                >
+                  <UserPlus className="h-3 w-3" aria-hidden />
+                  Sign in to request access
+                </Link>
+              )}
+            </div>
           </div>
         </section>
+
+        {requested && (
+          <p
+            role="status"
+            className="border-success/30 bg-success/5 text-success rounded-lg border px-3 py-2 text-xs"
+          >
+            Access request sent. The owner will review it from the Share page.
+          </p>
+        )}
 
         {itemCount === 0 ? (
           <div className="border-border bg-surface flex flex-col items-center gap-3 rounded-lg border px-4 py-16 text-center">
             <Gift className="text-muted-foreground/40 h-10 w-10" aria-hidden />
             <p className="text-muted-foreground text-sm">This list is empty right now.</p>
           </div>
+        ) : categoryGroups ? (
+          <div className="flex flex-col gap-8">
+            {categoryGroups.map((group) => (
+              <section key={group.name} className="flex flex-col gap-3">
+                <div className="border-border flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b pb-2">
+                  <h2 className="text-foreground text-sm font-semibold">{group.name}</h2>
+                  <span className="text-muted-foreground text-xs">
+                    {group.items.length} {group.items.length === 1 ? 'item' : 'items'}
+                  </span>
+                </div>
+                <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {group.items.map(renderItem)}
+                </ul>
+              </section>
+            ))}
+          </div>
         ) : (
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {wishlist.items.map((item) => {
-              const price = formatPrice(item);
-              const itemPath = publicItemPath(wishlist, item.id);
-              const subtitle = [item.brand, item.retailer, item.category]
-                .filter(Boolean)
-                .join(' · ');
-
-              return (
-                <li key={item.id} className="min-w-0">
-                  <article className="border-border bg-surface flex h-full flex-col overflow-hidden rounded-lg border transition-shadow hover:shadow-lg">
-                    <div
-                      className={`border-border/70 bg-background/60 relative flex items-center justify-center overflow-hidden border-b ${
-                        item.image ? 'aspect-[4/3]' : 'h-24'
-                      }`}
-                    >
-                      <Link
-                        href={itemPath}
-                        aria-label={`View ${item.title}`}
-                        className="absolute inset-0 flex items-center justify-center"
-                      >
-                        {item.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- public page renders arbitrary retailer images without the Next image proxy.
-                          <img
-                            src={item.image}
-                            alt=""
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-contain p-4"
-                          />
-                        ) : (
-                          <Gift className="text-muted-foreground/30 h-10 w-10" aria-hidden />
-                        )}
-                      </Link>
-                    </div>
-
-                    <div className="flex flex-1 flex-col gap-2 p-4">
-                      <h2 className="text-foreground line-clamp-2 text-sm font-semibold break-words">
-                        <Link href={itemPath} className="hover:underline">
-                          {item.title}
-                        </Link>
-                      </h2>
-                      {subtitle && (
-                        <p className="text-muted-foreground line-clamp-1 text-xs break-words">
-                          {subtitle}
-                        </p>
-                      )}
-                      {item.quantity > 1 && (
-                        <p className="text-muted-foreground text-xs">Quantity: {item.quantity}</p>
-                      )}
-
-                      <div className="mt-auto flex items-center justify-between gap-3 pt-2">
-                        {price ? (
-                          <span className="text-foreground text-sm font-semibold">{price}</span>
-                        ) : (
-                          <span className="text-muted-foreground text-xs">No price listed</span>
-                        )}
-                        {item.url && (
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noopener noreferrer nofollow"
-                            className="text-accent inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                          >
-                            View product
-                            <ArrowUpRight className="h-3 w-3" aria-hidden />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-                </li>
-              );
-            })}
+            {wishlist.items.map(renderItem)}
           </ul>
         )}
       </main>

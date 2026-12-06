@@ -125,6 +125,17 @@ export const ProviderRepository = {
   },
 
   /**
+   * Clear the default flag for every provider in a category.
+   * Used when a provider that must be the default (Brave Search) is added.
+   */
+  async clearDefault(userId: string, category: ProviderCategory): Promise<void> {
+    await prisma.providerConfiguration.updateMany({
+      where: { userId, category, isDefault: true },
+      data: { isDefault: false },
+    });
+  },
+
+  /**
    * Create a new provider configuration.
    */
   async create(input: ProviderConfigCreateInput): Promise<ProviderConfig> {

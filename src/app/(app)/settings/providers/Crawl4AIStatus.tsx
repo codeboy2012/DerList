@@ -188,8 +188,9 @@ export function Crawl4AIStatus({
               <Badge variant={badge.variant}>{badge.label}</Badge>
             </div>
             <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-              Preferred crawler for imports, identification and price sync. AI chat and AI research
-              keep their direct page reads.
+              Preferred crawler for imports, identification and price sync. Every account uses the
+              instance crawler automatically; no per-user API key is needed. It is self-hosted by
+              default, and the instance owner can switch to Crawl4AI Cloud.
             </p>
           </div>
         </div>
@@ -222,13 +223,14 @@ export function Crawl4AIStatus({
               id: 'self-hosted' as const,
               icon: Server,
               title: 'Self-hosted',
-              description: 'Your own Crawl4AI server, such as the bundled Compose profile.',
+              description:
+                'The shared crawler DerList hosts for every account. This is the default.',
             },
             {
               id: 'cloud' as const,
               icon: Cloud,
               title: 'Crawl4AI Cloud',
-              description: 'Hosted crawling at api.crawl4ai.com with a Cloud API key.',
+              description: 'Hosted crawling at api.crawl4ai.com with an instance Cloud API key.',
             },
           ] as const
         ).map((option) => {

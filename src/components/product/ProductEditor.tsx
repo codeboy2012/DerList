@@ -24,6 +24,7 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Info,
   Loader2,
   Shield,
@@ -364,6 +365,7 @@ export function ProductEditor({
   );
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -736,18 +738,6 @@ export function ProductEditor({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="pe-currency" className="text-sm font-medium">
-            Currency
-          </label>
-          <Input
-            id="pe-currency"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-            maxLength={3}
-            placeholder="USD"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
           <label htmlFor="pe-retailer" className="text-sm font-medium">
             Retailer
           </label>
@@ -758,86 +748,125 @@ export function ProductEditor({
             placeholder="e.g. Amazon, Best Buy"
           />
         </div>
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <label htmlFor="pe-asin" className="text-sm font-medium">
-              ASIN
-            </label>
-            <FieldSourceBadge source={fieldSources.asin} />
-          </div>
-          <Input
-            id="pe-asin"
-            value={asin}
-            readOnly
-            className={asin ? 'bg-muted' : ''}
-            placeholder="Amazon ASIN"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <label htmlFor="pe-sku" className="text-sm font-medium">
-              SKU
-            </label>
-            <FieldSourceBadge source={fieldSources.sku} />
-          </div>
-          <Input
-            id="pe-sku"
-            value={sku}
-            onChange={(e) => setSku(e.target.value)}
-            placeholder="Optional"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pe-upc" className="text-sm font-medium">
-            UPC
-          </label>
-          <Input
-            id="pe-upc"
-            value={upc}
-            readOnly
-            className={upc ? 'bg-muted' : ''}
-            placeholder="Optional"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pe-original-price" className="text-sm font-medium">
-            Original Price
-          </label>
-          <Input
-            id="pe-original-price"
-            value={originalPrice}
-            onChange={(e) => setOriginalPrice(e.target.value)}
-            type="number"
-            step="0.01"
-            min="0"
-            placeholder="MSRP/list price"
-          />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pe-deal" className="text-sm font-medium">
-            Deal Info
-          </label>
-          <Input
-            id="pe-deal"
-            value={dealInfo}
-            onChange={(e) => setDealInfo(e.target.value)}
-            placeholder="e.g. $50 off coupon"
-          />
-        </div>
       </div>
 
-      {/* Description */}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="pe-desc" className="text-sm font-medium">
-          Description
-        </label>
-        <Textarea
-          id="pe-desc"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="Optional notes or description..."
-          rows={2}
-        />
+      {/* Advanced fields, collapsed by default */}
+      <div className="border-border rounded-lg border">
+        <button
+          type="button"
+          onClick={() => setShowDetails((value) => !value)}
+          aria-expanded={showDetails}
+          aria-controls="pe-more-details"
+          className="hover:bg-surface/50 flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors"
+        >
+          <ChevronDown
+            className={cn(
+              'text-muted-foreground h-4 w-4 shrink-0 transition-transform',
+              !showDetails && '-rotate-90'
+            )}
+          />
+          <span className="text-sm font-medium">More details</span>
+          <span className="text-muted-foreground ml-auto hidden text-xs sm:inline">
+            Description, currency, original price, deal info, SKU, ASIN, UPC
+          </span>
+        </button>
+        {showDetails && (
+          <div
+            id="pe-more-details"
+            className="border-border grid gap-4 border-t p-3 sm:grid-cols-2"
+          >
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="pe-currency" className="text-sm font-medium">
+                Currency
+              </label>
+              <Input
+                id="pe-currency"
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value)}
+                maxLength={3}
+                placeholder="USD"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="pe-original-price" className="text-sm font-medium">
+                Original Price
+              </label>
+              <Input
+                id="pe-original-price"
+                value={originalPrice}
+                onChange={(e) => setOriginalPrice(e.target.value)}
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="MSRP/list price"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="pe-deal" className="text-sm font-medium">
+                Deal Info
+              </label>
+              <Input
+                id="pe-deal"
+                value={dealInfo}
+                onChange={(e) => setDealInfo(e.target.value)}
+                placeholder="e.g. $50 off coupon"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2">
+                <label htmlFor="pe-sku" className="text-sm font-medium">
+                  SKU
+                </label>
+                <FieldSourceBadge source={fieldSources.sku} />
+              </div>
+              <Input
+                id="pe-sku"
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2">
+                <label htmlFor="pe-asin" className="text-sm font-medium">
+                  ASIN
+                </label>
+                <FieldSourceBadge source={fieldSources.asin} />
+              </div>
+              <Input
+                id="pe-asin"
+                value={asin}
+                readOnly
+                className={asin ? 'bg-muted' : ''}
+                placeholder="Amazon ASIN"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="pe-upc" className="text-sm font-medium">
+                UPC
+              </label>
+              <Input
+                id="pe-upc"
+                value={upc}
+                readOnly
+                className={upc ? 'bg-muted' : ''}
+                placeholder="Optional"
+              />
+            </div>
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <label htmlFor="pe-desc" className="text-sm font-medium">
+                Description
+              </label>
+              <Textarea
+                id="pe-desc"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Product description..."
+                rows={2}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Notes */}

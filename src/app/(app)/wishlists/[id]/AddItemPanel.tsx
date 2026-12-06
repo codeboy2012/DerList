@@ -15,6 +15,7 @@ interface AddItemPanelProps {
   wishlistTitle: string;
   categories: string[];
   existingItems: ExistingImportItem[];
+  searchOSConfigured: boolean;
 }
 
 export function AddItemPanel({
@@ -22,6 +23,7 @@ export function AddItemPanel({
   wishlistTitle,
   categories,
   existingItems,
+  searchOSConfigured,
 }: AddItemPanelProps) {
   return (
     <Card className="max-w-3xl overflow-hidden p-0">
@@ -37,6 +39,7 @@ export function AddItemPanel({
         wishlistTitle={wishlistTitle}
         categories={categories}
         existingItems={existingItems}
+        searchOSConfigured={searchOSConfigured}
       />
     </Card>
   );

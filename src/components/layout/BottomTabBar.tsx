@@ -15,13 +15,15 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
-interface Tab {
+export interface NavTab {
   label: string;
   href: string;
   icon: React.ReactNode;
   /** Routes that keep this tab selected. */
   match: (pathname: string) => boolean;
 }
+
+type Tab = NavTab;
 
 const iconClass = 'h-6 w-6';
 
@@ -58,7 +60,7 @@ const marketingTabs: Tab[] = [
 ];
 
 /** Signed-in tabs: the four top-level destinations of the app. */
-const appTabs: Tab[] = [
+export const APP_TABS: NavTab[] = [
   {
     label: 'Dashboard',
     href: '/dashboard',
@@ -100,7 +102,7 @@ interface BottomTabBarProps {
 export function BottomTabBar({ variant }: BottomTabBarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const tabs = variant === 'app' ? appTabs : marketingTabs;
+  const tabs = variant === 'app' ? APP_TABS : marketingTabs;
   const activeIndex = tabs.findIndex((tab) => tab.match(pathname));
 
   return (
@@ -108,7 +110,9 @@ export function BottomTabBar({ variant }: BottomTabBarProps) {
       data-theme="dark"
       className={cn(
         'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center',
-        'px-3 pb-[calc(env(safe-area-inset-bottom)+14px)] sm:px-6'
+        'px-3 pb-[calc(env(safe-area-inset-bottom)+14px)] sm:px-6',
+        // Signed-in navigation moves into the masthead at desktop widths.
+        variant === 'app' && 'lg:hidden'
       )}
     >
       <div

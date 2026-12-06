@@ -1,16 +1,23 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, Mail, ShieldCheck, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, Mail, ShieldCheck, UserPlus, UserRound, Users } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
 import { siteConfig } from '@/lib/site-config';
+import { publicWishlistUrl } from '@/lib/wishlists/public-url';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
-import { removeWishlistMemberAction, revokeWishlistInvitationAction } from './actions';
+import {
+  approveWishlistAccessRequestAction,
+  declineWishlistAccessRequestAction,
+  removeWishlistMemberAction,
+  revokeWishlistInvitationAction,
+} from './actions';
 import { InviteForm } from './InviteForm';
+import { PublicLinkCard } from './PublicLinkCard';
 
 export const metadata: Metadata = {
   title: `Share wishlist — ${siteConfig.name}`,
@@ -36,7 +43,18 @@ export default async function ShareWishlistPage({ params }: PageProps) {
       id: true,
       title: true,
       archived: true,
+      slug: true,
+      visibility: true,
       ownerId: true,
+      owner: { select: { username: true } },
+      accessRequests: {
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          createdAt: true,
+          user: { select: { username: true, displayName: true } },
+        },
+      },
       members: {
         orderBy: { createdAt: 'asc' },
         select: {
@@ -62,6 +80,9 @@ export default async function ShareWishlistPage({ params }: PageProps) {
     notFound();
   }
 
+  const publicIdentifier = wishlist.slug.trim() || wishlist.id;
+  const publicUrl = publicWishlistUrl(wishlist.owner.username, publicIdentifier);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
@@ -75,6 +96,13 @@ export default async function ShareWishlistPage({ params }: PageProps) {
           <p className="text-muted-foreground truncate text-sm">{wishlist.title}</p>
         </div>
       </div>
+
+      <PublicLinkCard
+        wishlistId={wishlist.id}
+        publicUrl={publicUrl}
+        isPublic={wishlist.visibility === 'PUBLIC'}
+        archived={wishlist.archived}
+      />
 
       <Card className="max-w-2xl">
         <CardHeader>
@@ -96,6 +124,54 @@ export default async function ShareWishlistPage({ params }: PageProps) {
           )}
         </CardContent>
       </Card>
+
+      {wishlist.accessRequests.length > 0 && (
+        <Card className="max-w-2xl">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <UserPlus className="text-accent h-4 w-4" aria-hidden />
+              Access requests
+            </CardTitle>
+            <CardDescription>
+              People who asked for access from this list&apos;s public page. Approving adds them to
+              the read-only shared view.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-border flex flex-col divide-y">
+              {wishlist.accessRequests.map((request) => (
+                <li key={request.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0">
+                  <span className="bg-accent/10 text-accent flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold uppercase">
+                    {request.user.displayName.trim().charAt(0) || 'U'}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-foreground truncate text-sm font-medium">
+                      {request.user.displayName}
+                    </p>
+                    <p className="text-muted-foreground truncate text-xs">
+                      @{request.user.username} · Requested {formatDate(request.createdAt)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <form action={approveWishlistAccessRequestAction}>
+                      <input type="hidden" name="requestId" value={request.id} />
+                      <Button type="submit" size="sm">
+                        Approve
+                      </Button>
+                    </form>
+                    <form action={declineWishlistAccessRequestAction}>
+                      <input type="hidden" name="requestId" value={request.id} />
+                      <Button type="submit" size="sm" variant="ghost">
+                        Decline
+                      </Button>
+                    </form>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       <Card className="max-w-2xl">
         <CardHeader>
@@ -174,11 +250,13 @@ export default async function ShareWishlistPage({ params }: PageProps) {
             </div>
           )}
 
-          {wishlist.members.length === 0 && wishlist.invitations.length === 0 && (
-            <p className="text-muted-foreground text-sm">
-              No one else has access yet. Send an invitation above.
-            </p>
-          )}
+          {wishlist.members.length === 0 &&
+            wishlist.invitations.length === 0 &&
+            wishlist.accessRequests.length === 0 && (
+              <p className="text-muted-foreground text-sm">
+                No one else has access yet. Send an invitation above.
+              </p>
+            )}
         </CardContent>
       </Card>
     </div>

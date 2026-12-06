@@ -35,6 +35,36 @@ export interface ToolCall {
 
 export type AIPermissions = Record<string, boolean>;
 
+/** Product details the assistant looked up before saving an item. */
+export interface EnrichedProductDetails {
+  title?: string;
+  description?: string;
+  url?: string;
+  image?: string;
+  brand?: string;
+  retailer?: string;
+  currentPrice?: number;
+  originalPrice?: number;
+  currency?: string;
+  category?: string;
+}
+
+export interface ToolExecutionContext {
+  /** Fill missing product fields from search/AI before saving. */
+  enrichProduct?: (draft: {
+    title: string;
+    url?: string;
+    brand?: string;
+    retailer?: string;
+    currentPrice?: number;
+    currency?: string;
+  }) => Promise<EnrichedProductDetails | null>;
+  /** Live progress for the activity panel ("Looking up product details…"). */
+  onActivity?: (message: string) => void;
+  /** Persist durable facts the user asked the assistant to remember. */
+  remember?: (facts: string[]) => Promise<string[]>;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Permission Mapping
 // ─────────────────────────────────────────────────────────────────────────────
@@ -66,7 +96,7 @@ export const TOOL_DEFINITIONS = [
   '',
   '1. get_wishlist — View wishlist items. Args: {}',
   '',
-  '2. add_to_wishlist — Add ONE item. Args: {"title": "Name", "category": "Cat", "currentPrice": 99, "url": "...", "notes": "...", "starPriority": 4}. Required: title.',
+  '2. add_to_wishlist — Add ONE item with its complete product record. Args: {"title": "Exact product name", "brand": "...", "retailer": "Store", "currentPrice": 99, "currency": "USD", "url": "https://exact-product-page", "image": "https://...", "category": "...", "description": "One-line description", "notes": "...", "starPriority": 4}. Required: title. Always include the exact product URL, store, price and currency, brand, category and image when known — the server looks up missing details before saving.',
   '',
   '3. add_multiple_to_wishlist — Bulk add. Args: {"items": [{...}, {...}]}. Required per item: title. Use for imports/lists (all items in ONE call).',
   '',
@@ -79,6 +109,7 @@ export const TOOL_DEFINITIONS = [
   '7. clear_wishlist — Clear ONE collection (active items only; archived items are kept). Args: {"wishlistId": "the-id"}. Get the id from get_wishlist. Only when explicitly requested, and never clear more than the requested collection.',
   '',
   'RULES:',
+  '- When the user asks to save/add something, add the real product (not a generic name) with every detail you know: exact product page URL, retailer, price + currency, brand, category, image, and a short description.',
   '- For bulk ops use add_multiple/remove_multiple (ONE call, not many singles).',
   '- Use {"lastImport": true} when user says "remove what I just imported".',
   '- Never claim success unless the tool result confirms it.',
@@ -131,9 +162,41 @@ export function stripToolCalls(content: string): string {
 export async function executeTool(
   userId: string,
   call: ToolCall,
-  permissions: AIPermissions
+  permissions: AIPermissions,
+  context?: ToolExecutionContext
 ): Promise<ToolResult> {
   const { tool, args } = call;
+
+  if (tool === 'remember') {
+    const facts = Array.isArray(args.facts)
+      ? args.facts.filter(
+          (fact): fact is string => typeof fact === 'string' && Boolean(fact.trim())
+        )
+      : [];
+    if (!context?.remember) {
+      return {
+        success: false,
+        tool,
+        error: 'Memory is disabled in Settings → AI Settings.',
+        activity: 'Memory is off',
+      };
+    }
+    if (facts.length === 0) {
+      return {
+        success: false,
+        tool,
+        error: 'No facts to remember',
+        activity: 'Nothing to remember',
+      };
+    }
+    const saved = await context.remember(facts);
+    return {
+      success: true,
+      tool,
+      data: { saved },
+      activity: saved.length > 0 ? `Remembered ${saved.length} detail(s)` : 'Already remembered',
+    };
+  }
 
   const requiredPerm = TOOL_PERMISSIONS[tool];
   if (!requiredPerm) {
@@ -153,7 +216,7 @@ export async function executeTool(
     case 'get_wishlist':
       return executeGetWishlist(userId);
     case 'add_to_wishlist':
-      return executeAddToWishlist(userId, args);
+      return executeAddToWishlist(userId, args, context);
     case 'add_multiple_to_wishlist':
       return executeAddMultipleToWishlist(userId, args);
     case 'remove_from_wishlist':
@@ -238,10 +301,11 @@ async function executeGetWishlist(userId: string): Promise<ToolResult> {
 
 async function executeAddToWishlist(
   userId: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  context?: ToolExecutionContext
 ): Promise<ToolResult> {
-  const title = args.title as string | undefined;
-  if (!title || typeof title !== 'string' || !title.trim()) {
+  const title = typeof args.title === 'string' ? args.title.trim() : '';
+  if (!title) {
     return {
       success: false,
       tool: 'add_to_wishlist',
@@ -250,38 +314,100 @@ async function executeAddToWishlist(
     };
   }
 
+  const str = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+  let details: Required<Pick<EnrichedProductDetails, 'title'>> & EnrichedProductDetails = {
+    title,
+    brand: str(args.brand),
+    retailer: str(args.retailer),
+    url: str(args.url),
+    image: str(args.image),
+    category: str(args.category),
+    description: str(args.description),
+    currency: str(args.currency),
+    currentPrice: typeof args.currentPrice === 'number' ? args.currentPrice : undefined,
+    originalPrice: typeof args.originalPrice === 'number' ? args.originalPrice : undefined,
+  };
+
+  // The model is told to supply a full record, but when it only has a name or
+  // is unsure about price/image/URL, look the product up before saving. Never
+  // block an add on enrichment failing.
+  const incomplete =
+    !details.url || !details.image || details.currentPrice == null || !details.brand;
+  if (context?.enrichProduct && incomplete) {
+    context.onActivity?.(`Looking up product details for "${details.title}"`);
+    try {
+      const found = await context.enrichProduct({
+        title: details.title,
+        url: details.url,
+        brand: details.brand,
+        retailer: details.retailer,
+        currentPrice: details.currentPrice,
+        currency: details.currency,
+      });
+      if (found) {
+        details = {
+          ...details,
+          title: details.title || found.title || title,
+          brand: details.brand ?? found.brand,
+          retailer: details.retailer ?? found.retailer,
+          url: details.url ?? found.url,
+          image: details.image ?? found.image,
+          category: details.category ?? found.category,
+          description: details.description ?? found.description,
+          currency: details.currency ?? found.currency,
+          currentPrice: details.currentPrice ?? found.currentPrice,
+          originalPrice: details.originalPrice ?? found.originalPrice,
+        };
+      }
+    } catch {
+      // Best effort — save what the model provided.
+    }
+  }
+
   try {
     const wishlist = await getOrCreateWishlist(userId);
 
     const existing = await prisma.wishlistItem.findFirst({
       where: {
         wishlistId: wishlist.id,
-        title: { equals: title.trim(), mode: 'insensitive' },
+        title: { equals: details.title, mode: 'insensitive' },
         purchased: false,
         archived: false,
       },
-      select: { id: true, title: true },
+      select: { id: true, title: true, url: true, image: true, currentPrice: true },
     });
 
     if (existing) {
       return {
         success: true,
         tool: 'add_to_wishlist',
-        data: { id: existing.id, title: existing.title, status: 'already_exists' },
-        activity: `"${title.trim()}" already in wishlist`,
+        data: {
+          id: existing.id,
+          title: existing.title,
+          status: 'already_exists',
+          url: existing.url,
+          image: existing.image,
+          currentPrice: existing.currentPrice ? Number(existing.currentPrice) : null,
+        },
+        activity: `"${details.title}" already in wishlist`,
       };
     }
 
     const item = await WishlistRepository.addItem({
       wishlistId: wishlist.id,
-      title: title.trim(),
-      brand: (args.brand as string) || undefined,
-      retailer: (args.retailer as string) || undefined,
-      currentPrice: typeof args.currentPrice === 'number' ? args.currentPrice : undefined,
-      url: (args.url as string) || undefined,
-      image: (args.image as string) || undefined,
-      category: (args.category as string) || undefined,
-      notes: (args.notes as string) || undefined,
+      title: details.title,
+      description: details.description,
+      brand: details.brand,
+      retailer: details.retailer,
+      currentPrice: details.currentPrice,
+      originalPrice: details.originalPrice,
+      currency: details.currency ?? 'USD',
+      url: details.url,
+      image: details.image,
+      category: details.category,
+      notes: str(args.notes),
       starPriority:
         typeof args.starPriority === 'number'
           ? Math.max(1, Math.min(4, args.starPriority))
@@ -297,8 +423,8 @@ async function executeAddToWishlist(
       item: {
         id: item.id,
         title: item.title,
-        price: typeof args.currentPrice === 'number' ? args.currentPrice : null,
-        category: (args.category as string) || null,
+        price: details.currentPrice ?? null,
+        category: details.category ?? null,
         status: 'added',
       },
     });
@@ -306,15 +432,27 @@ async function executeAddToWishlist(
     return {
       success: true,
       tool: 'add_to_wishlist',
-      data: { id: item.id, title: item.title, status: 'added' },
-      activity: `Added "${title.trim()}"`,
+      data: {
+        id: item.id,
+        title: item.title,
+        status: 'added',
+        url: item.url,
+        image: item.image,
+        brand: item.brand,
+        retailer: item.retailer,
+        currentPrice: item.currentPrice ? Number(item.currentPrice) : null,
+        currency: item.currency,
+        category: item.category,
+        description: item.description,
+      },
+      activity: `Added "${details.title}"`,
     };
   } catch (err) {
     return {
       success: false,
       tool: 'add_to_wishlist',
       error: err instanceof Error ? err.message : 'Failed',
-      activity: `Failed to add "${title.trim()}"`,
+      activity: `Failed to add "${details.title}"`,
     };
   }
 }
@@ -336,9 +474,12 @@ async function executeAddMultipleToWishlist(
   // Validate items
   const items: {
     title: string;
+    description?: string;
     brand?: string;
     retailer?: string;
     currentPrice?: number;
+    originalPrice?: number;
+    currency?: string;
     url?: string;
     image?: string;
     category?: string;
@@ -352,9 +493,12 @@ async function executeAddMultipleToWishlist(
     if (!title) continue;
     items.push({
       title,
+      description: typeof r.description === 'string' ? r.description : undefined,
       brand: typeof r.brand === 'string' ? r.brand : undefined,
       retailer: typeof r.retailer === 'string' ? r.retailer : undefined,
       currentPrice: typeof r.currentPrice === 'number' ? r.currentPrice : undefined,
+      originalPrice: typeof r.originalPrice === 'number' ? r.originalPrice : undefined,
+      currency: typeof r.currency === 'string' ? r.currency : undefined,
       url: typeof r.url === 'string' ? r.url : undefined,
       image: typeof r.image === 'string' ? r.image : undefined,
       category: typeof r.category === 'string' ? r.category : undefined,
@@ -425,10 +569,12 @@ async function executeAddMultipleToWishlist(
           data: {
             wishlistId: wishlist.id,
             title: item.title,
+            description: item.description ?? null,
             brand: item.brand ?? null,
             retailer: item.retailer ?? null,
             currentPrice: item.currentPrice ?? null,
-            currency: 'USD',
+            originalPrice: item.originalPrice ?? null,
+            currency: item.currency ?? 'USD',
             url: item.url ?? null,
             image: item.image ?? null,
             category: item.category ?? null,

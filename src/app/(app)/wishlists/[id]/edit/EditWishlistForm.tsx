@@ -85,7 +85,8 @@ export function EditWishlistForm({ wishlist }: EditWishlistFormProps) {
           <option value="PUBLIC">Public — anyone with the link can view it</option>
         </Select>
         <p className="text-muted-foreground text-xs">
-          Public lists are read-only for visitors. Only you can edit them.
+          Visitors do not need a DerList account to view a public list. They can request access from
+          the list page to keep it in their Shared tab.
         </p>
         {visibility === 'PUBLIC' && (
           <p className="text-muted-foreground text-xs">

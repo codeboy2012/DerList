@@ -13,6 +13,8 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
 const publicWishlistSelect = {
+  id: true,
+  ownerId: true,
   slug: true,
   title: true,
   description: true,
@@ -87,6 +89,40 @@ export async function getPublicWishlist(username: string, slugOrId: string) {
     where: publicWishlistWhere(username, identifier),
     select: publicWishlistSelect,
   });
+}
+
+/**
+ * What a signed-in visitor may do with a public list. `none` means they are
+ * signed in but have no granted access and no pending request.
+ */
+export type PublicViewerAccess = 'owner' | 'member' | 'pending' | 'none';
+
+/**
+ * Resolve the signed-in viewer's relationship to a public list. The public page
+ * itself stays readable without a session; this only decides which access
+ * affordance to show.
+ */
+export async function getPublicViewerAccess(
+  wishlistId: string,
+  ownerId: string,
+  userId: string
+): Promise<PublicViewerAccess> {
+  if (userId === ownerId) return 'owner';
+
+  const [member, pendingRequest] = await Promise.all([
+    prisma.wishlistMember.findUnique({
+      where: { wishlistId_userId: { wishlistId, userId } },
+      select: { id: true },
+    }),
+    prisma.wishlistAccessRequest.findUnique({
+      where: { wishlistId_userId: { wishlistId, userId } },
+      select: { id: true },
+    }),
+  ]);
+
+  if (member) return 'member';
+  if (pendingRequest) return 'pending';
+  return 'none';
 }
 
 /**

@@ -17,12 +17,9 @@ Anti-bot behaviour (all configurable by environment variable):
   into the page, the approach Crawl4AI documents for CAPTCHA walls.
 
 Authentication: every request except /health must send
-`Authorization: Bearer <token>`. Two kinds of tokens are accepted:
-
-* CRAWL4AI_API_TOKEN, the instance token printed by scripts/local-crawler.sh.
-* A DerList account key (Settings -> Providers -> Crawl4AI API key). It is
-  verified against DERLIST_VERIFY_URL, so a publicly bound server stays locked
-  to active DerList accounts.
+`Authorization: Bearer <token>` using CRAWL4AI_API_TOKEN, the instance token
+printed by scripts/local-crawler.sh. DerList holds this token server-side; app
+accounts use the shared crawler without a per-user key.
 
 Bind to all interfaces with CRAWL4AI_HOST=0.0.0.0 (default 127.0.0.1).
 """
@@ -44,9 +41,6 @@ from fastapi.responses import JSONResponse
 TOKEN = os.environ.get("CRAWL4AI_API_TOKEN", "").strip()
 HOST = os.environ.get("CRAWL4AI_HOST", "127.0.0.1").strip() or "127.0.0.1"
 PORT = int(os.environ.get("CRAWL4AI_PORT", "11235"))
-VERIFY_URL = os.environ.get(
-    "DERLIST_VERIFY_URL", "http://127.0.0.1:3000/api/crawl4ai/verify"
-).strip()
 HEADLESS = os.environ.get("CRAWL4AI_HEADLESS", "1").strip() not in {"0", "false", "False"}
 CAPSOLVER_KEY = os.environ.get("CAPSOLVER_API_KEY", "").strip()
 CHALLENGE_WAIT_MS = int(os.environ.get("CRAWL4AI_CHALLENGE_WAIT_MS", "20000"))
@@ -151,48 +145,10 @@ _state: dict[str, Any] = {}
 _lock = asyncio.Lock()
 # Captcha work discovered by the after_goto hook, reported in the crawl result.
 _captcha_by_url: dict[str, dict[str, Any]] = {}
-# (valid, expires_at) per account key, so verification is not a request on
-# every single crawl.
-_key_cache: dict[str, tuple[bool, float]] = {}
-KEY_CACHE_SECONDS = 300
-KEY_DENY_SECONDS = 30
 
 
-def _post_verify(key: str) -> bool:
-    request = urllib.request.Request(
-        VERIFY_URL,
-        data=json.dumps({"key": key}).encode(),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
-    )
-    with urllib.request.urlopen(request, timeout=5) as response:
-        payload = json.loads(response.read().decode() or "{}")
-    return bool(payload.get("valid"))
-
-
-async def _authorized(authorization: str) -> bool:
-    if TOKEN and authorization == f"Bearer {TOKEN}":
-        return True
-
-    if not authorization.lower().startswith("bearer "):
-        return False
-    key = authorization[7:].strip()
-    if not key:
-        return False
-
-    now = time.monotonic()
-    cached = _key_cache.get(key)
-    if cached and cached[1] > now:
-        return cached[0]
-
-    try:
-        valid = await asyncio.to_thread(_post_verify, key)
-    except Exception:
-        # Fail closed: an unreachable DerList cannot vouch for the key.
-        valid = False
-
-    ttl = KEY_CACHE_SECONDS if valid else KEY_DENY_SECONDS
-    _key_cache[key] = (valid, now + ttl)
-    return valid
+def _authorized(authorization: str) -> bool:
+    return bool(TOKEN) and authorization == f"Bearer {TOKEN}"
 
 
 def _capsolver(action: str, payload: dict[str, Any]) -> dict[str, Any]:
@@ -427,7 +383,6 @@ async def health() -> JSONResponse:
             "service": "derlist-crawl4ai",
             "undetected": True,
             "captcha_solver": bool(CAPSOLVER_KEY),
-            "account_keys": True,
         }
     )
 
@@ -435,7 +390,7 @@ async def health() -> JSONResponse:
 @app.post("/crawl")
 async def crawl(request: Request) -> JSONResponse:
     authorization = request.headers.get("authorization", "")
-    if not await _authorized(authorization):
+    if not _authorized(authorization):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
     try:

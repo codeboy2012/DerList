@@ -221,6 +221,31 @@ function buildInitialData(item: ProductEditorDrawerProps['item']): ProductEditor
 
 /** Merge API response metadata into data state */
 function mergeMetadata(base: ProductEditorData, meta: Record<string, unknown>): ProductEditorData {
+  const metaSellers = Array.isArray(meta.sellers)
+    ? meta.sellers.filter(
+        (seller): seller is Seller => Boolean(seller) && typeof seller === 'object'
+      )
+    : null;
+  const metaImages = Array.isArray(meta.images)
+    ? meta.images.filter(
+        (value): value is string => typeof value === 'string' && value.trim().length > 0
+      )
+    : null;
+
+  // The native image column is the canonical primary. Imported metadata stores
+  // the raw gallery, so putting that first would make every save look like a
+  // new image and re-run background removal.
+  const storedImage = base.images[0] ?? null;
+  const images = storedImage
+    ? [storedImage, ...(metaImages ?? []).filter((image) => image !== storedImage)]
+    : (metaImages ?? base.images);
+  const requestedPrimary =
+    typeof meta.primaryImageIndex === 'number' ? Math.trunc(meta.primaryImageIndex) : 0;
+  const primaryImageIndex =
+    storedImage || images.length === 0
+      ? 0
+      : Math.min(Math.max(requestedPrimary, 0), images.length - 1);
+
   return {
     ...base,
     model: (meta.model as string) || base.model,
@@ -240,9 +265,9 @@ function mergeMetadata(base: ProductEditorData, meta: Record<string, unknown>): 
     promoCode: (meta.promoCode as string) || base.promoCode,
     finalTotal: (meta.finalTotal as string) || base.finalTotal,
     priceLocked: (meta.priceLocked as boolean) || base.priceLocked,
-    sellers: (meta.sellers as Seller[]) || base.sellers,
-    images: (meta.images as string[]) || base.images,
-    primaryImageIndex: (meta.primaryImageIndex as number) ?? base.primaryImageIndex,
+    sellers: metaSellers && metaSellers.length > 0 ? metaSellers : base.sellers,
+    images,
+    primaryImageIndex,
     desiredPrice: (meta.desiredPrice as string) || base.desiredPrice,
     purchaseStatus: (meta.purchaseStatus as string) || base.purchaseStatus,
     needByDate: (meta.needByDate as string) || base.needByDate,
@@ -337,7 +362,11 @@ export function ProductEditorDrawer({
       }
       setIsLoading(false);
     };
+    // Start each open with a clean footer; an aborted request from a previous
+    // open must not leave the drawer stuck on "Saving".
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSaveStatus('idle');
+    setError(null);
     setIsLoading(true);
     loadItem().catch(() => {
       if (!cancelled) setIsLoading(false);
@@ -415,7 +444,9 @@ export function ProductEditorDrawer({
       };
 
       // Determine retailer from preferred seller
-      const preferredSeller = data.sellers.find((s) => s.isPreferred) || data.sellers[0];
+      const preferredSeller = Array.isArray(data.sellers)
+        ? data.sellers.find((s) => s.isPreferred) || data.sellers[0]
+        : undefined;
 
       const body = {
         title: data.title.trim(),
@@ -444,6 +475,7 @@ export function ProductEditorDrawer({
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
+          signal: AbortSignal.timeout(60_000),
         });
         const result = await res.json();
 
@@ -460,11 +492,23 @@ export function ProductEditorDrawer({
         onSave?.();
         if (closeAfter) onClose();
       } catch {
-        setError('Network error. Please try again.');
+        setError('Save failed or timed out. Please try again.');
         setSaveStatus('error');
       }
     },
     [data, item.id, toast, onSave, onClose]
+  );
+
+  // Never leave the footer stuck on "Saving" if an unexpected error happens
+  // before the fetch's own try/catch.
+  const startSave = useCallback(
+    (closeAfter = false) => {
+      void handleSave(closeAfter).catch(() => {
+        setError('Could not save. Please try again.');
+        setSaveStatus('error');
+      });
+    },
+    [handleSave]
   );
 
   // Ctrl+S keyboard shortcut
@@ -473,12 +517,12 @@ export function ProductEditorDrawer({
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 's') {
         e.preventDefault();
-        handleSave(false);
+        startSave(false);
       }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [open, handleSave]);
+  }, [open, startSave]);
 
   // ─── Delete ───
   const handleDelete = useCallback(async () => {
@@ -698,8 +742,8 @@ export function ProductEditorDrawer({
       footer={
         <DrawerFooter
           saveStatus={saveStatus}
-          onSave={() => handleSave(false)}
-          onSaveClose={() => handleSave(true)}
+          onSave={() => startSave(false)}
+          onSaveClose={() => startSave(true)}
           onCancel={() => {
             if (handleBeforeClose()) onClose();
           }}
@@ -979,6 +1023,7 @@ function ProductInfoSection({
   updateField: UpdateFn;
 }) {
   const urlInvalid = data.url !== '' && !data.url.startsWith('http');
+  const [showAdvanced, setShowAdvanced] = useState(false);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
@@ -999,14 +1044,6 @@ function ProductInfoSection({
         />
       </div>
       <div>
-        <FieldLabel label="Model" />
-        <Input
-          value={data.model}
-          onChange={(e) => updateField('model', e.target.value)}
-          placeholder="e.g. RTX 5070 Ti"
-        />
-      </div>
-      <div>
         <FieldLabel label="Category" />
         <Input
           value={data.category}
@@ -1015,50 +1052,6 @@ function ProductInfoSection({
             updateField('wishlistCategory', e.target.value);
           }}
           placeholder="e.g. Graphics Cards"
-        />
-      </div>
-      <div>
-        <FieldLabel label="Sub Category" />
-        <Input
-          value={data.subCategory}
-          onChange={(e) => updateField('subCategory', e.target.value)}
-          placeholder="e.g. High-End"
-        />
-      </div>
-      <div>
-        <FieldLabel label="SKU" />
-        <Input
-          value={data.sku}
-          onChange={(e) => updateField('sku', e.target.value)}
-          placeholder="Retailer SKU"
-          className="font-mono text-sm"
-        />
-      </div>
-      <div>
-        <FieldLabel label="UPC" />
-        <Input
-          value={data.upc}
-          onChange={(e) => updateField('upc', e.target.value)}
-          placeholder="UPC barcode"
-          className="font-mono text-sm"
-        />
-      </div>
-      <div>
-        <FieldLabel label="ASIN" />
-        <Input
-          value={data.asin}
-          onChange={(e) => updateField('asin', e.target.value)}
-          placeholder="Amazon ASIN"
-          className="font-mono text-sm"
-        />
-      </div>
-      <div>
-        <FieldLabel label="MPN" />
-        <Input
-          value={data.mpn}
-          onChange={(e) => updateField('mpn', e.target.value)}
-          placeholder="Manufacturer Part #"
-          className="font-mono text-sm"
         />
       </div>
       <div className="sm:col-span-2">
@@ -1073,15 +1066,6 @@ function ProductInfoSection({
         {urlInvalid && (
           <p className="text-danger mt-1 text-xs">Must be a valid URL starting with http</p>
         )}
-      </div>
-      <div className="sm:col-span-2">
-        <FieldLabel label="Store URL" />
-        <Input
-          value={data.storeUrl}
-          onChange={(e) => updateField('storeUrl', e.target.value)}
-          type="url"
-          placeholder="https://..."
-        />
       </div>
       <div className="sm:col-span-2">
         <FieldLabel label="Description" />
@@ -1101,13 +1085,101 @@ function ProductInfoSection({
           rows={2}
         />
       </div>
-      <div className="sm:col-span-2">
-        <FieldLabel label="Tags" />
-        <Input
-          value={data.tags}
-          onChange={(e) => updateField('tags', e.target.value)}
-          placeholder="Comma-separated tags"
-        />
+      <div className="border-border overflow-hidden rounded-md border sm:col-span-2">
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((value) => !value)}
+          aria-expanded={showAdvanced}
+          aria-controls="product-info-more"
+          className="hover:bg-surface/50 flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors"
+        >
+          <ChevronDown
+            className={cn(
+              'text-muted-foreground h-4 w-4 shrink-0 transition-transform',
+              !showAdvanced && '-rotate-90'
+            )}
+          />
+          <span className="text-sm font-medium">More details</span>
+          <span className="text-muted-foreground ml-auto hidden text-xs sm:inline">
+            Model, sub category, SKU, UPC, ASIN, MPN, store URL, tags
+          </span>
+        </button>
+        {showAdvanced && (
+          <div
+            id="product-info-more"
+            className="border-border grid gap-4 border-t p-3 sm:grid-cols-2"
+          >
+            <div>
+              <FieldLabel label="Model" />
+              <Input
+                value={data.model}
+                onChange={(e) => updateField('model', e.target.value)}
+                placeholder="e.g. RTX 5070 Ti"
+              />
+            </div>
+            <div>
+              <FieldLabel label="Sub Category" />
+              <Input
+                value={data.subCategory}
+                onChange={(e) => updateField('subCategory', e.target.value)}
+                placeholder="e.g. High-End"
+              />
+            </div>
+            <div>
+              <FieldLabel label="SKU" />
+              <Input
+                value={data.sku}
+                onChange={(e) => updateField('sku', e.target.value)}
+                placeholder="Retailer SKU"
+                className="font-mono text-sm"
+              />
+            </div>
+            <div>
+              <FieldLabel label="UPC" />
+              <Input
+                value={data.upc}
+                onChange={(e) => updateField('upc', e.target.value)}
+                placeholder="UPC barcode"
+                className="font-mono text-sm"
+              />
+            </div>
+            <div>
+              <FieldLabel label="ASIN" />
+              <Input
+                value={data.asin}
+                onChange={(e) => updateField('asin', e.target.value)}
+                placeholder="Amazon ASIN"
+                className="font-mono text-sm"
+              />
+            </div>
+            <div>
+              <FieldLabel label="MPN" />
+              <Input
+                value={data.mpn}
+                onChange={(e) => updateField('mpn', e.target.value)}
+                placeholder="Manufacturer Part #"
+                className="font-mono text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <FieldLabel label="Store URL" />
+              <Input
+                value={data.storeUrl}
+                onChange={(e) => updateField('storeUrl', e.target.value)}
+                type="url"
+                placeholder="https://..."
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <FieldLabel label="Tags" />
+              <Input
+                value={data.tags}
+                onChange={(e) => updateField('tags', e.target.value)}
+                placeholder="Comma-separated tags"
+              />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

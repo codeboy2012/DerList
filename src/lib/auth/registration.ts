@@ -3,7 +3,6 @@ import { generateUniqueUsername, normalizeEmail, normalizeUsername } from '@/lib
 import { configuredOwnerEmail, isOwnerVacant } from '@/lib/auth/ownership';
 import { hashPassword, PASSWORD_NOT_SET } from '@/lib/auth/password';
 import { prisma } from '@/lib/prisma';
-import { ensureCrawl4AIKey } from '@/lib/products/crawl4ai-account-key';
 
 export class DuplicateAccountError extends Error {
   constructor(public readonly field: 'email' | 'username') {
@@ -30,19 +29,6 @@ export interface CreateAccountInput {
  * usernames retry with a new suffix; a user-chosen username reports the
  * conflict instead of silently changing it.
  */
-/**
- * Every account gets the key it uses for the shared Crawl4AI crawler. A
- * failure here must not block signup; the account can set one up in settings.
- */
-async function withCrawl4AIKey<T extends { id: string }>(user: T): Promise<T> {
-  try {
-    await ensureCrawl4AIKey(user.id);
-  } catch (error) {
-    console.error('[crawl4ai] Could not create the account API key:', error);
-  }
-  return user;
-}
-
 export async function createAccount(input: CreateAccountInput) {
   const email = normalizeEmail(input.email);
   const providedUsername = input.username ? normalizeUsername(input.username) : null;
@@ -73,18 +59,16 @@ export async function createAccount(input: CreateAccountInput) {
   const role = configuredOwnerEmail() === email && (await isOwnerVacant()) ? Role.OWNER : undefined;
 
   try {
-    return await withCrawl4AIKey(
-      await prisma.user.create({
-        data: {
-          email,
-          username,
-          displayName,
-          passwordHash,
-          emailVerified: input.emailVerified ?? false,
-          role,
-        },
-      })
-    );
+    return await prisma.user.create({
+      data: {
+        email,
+        username,
+        displayName,
+        passwordHash,
+        emailVerified: input.emailVerified ?? false,
+        role,
+      },
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       const target = String(error.meta?.target ?? '').toLowerCase();
@@ -95,18 +79,16 @@ export async function createAccount(input: CreateAccountInput) {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const retryUsername = await generateUniqueUsername(email);
           try {
-            return await withCrawl4AIKey(
-              await prisma.user.create({
-                data: {
-                  email,
-                  username: retryUsername,
-                  displayName: input.displayName?.trim() || retryUsername,
-                  passwordHash,
-                  emailVerified: input.emailVerified ?? false,
-                  role,
-                },
-              })
-            );
+            return await prisma.user.create({
+              data: {
+                email,
+                username: retryUsername,
+                displayName: input.displayName?.trim() || retryUsername,
+                passwordHash,
+                emailVerified: input.emailVerified ?? false,
+                role,
+              },
+            });
           } catch (retryError) {
             if (
               !(retryError instanceof Prisma.PrismaClientKnownRequestError) ||

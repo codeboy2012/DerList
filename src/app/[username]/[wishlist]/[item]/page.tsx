@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ArrowLeft, ArrowUpRight, ExternalLink, Gift, Globe2 } from 'lucide-react';
+import { formatDealLabel } from '@/lib/format';
 import { siteConfig } from '@/lib/site-config';
 import { getPublicWishlistItem, type PublicWishlistItemDetail } from '@/lib/wishlists/public';
 import { Logo } from '@/components/ui/Logo';
@@ -19,14 +20,18 @@ interface PageProps {
   params: Promise<{ username: string; wishlist: string; item: string }>;
 }
 
-function publicWishlistPath(item: PublicWishlistItemDetail): string {
+function publicWishlistBasePath(item: PublicWishlistItemDetail): string {
   return `/${encodeURIComponent(item.wishlist.owner.username)}/${encodeURIComponent(
     item.wishlist.slug
   )}`;
 }
 
+function publicWishlistPath(item: PublicWishlistItemDetail): string {
+  return `${publicWishlistBasePath(item)}?view=category`;
+}
+
 function publicItemPath(item: PublicWishlistItemDetail): string {
-  return `${publicWishlistPath(item)}/${encodeURIComponent(item.id)}`;
+  return `${publicWishlistBasePath(item)}/${encodeURIComponent(item.id)}`;
 }
 
 function formatMoney(
@@ -80,6 +85,12 @@ export default async function PublicWishlistItemPage({ params }: PageProps) {
   const wishlistPath = publicWishlistPath(item);
   const price = formatMoney(item.currentPrice, item.currency);
   const originalPrice = formatMoney(item.originalPrice, item.currency);
+  const dealLabel = formatDealLabel({
+    currentPrice: item.currentPrice == null ? null : Number(item.currentPrice),
+    originalPrice: item.originalPrice == null ? null : Number(item.originalPrice),
+    dealInfo: item.dealInfo,
+    currency: item.currency,
+  });
   const subtitle = [item.brand, item.model].filter(Boolean).join(' · ');
   const ownerInitial = item.wishlist.owner.displayName.trim().charAt(0).toUpperCase() || 'D';
 
@@ -167,9 +178,9 @@ export default async function PublicWishlistItemPage({ params }: PageProps) {
                 )}
               </div>
 
-              {item.dealInfo && (
+              {dealLabel && (
                 <p className="border-border bg-background/60 text-muted-foreground rounded-lg border px-3 py-2 text-xs break-words">
-                  {item.dealInfo}
+                  {dealLabel}
                 </p>
               )}
 

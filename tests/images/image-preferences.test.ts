@@ -5,12 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applyImagePreferences,
   getBackgroundRemovalModel,
+  getImagePreferences,
   isBackgroundRemovalConfigured,
   removeImageBackground,
 } from '@/lib/images/processing';
 
 const state = vi.hoisted(() => ({
   settings: { autoRemoveBackground: false, mainImageOnly: false },
+  missingUser: false,
   mediaCreate: vi.fn(async () => ({})),
   storageSave: vi.fn(async () => 'products/processed.png'),
   storageUrl: vi.fn(() => '/uploads/products/processed.png'),
@@ -20,7 +22,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: {
-      findUnique: async () => state.settings,
+      findUnique: async () => (state.missingUser ? null : state.settings),
     },
     media: {
       create: state.mediaCreate,
@@ -38,6 +40,7 @@ vi.mock('@/lib/uploads', () => ({
 describe('product image preferences', () => {
   beforeEach(() => {
     state.settings = { autoRemoveBackground: false, mainImageOnly: false };
+    state.missingUser = false;
     delete process.env.IMAGE_REMOVAL_URL;
     delete process.env.IMAGE_REMOVAL_MODEL;
     state.mediaCreate.mockClear();
@@ -63,6 +66,15 @@ describe('product image preferences', () => {
     expect(result).toEqual({
       image: 'https://example.test/main.jpg',
       extraImages: ['https://example.test/extra.jpg'],
+    });
+  });
+
+  it('treats background removal as on when a user row cannot be loaded', async () => {
+    state.missingUser = true;
+
+    await expect(getImagePreferences('user-1')).resolves.toEqual({
+      autoRemoveBackground: true,
+      mainImageOnly: false,
     });
   });
 

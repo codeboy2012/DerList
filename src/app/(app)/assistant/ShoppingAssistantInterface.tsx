@@ -3,24 +3,24 @@
 /**
  * Shopping Assistant Interface
  *
- * Full conversational AI shopping assistant with:
- * - Chat messages with streaming-like UX
- * - Product cards for recommendations
- * - Tool activity indicators
- * - Wishlist permission controls
- * - Conversation history sidebar
- * - Starter prompts
+ * Desktop-first research workspace with a persistent history rail, a live
+ * activity panel, per-conversation model selection, and streaming tool events.
  */
 import Link from 'next/link';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Activity,
   AlertCircle,
   Bot,
+  Brain,
+  CheckCircle2,
+  ChevronDown,
   ExternalLink,
-  List,
+  History,
   Loader2,
   MessageCircle,
   Package,
+  PanelRight,
   Plus,
   Send,
   Settings,
@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { Button } from '@/components/ui/Button';
-import { LiveWishlistPanel } from '@/components/wishlist/LiveWishlistPanel';
+import { Select } from '@/components/ui/Select';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -48,6 +48,8 @@ interface ConversationMessage {
 interface Conversation {
   id: string;
   title: string;
+  providerConfigId?: string | null;
+  model?: string | null;
   messages: ConversationMessage[];
   updatedAt: string;
 }
@@ -60,6 +62,7 @@ interface ProductResult {
   image?: string;
   retailer?: string;
   brand?: string;
+  description?: string;
 }
 
 interface ToolResultData {
@@ -70,380 +73,810 @@ interface ToolResultData {
   activity: string;
 }
 
+interface ActivityStep {
+  id: string;
+  label: string;
+  status: 'running' | 'done' | 'failed';
+  tool?: string;
+}
+
+interface ModelGroup {
+  providerConfigId: string;
+  providerId: string;
+  providerName: string;
+  defaultModel: string;
+  models: string[];
+}
+
 interface Props {
   userId: string;
   initialConversations: Conversation[];
   hasProviders: boolean;
   permissions: Record<string, boolean>;
+  models: ModelGroup[];
+  memoryEnabled: boolean;
+  memoryCount: number;
+  promptMode: string;
+}
+
+interface AssistantDoneEvent {
+  type: 'done';
+  message: string;
+  products?: ProductResult[];
+  conversationId: string;
+  toolResults?: ToolResultData[];
+  activity?: { label: string; status: string; at: string }[];
+  model?: string;
+  provider?: string;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Starter Prompts
+// Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
 const STARTER_PROMPTS = [
-  { text: 'Find me a gaming monitor under $300', icon: ShoppingCart },
-  { text: 'Build me a $1,500 gaming PC', icon: Package },
-  { text: 'Compare RTX 5070 vs RX 9070 XT', icon: Sparkles },
-  { text: "What's on my wishlist?", icon: List },
+  {
+    text: 'Find me a 27-inch 1440p gaming monitor under $300',
+    icon: ShoppingCart,
+    hint: 'Research + comparison',
+  },
+  {
+    text: 'Build me a $1,500 gaming PC and explain the trade-offs',
+    icon: Sparkles,
+    hint: 'Compatibility-aware build',
+  },
+  { text: 'Compare the RTX 5070 vs RX 9070 XT for 1440p', icon: Package, hint: 'Head-to-head' },
+  {
+    text: 'Add AirPods Pro 3 to my wishlist with the best current price',
+    icon: Plus,
+    hint: 'Full product details',
+  },
 ];
+
+let idCounter = 0;
+function nextId(prefix: string): string {
+  idCounter += 1;
+  return `${prefix}-${Date.now()}-${idCounter}`;
+}
+
+function parseModelKey(key: string): { providerConfigId?: string; model?: string } {
+  const [providerConfigId, model] = key.split('::');
+  return { providerConfigId: providerConfigId || undefined, model: model || undefined };
+}
+
+function modelKey(providerConfigId?: string | null, model?: string | null): string {
+  return providerConfigId && model ? `${providerConfigId}::${model}` : '';
+}
+
+function shortModel(model?: string | null): string {
+  if (!model) return 'Default model';
+  const tail = model.split('/').pop() ?? model;
+  return tail.length > 30 ? `${tail.slice(0, 29)}…` : tail;
+}
+
+function relativeTime(iso: string): string {
+  const time = new Date(iso).getTime();
+  const diff = Date.now() - time;
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function messageActivity(message: ConversationMessage): ActivityStep[] {
+  const raw = message.data?.activity as
+    { label?: unknown; status?: unknown; at?: unknown }[] | undefined;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((step) => typeof step?.label === 'string')
+    .map((step, index) => ({
+      id: `saved-${message.id}-${index}`,
+      label: step.label as string,
+      status: step.status === 'failed' ? 'failed' : 'done',
+    }));
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Component
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * Message ids are generated inside event handlers. Keeping the impure call in
- * a module-level helper keeps the component body pure for React's compiler
- * checks (and makes the id scheme easy to change in one place).
- */
-function messageId(prefix: 'temp' | 'msg'): string {
-  return `${prefix}-${Date.now()}`;
-}
-
-export function ShoppingAssistantInterface({ initialConversations, hasProviders }: Props) {
+export function ShoppingAssistantInterface({
+  initialConversations,
+  hasProviders,
+  models,
+  memoryEnabled,
+  memoryCount,
+  promptMode,
+}: Props) {
   const [conversations, setConversations] = useState<Conversation[]>(initialConversations);
   const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [toolActivity, setToolActivity] = useState<string | null>(null);
+  const [activity, setActivity] = useState<ActivityStep[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showSidebar, setShowSidebar] = useState(false);
-  const [showWishlist, setShowWishlist] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [memoryCountLive, setMemoryCountLive] = useState(memoryCount);
+
+  const firstModel = models[0];
+  const [selectedModelKey, setSelectedModelKey] = useState(
+    firstModel ? modelKey(firstModel.providerConfigId, firstModel.defaultModel) : ''
+  );
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, []);
 
   useEffect(() => {
     scrollToBottom();
-  }, [activeConversation?.messages, scrollToBottom]);
+  }, [activeConversation?.messages, isLoading, scrollToBottom]);
 
-  // Auto-resize textarea
-  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setMessage(e.target.value);
-    e.target.style.height = 'auto';
-    e.target.style.height = Math.min(e.target.scrollHeight, 150) + 'px';
+  useEffect(() => {
+    if (!isLoading) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsed(Math.floor((Date.now() - started) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isLoading]);
+
+  const pushActivity = (label: string, status: ActivityStep['status'], tool?: string) => {
+    setActivity((prev) =>
+      [
+        ...prev.map((step) =>
+          step.status === 'running' ? { ...step, status: 'done' as const } : step
+        ),
+        { id: nextId('step'), label, status, tool },
+      ].slice(-30)
+    );
   };
 
-  const sendMessage = async (userMessage: string) => {
-    if (!userMessage.trim() || isLoading) return;
+  const resolveSelection = () => {
+    const selected = parseModelKey(selectedModelKey);
+    const group =
+      models.find((item) => item.providerConfigId === selected.providerConfigId) ?? models[0];
+    return {
+      providerConfigId: group?.providerConfigId,
+      model: selected.model ?? group?.defaultModel,
+    };
+  };
 
-    setMessage('');
-    setError(null);
-    setIsLoading(true);
-    setToolActivity('Thinking...');
-
-    // Optimistically add user message to UI
-    const tempUserMsg: ConversationMessage = {
-      id: messageId('temp'),
-      role: 'user',
-      content: userMessage,
+  const applyDone = (
+    done: AssistantDoneEvent,
+    optimistic: ConversationMessage[],
+    prompt: string
+  ) => {
+    const assistantMessage: ConversationMessage = {
+      id: nextId('msg'),
+      role: 'assistant',
+      content: done.message,
+      data: {
+        ...(done.products?.length ? { products: done.products } : {}),
+        ...(done.toolResults?.length ? { toolResults: done.toolResults } : {}),
+        ...(done.activity?.length ? { activity: done.activity } : {}),
+        model: done.model,
+        provider: done.provider,
+      },
       timestamp: new Date().toISOString(),
     };
 
-    setActiveConversation((prev) => {
-      if (prev) {
-        return { ...prev, messages: [...prev.messages, tempUserMsg] };
+    const selection = parseModelKey(selectedModelKey);
+
+    // The provider may substitute a retired or over-quota model. Keep the
+    // picker on the model that actually answered so the next turn starts there.
+    if (done.model) {
+      const group =
+        models.find(
+          (item) =>
+            item.providerConfigId === selection.providerConfigId &&
+            item.models.includes(done.model as string)
+        ) ?? models.find((item) => item.models.includes(done.model as string));
+      if (group) {
+        const key = modelKey(group.providerConfigId, done.model);
+        if (key && key !== selectedModelKey) setSelectedModelKey(key);
       }
-      return {
-        id: 'temp',
-        title: userMessage.slice(0, 50),
-        messages: [tempUserMsg],
+    }
+
+    setActiveConversation((prev) => ({
+      id: done.conversationId,
+      title: prev?.title || prompt.slice(0, 60),
+      providerConfigId: selection.providerConfigId ?? prev?.providerConfigId,
+      model: done.model ?? selection.model ?? prev?.model,
+      messages: [...optimistic, assistantMessage],
+      updatedAt: new Date().toISOString(),
+    }));
+
+    setConversations((prev) => {
+      const entry: Conversation = {
+        id: done.conversationId,
+        title: prev.find((c) => c.id === done.conversationId)?.title || prompt.slice(0, 60),
+        providerConfigId: selection.providerConfigId,
+        model: done.model ?? selection.model,
+        messages: [],
         updatedAt: new Date().toISOString(),
       };
+      const without = prev.filter((c) => c.id !== done.conversationId);
+      return [entry, ...without];
     });
 
+    setActivity((prev) => prev.map((step) => ({ ...step, status: 'done' as const })));
+  };
+
+  const consumeStream = async (
+    response: Response,
+    optimistic: ConversationMessage[],
+    prompt: string
+  ) => {
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('The assistant returned an empty stream.');
+
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finished = false;
+    let doneEvent: AssistantDoneEvent | null = null;
+
+    const handleEvent = (event: Record<string, unknown>) => {
+      switch (event.type) {
+        case 'phase':
+          if (typeof event.label === 'string') pushActivity(event.label, 'running');
+          break;
+        case 'tool_start':
+          pushActivity(
+            typeof event.label === 'string' ? event.label : 'Using a tool',
+            'running',
+            typeof event.tool === 'string' ? event.tool : undefined
+          );
+          break;
+        case 'tool_result': {
+          const result = event.result as ToolResultData | undefined;
+          pushActivity(
+            result?.activity ?? 'Tool finished',
+            result?.success ? 'done' : 'failed',
+            typeof event.tool === 'string' ? event.tool : undefined
+          );
+          break;
+        }
+        case 'memory': {
+          const facts = event.facts;
+          if (Array.isArray(facts) && facts.length > 0) {
+            setMemoryCountLive((count) => count + facts.length);
+            pushActivity(`Remembered ${facts.length} detail(s)`, 'done');
+          }
+          break;
+        }
+        case 'notice':
+          if (typeof event.message === 'string') pushActivity(event.message, 'done');
+          break;
+        case 'message':
+          finished = true;
+          break;
+        case 'done':
+          doneEvent = event as unknown as AssistantDoneEvent;
+          break;
+        case 'error':
+          throw new Error(typeof event.message === 'string' ? event.message : 'Assistant failed.');
+        default:
+          break;
+      }
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        handleEvent(JSON.parse(trimmed) as Record<string, unknown>);
+      }
+    }
+
+    if (buffer.trim()) handleEvent(JSON.parse(buffer) as Record<string, unknown>);
+    if (!finished && !doneEvent) throw new Error('The assistant stream ended unexpectedly.');
+
+    if (doneEvent) applyDone(doneEvent, optimistic, prompt);
+  };
+
+  const sendMessage = async (raw: string) => {
+    const prompt = raw.trim();
+    if (!prompt || isLoading) return;
+
+    const optimistic: ConversationMessage = {
+      id: nextId('user'),
+      role: 'user',
+      content: prompt,
+      timestamp: new Date().toISOString(),
+    };
+
+    const history = activeConversation?.messages ?? [];
+    setMessage('');
+    setError(null);
+    setActivity([{ id: nextId('step'), label: 'Sending to the assistant', status: 'running' }]);
+    setIsLoading(true);
+    setShowActivity(true);
+    setActiveConversation((prev) => ({
+      id: prev?.id ?? 'temp',
+      title: prev?.title || prompt.slice(0, 60),
+      providerConfigId: prev?.providerConfigId,
+      model: prev?.model,
+      messages: [...(prev?.messages ?? []), optimistic],
+      updatedAt: new Date().toISOString(),
+    }));
+
+    const selection = resolveSelection();
+
     try {
-      const res = await fetch('/api/assistant/query', {
+      const response = await fetch('/api/assistant/query', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: userMessage,
-          conversationId: activeConversation?.id !== 'temp' ? activeConversation?.id : undefined,
+          message: prompt,
+          conversationId:
+            activeConversation && activeConversation.id !== 'temp'
+              ? activeConversation.id
+              : undefined,
+          providerConfigId: selection.providerConfigId,
+          model: selection.model,
+          stream: true,
         }),
       });
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({ error: 'Request failed' }));
-        throw new Error(errData.error || `Request failed (${res.status})`);
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error || `Request failed (${response.status})`);
       }
 
-      const data = await res.json();
-
-      if (!data.success) {
-        throw new Error(data.error || 'Assistant request failed');
-      }
-
-      const assistantMsg: ConversationMessage = {
-        id: messageId('msg'),
-        role: 'assistant',
-        content: data.message,
-        data: {
-          ...(data.products ? { products: data.products } : {}),
-          ...(data.toolResults ? { toolResults: data.toolResults } : {}),
-        },
-        timestamp: new Date().toISOString(),
-      };
-
-      const convId = data.conversationId;
-
-      setActiveConversation((prev) => {
-        const msgs = prev ? prev.messages.filter((m) => m.id !== `temp-${Date.now()}`) : [];
-        return {
-          id: convId,
-          title: prev?.title || userMessage.slice(0, 50),
-          messages: [...msgs, assistantMsg],
-          updatedAt: new Date().toISOString(),
-        };
-      });
-
-      // Update sidebar
-      setConversations((prev) => {
-        const exists = prev.find((c) => c.id === convId);
-        if (exists) {
-          return prev.map((c) =>
-            c.id === convId ? { ...c, updatedAt: new Date().toISOString() } : c
-          );
+      if ((response.headers.get('content-type') || '').includes('application/json')) {
+        const data = (await response.json()) as {
+          success?: boolean;
+          error?: string;
+        } & Partial<AssistantDoneEvent>;
+        if (!data.success || !data.message || !data.conversationId) {
+          throw new Error(data.error || 'Assistant request failed.');
         }
-        return [
-          {
-            id: convId,
-            title: userMessage.slice(0, 50),
-            messages: [],
-            updatedAt: new Date().toISOString(),
-          },
-          ...prev,
-        ];
-      });
+        applyDone(data as AssistantDoneEvent, [...history, optimistic], prompt);
+        return;
+      }
+
+      await consumeStream(response, [...history, optimistic], prompt);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      const detail = err instanceof Error ? err.message : 'Something went wrong';
+      setError(detail);
+      setActivity((prev) => [
+        ...prev.map((step) =>
+          step.status === 'running' ? { ...step, status: 'done' as const } : step
+        ),
+        { id: nextId('step'), label: detail, status: 'failed' },
+      ]);
     } finally {
       setIsLoading(false);
-      setToolActivity(null);
+      setElapsed(0);
       inputRef.current?.focus();
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    sendMessage(message.trim());
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    void sendMessage(message);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      sendMessage(message.trim());
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      void sendMessage(message);
     }
   };
 
   const handleNewConversation = () => {
     setActiveConversation(null);
     setError(null);
+    setActivity([]);
     setShowSidebar(false);
     inputRef.current?.focus();
   };
 
   const handleConversationSelect = async (id: string) => {
     try {
-      const res = await fetch(`/api/assistant/conversations/${id}`);
-      if (res.ok) {
-        const data = await res.json();
-        const conv = data.conversation;
-        setActiveConversation({
-          id: conv.id,
-          title: conv.title,
-          messages: conv.messages.map(
-            (m: {
-              id: string;
-              role: string;
-              content: string;
-              data: unknown;
-              createdAt: string;
-            }) => ({
-              id: m.id,
-              role: m.role,
-              content: m.content,
-              data: m.data as Record<string, unknown> | null,
-              timestamp: m.createdAt,
-            })
-          ),
-          updatedAt: conv.updatedAt,
-        });
-        setShowSidebar(false);
-      }
+      const response = await fetch(`/api/assistant/conversations/${id}`);
+      if (!response.ok) return;
+      const data = await response.json();
+      const conv = data.conversation;
+      setActiveConversation({
+        id: conv.id,
+        title: conv.title,
+        providerConfigId: conv.providerConfigId,
+        model: conv.model,
+        messages: conv.messages.map(
+          (item: {
+            id: string;
+            role: string;
+            content: string;
+            data: unknown;
+            createdAt: string;
+          }) => ({
+            id: item.id,
+            role: item.role,
+            content: item.content,
+            data: item.data as Record<string, unknown> | null,
+            timestamp: item.createdAt,
+          })
+        ),
+        updatedAt: conv.updatedAt,
+      });
+      const key = modelKey(conv.providerConfigId, conv.model);
+      if (key) setSelectedModelKey(key);
+      setActivity([]);
+      setShowSidebar(false);
+      setShowActivity(false);
     } catch {
-      // Silently fail
+      setError('Could not load that conversation.');
     }
   };
 
-  const handleDeleteConversation = async (id: string) => {
+  const handleDeleteConversation = async (id: string, event: React.MouseEvent) => {
+    event.stopPropagation();
     try {
       await fetch(`/api/assistant/conversations/${id}`, { method: 'DELETE' });
-      setConversations((prev) => prev.filter((c) => c.id !== id));
+      setConversations((prev) => prev.filter((conversation) => conversation.id !== id));
       if (activeConversation?.id === id) setActiveConversation(null);
     } catch {
-      // Silently fail
+      setError('Could not delete that conversation.');
     }
   };
 
-  // ─── No providers state ───
+  const handleModelChange = (key: string) => {
+    setSelectedModelKey(key);
+    const selection = parseModelKey(key);
+    if (activeConversation && activeConversation.id !== 'temp') {
+      setActiveConversation((prev) =>
+        prev
+          ? { ...prev, providerConfigId: selection.providerConfigId, model: selection.model }
+          : prev
+      );
+      setConversations((prev) =>
+        prev.map((conversation) =>
+          conversation.id === activeConversation.id
+            ? {
+                ...conversation,
+                providerConfigId: selection.providerConfigId,
+                model: selection.model,
+              }
+            : conversation
+        )
+      );
+      void fetch(`/api/assistant/conversations/${activeConversation.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(selection),
+      }).catch(() => {});
+    }
+  };
+
+  const messages = activeConversation?.messages ?? [];
+  const selected = parseModelKey(selectedModelKey);
+  const selectedGroup =
+    models.find((group) => group.providerConfigId === selected.providerConfigId) ?? models[0];
+  const selectedModel = selected.model ?? selectedGroup?.defaultModel ?? '';
+  const lastRunning = [...activity].reverse().find((step) => step.status === 'running');
+  const title =
+    activeConversation && activeConversation.id !== 'temp'
+      ? activeConversation.title
+      : 'New conversation';
+
   if (!hasProviders) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-        <div className="bg-surface flex h-16 w-16 items-center justify-center rounded-lg">
+      <div className="border-border bg-card/30 flex min-h-[60svh] flex-col items-center justify-center gap-4 rounded-xl border p-8 text-center">
+        <div className="bg-surface flex h-16 w-16 items-center justify-center rounded-xl">
           <Bot className="text-muted-foreground h-8 w-8" />
         </div>
-        <h2 className="text-xl font-semibold">Configure an AI Provider</h2>
+        <h2 className="text-xl font-semibold">Connect an AI provider</h2>
         <p className="text-muted-foreground max-w-md text-sm">
-          The Shopping Assistant needs an AI provider to work. Add one in Settings → Providers.
+          The assistant needs a working AI provider before it can research products, compare prices,
+          or manage your wishlist.
         </p>
         <Button asChild size="md">
           <Link href="/settings/providers">
             <Settings className="mr-2 h-4 w-4" />
-            Configure Providers
+            Configure providers
           </Link>
         </Button>
       </div>
     );
   }
 
-  const messages = activeConversation?.messages ?? [];
+  const historyList = (
+    <div className="flex h-full flex-col">
+      <div className="border-border flex items-center justify-between border-b px-3 py-3">
+        <span className="text-sm font-semibold">Chats</span>
+        <button
+          type="button"
+          onClick={handleNewConversation}
+          className="text-muted-foreground hover:text-foreground hover:bg-surface rounded-md p-1.5 transition-colors"
+          aria-label="New conversation"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        {conversations.length === 0 ? (
+          <p className="text-muted-foreground p-4 text-center text-xs">No chats yet.</p>
+        ) : (
+          <div className="space-y-1">
+            {conversations.map((conversation) => (
+              <div
+                key={conversation.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => void handleConversationSelect(conversation.id)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    void handleConversationSelect(conversation.id);
+                  }
+                }}
+                className={cn(
+                  'group flex cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 text-left transition-colors',
+                  activeConversation?.id === conversation.id
+                    ? 'bg-accent/10 text-accent'
+                    : 'text-muted-foreground hover:bg-surface hover:text-foreground'
+                )}
+              >
+                <MessageCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium">{conversation.title}</p>
+                  <p className="text-muted-foreground/70 mt-0.5 truncate text-[10px]">
+                    {relativeTime(conversation.updatedAt)}
+                    {conversation.model ? ` · ${shortModel(conversation.model)}` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={(event) => void handleDeleteConversation(conversation.id, event)}
+                  className="text-muted-foreground hover:text-danger shrink-0 rounded p-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  aria-label={`Delete ${conversation.title}`}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="border-border border-t p-3">
+        <Link
+          href="/settings/ai"
+          className="text-muted-foreground hover:text-foreground flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors"
+        >
+          <Settings className="h-3.5 w-3.5" />
+          Assistant settings
+        </Link>
+      </div>
+    </div>
+  );
+
+  const activityPanel = (
+    <div className="flex h-full flex-col">
+      <div className="border-border flex items-center gap-2 border-b px-4 py-3">
+        <Activity className="text-accent h-4 w-4" />
+        <span className="text-sm font-semibold">Live activity</span>
+        {isLoading && (
+          <Loader2 className="text-muted-foreground ml-auto h-3.5 w-3.5 animate-spin" />
+        )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        {activity.length === 0 ? (
+          <div className="space-y-3 p-2">
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              When you ask something, every step appears here as it happens: reading your request,
+              choosing a model, calling tools, looking up product details, and writing the answer.
+            </p>
+            <div className="border-border bg-surface/40 rounded-lg border p-3">
+              <div className="text-muted-foreground flex items-center gap-2 text-[11px] font-medium tracking-wide uppercase">
+                <Brain className="h-3.5 w-3.5" />
+                Memory
+              </div>
+              <p className="mt-1 text-xs">
+                {memoryEnabled ? `On · ${memoryCountLive} saved detail(s)` : 'Off'}
+              </p>
+              <p className="text-muted-foreground mt-1 text-[11px] leading-relaxed">
+                {memoryEnabled
+                  ? 'The assistant remembers durable preferences you share.'
+                  : 'Turn it on in Assistant settings to personalize answers over time.'}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <ol className="space-y-1.5">
+            {activity.map((step) => (
+              <li
+                key={step.id}
+                className={cn(
+                  'flex items-start gap-2 rounded-md px-2 py-1.5 text-xs',
+                  step.status === 'running' && 'bg-accent/5 text-foreground',
+                  step.status === 'failed' && 'text-danger'
+                )}
+              >
+                {step.status === 'running' ? (
+                  <Loader2 className="text-accent mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin" />
+                ) : step.status === 'failed' ? (
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="text-success mt-0.5 h-3.5 w-3.5 shrink-0" />
+                )}
+                <span
+                  className={cn('leading-snug', step.status === 'done' && 'text-muted-foreground')}
+                >
+                  {step.label}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      <div className="border-border space-y-2 border-t p-4 text-[11px]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-muted-foreground">Model</span>
+          <span className="truncate font-medium">{shortModel(selectedModel)}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-muted-foreground">Prompt</span>
+          <span className="font-medium capitalize">
+            {promptMode === 'derlist' ? 'DerList' : promptMode}
+          </span>
+        </div>
+        <Link
+          href="/settings/ai"
+          className="text-accent hover:text-accent/80 inline-flex items-center gap-1 pt-1"
+        >
+          Manage prompt & memory <ExternalLink className="h-3 w-3" />
+        </Link>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="border-border bg-card/30 flex h-[calc(100svh-10rem)] min-h-[560px] flex-col overflow-hidden rounded-xl border lg:h-[calc(100svh-8.75rem)]">
       {/* Header */}
-      <div className="border-border flex items-center justify-between border-b px-4 py-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowSidebar(!showSidebar)}
-            className="text-muted-foreground hover:text-foreground rounded-lg p-1.5 transition-colors"
-            aria-label="Toggle conversation history"
-          >
-            <MessageCircle className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="text-sm font-semibold">
-              {activeConversation ? activeConversation.title : 'New Conversation'}
-            </h1>
-            <p className="text-muted-foreground text-xs">DerList Shopping AI</p>
-          </div>
+      <header className="border-border flex flex-wrap items-center gap-2 border-b px-3 py-2.5 sm:px-4">
+        <button
+          type="button"
+          onClick={() => setShowSidebar(true)}
+          className="text-muted-foreground hover:text-foreground hover:bg-surface rounded-md p-2 transition-colors lg:hidden"
+          aria-label="Open chat history"
+        >
+          <History className="h-4 w-4" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-sm font-semibold">{title}</h1>
+          <p className="text-muted-foreground truncate text-[11px]">
+            {selectedGroup?.providerName ?? 'DerList AI'} · {shortModel(selectedModel)}
+          </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowWishlist(!showWishlist)}
-            className={cn('gap-1.5', showWishlist && 'bg-accent/10 text-accent')}
+          <Select
+            value={selectedModelKey}
+            onChange={(event) => handleModelChange(event.target.value)}
+            aria-label="Assistant model"
+            className="h-9 w-[180px] text-xs sm:w-[240px]"
           >
-            <List className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Wishlist</span>
-          </Button>
+            {models.map((group) => (
+              <optgroup key={group.providerConfigId} label={group.providerName}>
+                {group.models.map((model) => (
+                  <option
+                    key={`${group.providerConfigId}::${model}`}
+                    value={`${group.providerConfigId}::${model}`}
+                  >
+                    {shortModel(model)}
+                    {model === group.defaultModel ? ' · default' : ''}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </Select>
+          <button
+            type="button"
+            onClick={() => setShowActivity(true)}
+            className="text-muted-foreground hover:text-foreground hover:bg-surface rounded-md p-2 transition-colors xl:hidden"
+            aria-label="Show live activity"
+          >
+            <PanelRight className="h-4 w-4" />
+          </button>
           <Button variant="ghost" size="sm" onClick={handleNewConversation} className="gap-1.5">
             <Plus className="h-3.5 w-3.5" />
-            New
+            <span className="hidden sm:inline">New</span>
           </Button>
         </div>
-      </div>
+      </header>
 
-      <div className="relative flex flex-1 overflow-hidden">
-        {/* Sidebar */}
+      <div className="relative flex min-h-0 flex-1">
+        {/* Mobile history drawer */}
         {showSidebar && (
-          <div className="border-border bg-surface/50 absolute inset-y-0 left-0 z-10 w-72 border-r md:relative">
-            <div className="border-border flex items-center justify-between border-b p-3">
-              <span className="text-sm font-medium">History</span>
+          <div className="absolute inset-0 z-20 flex lg:hidden">
+            <button
+              type="button"
+              aria-label="Close chat history"
+              className="bg-background/70 absolute inset-0"
+              onClick={() => setShowSidebar(false)}
+            />
+            <div className="border-border bg-card relative z-10 w-72 border-r shadow-xl">
               <button
                 type="button"
                 onClick={() => setShowSidebar(false)}
-                className="text-muted-foreground hover:text-foreground md:hidden"
+                className="text-muted-foreground hover:text-foreground absolute top-3 right-3 rounded p-1"
+                aria-label="Close"
               >
                 <X className="h-4 w-4" />
               </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-2">
-              {conversations.length === 0 ? (
-                <p className="text-muted-foreground p-3 text-center text-xs">
-                  No conversations yet
-                </p>
-              ) : (
-                <div className="space-y-1">
-                  {conversations.map((conv) => (
-                    <div
-                      key={conv.id}
-                      className={cn(
-                        'group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors',
-                        activeConversation?.id === conv.id
-                          ? 'bg-accent/10 text-accent'
-                          : 'text-muted-foreground hover:bg-surface hover:text-foreground'
-                      )}
-                      onClick={() => handleConversationSelect(conv.id)}
-                    >
-                      <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                      <span className="flex-1 truncate">{conv.title}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteConversation(conv.id);
-                        }}
-                        className="text-muted-foreground hover:text-danger shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
-                        aria-label="Delete conversation"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {historyList}
             </div>
           </div>
         )}
 
-        {/* Chat area */}
-        <div className="flex flex-1 flex-col">
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto px-4 py-6">
+        {/* Desktop history rail */}
+        <aside className="border-border hidden w-64 shrink-0 border-r lg:block">
+          {historyList}
+        </aside>
+
+        {/* Chat column */}
+        <section className="flex min-w-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5 sm:px-6">
             {messages.length === 0 ? (
-              /* Empty state with starter prompts */
-              <div className="flex h-full flex-col items-center justify-center gap-6">
+              <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 py-6">
                 <div className="flex flex-col items-center gap-3 text-center">
-                  <div className="bg-accent/10 flex h-14 w-14 items-center justify-center rounded-lg">
-                    <Bot className="text-accent h-7 w-7" />
+                  <div className="bg-accent/10 flex h-14 w-14 items-center justify-center rounded-xl">
+                    <Sparkles className="text-accent h-7 w-7" />
                   </div>
-                  <h2 className="text-lg font-semibold">DerList Shopping AI</h2>
-                  <p className="text-muted-foreground max-w-sm text-sm">
-                    Find products, compare prices, build PCs, and manage your wishlist.
+                  <h2 className="text-xl font-semibold">What are we shopping for?</h2>
+                  <p className="text-muted-foreground max-w-md text-sm leading-relaxed">
+                    Research products, compare real prices, plan a build, or save something to your
+                    wishlist — with every step visible while it works.
                   </p>
                 </div>
-                <div className="grid w-full max-w-lg grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="grid w-full gap-2 sm:grid-cols-2">
                   {STARTER_PROMPTS.map((prompt) => (
                     <button
                       key={prompt.text}
                       type="button"
-                      onClick={() => sendMessage(prompt.text)}
-                      className="border-border hover:bg-surface hover:border-border/80 flex items-center gap-3 rounded-md border p-3 text-left transition-colors"
+                      onClick={() => void sendMessage(prompt.text)}
+                      className="border-border hover:bg-surface hover:border-accent/30 group rounded-lg border p-3 text-left transition-colors"
                     >
-                      <prompt.icon className="text-muted-foreground h-4 w-4 shrink-0" />
-                      <span className="text-sm">{prompt.text}</span>
+                      <prompt.icon className="text-muted-foreground group-hover:text-accent mb-2 h-4 w-4" />
+                      <span className="block text-sm leading-snug">{prompt.text}</span>
+                      <span className="text-muted-foreground mt-1 block text-[10px] tracking-wide uppercase">
+                        {prompt.hint}
+                      </span>
                     </button>
                   ))}
                 </div>
+                <p className="text-muted-foreground text-center text-[11px]">
+                  {memoryEnabled
+                    ? 'Memory is on — durable preferences are remembered between chats.'
+                    : 'Turn on memory in Assistant settings to keep preferences between chats.'}
+                </p>
               </div>
             ) : (
-              /* Message list */
               <div className="mx-auto max-w-3xl space-y-6">
-                {messages.map((msg) => (
-                  <MessageBubble key={msg.id} message={msg} />
+                {messages.map((item) => (
+                  <MessageBubble key={item.id} message={item} />
                 ))}
-                {/* Tool activity indicator */}
-                {toolActivity && (
-                  <div className="flex items-center gap-2 px-4 py-2">
-                    <Loader2 className="text-accent h-4 w-4 animate-spin" />
-                    <span className="text-muted-foreground text-sm">{toolActivity}</span>
+                {isLoading && (
+                  <div className="flex items-center gap-2 px-1 text-xs">
+                    <Loader2 className="text-accent h-3.5 w-3.5 animate-spin" />
+                    <span className="text-muted-foreground">
+                      {lastRunning?.label ?? 'Working'}
+                      {elapsed > 0 ? ` · ${elapsed}s` : ''}
+                    </span>
                   </div>
                 )}
                 <div ref={messagesEndRef} />
@@ -451,40 +884,45 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
             )}
           </div>
 
-          {/* Error */}
           {error && (
-            <div className="border-danger/20 bg-danger/5 mx-4 mb-2 flex items-center gap-2 rounded-lg border px-3 py-2">
-              <AlertCircle className="text-danger h-4 w-4 shrink-0" />
-              <span className="text-danger flex-1 text-sm">{error}</span>
+            <div className="border-danger/20 bg-danger/5 mx-3 mb-2 flex items-start gap-2 rounded-lg border px-3 py-2 sm:mx-6">
+              <AlertCircle className="text-danger mt-0.5 h-4 w-4 shrink-0" />
+              <span className="text-danger flex-1 text-xs leading-relaxed">{error}</span>
               <button
                 type="button"
                 onClick={() => setError(null)}
                 className="text-danger/60 hover:text-danger"
+                aria-label="Dismiss error"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           )}
 
-          {/* Input */}
-          <div className="border-border border-t p-4">
+          <div className="border-border bg-card/60 border-t p-3 sm:p-4">
             <form onSubmit={handleSubmit} className="mx-auto max-w-3xl">
-              <div className="border-border focus-within:border-accent/50 focus-within:ring-accent/20 bg-card flex items-end gap-2 rounded-md border p-2 transition-colors focus-within:ring-2">
+              <div className="border-border focus-within:border-accent/50 focus-within:ring-accent/20 bg-background flex items-end gap-2 rounded-xl border p-2 transition-colors focus-within:ring-2">
                 <textarea
                   ref={inputRef}
                   value={message}
-                  onChange={handleInputChange}
+                  onChange={(event) => {
+                    setMessage(event.target.value);
+                    event.target.style.height = 'auto';
+                    event.target.style.height = `${Math.min(event.target.scrollHeight, 180)}px`;
+                  }}
                   onKeyDown={handleKeyDown}
-                  placeholder="Ask about products, compare items, or manage your wishlist..."
+                  placeholder="Ask about a product, compare options, or add something to your wishlist…"
                   rows={1}
-                  className="placeholder:text-muted-foreground max-h-[150px] min-h-[40px] flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none"
+                  className="placeholder:text-muted-foreground max-h-[180px] min-h-[44px] flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
                   disabled={isLoading}
+                  aria-label="Message the assistant"
                 />
                 <Button
                   type="submit"
                   size="sm"
                   disabled={!message.trim() || isLoading}
-                  className="shrink-0"
+                  className="h-9 w-9 shrink-0 p-0"
+                  aria-label="Send message"
                 >
                   {isLoading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -493,17 +931,41 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
                   )}
                 </Button>
               </div>
-              <p className="text-muted-foreground mt-1.5 text-center text-[10px]">
-                DerList AI may make mistakes. Verify important product information.
-              </p>
+              <div className="text-muted-foreground mt-2 flex items-center justify-between gap-2 text-[10px]">
+                <span>Enter to send · Shift+Enter for a new line</span>
+                <span className="hidden sm:inline">
+                  {memoryEnabled ? 'Memory on' : 'Memory off'} · {shortModel(selectedModel)}
+                </span>
+              </div>
             </form>
           </div>
-        </div>
+        </section>
 
-        {/* Live Wishlist Panel */}
-        {showWishlist && (
-          <div className="border-border hidden w-80 shrink-0 border-l md:block lg:w-96">
-            <LiveWishlistPanel />
+        {/* Desktop activity rail */}
+        <aside className="border-border hidden w-80 shrink-0 border-l xl:block">
+          {activityPanel}
+        </aside>
+
+        {/* Mobile activity drawer */}
+        {showActivity && (
+          <div className="absolute inset-0 z-20 flex justify-end xl:hidden">
+            <button
+              type="button"
+              aria-label="Close live activity"
+              className="bg-background/70 absolute inset-0"
+              onClick={() => setShowActivity(false)}
+            />
+            <div className="border-border bg-card relative z-10 w-80 border-l shadow-xl">
+              <button
+                type="button"
+                onClick={() => setShowActivity(false)}
+                className="text-muted-foreground hover:text-foreground absolute top-3 right-3 z-10 rounded p-1"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              {activityPanel}
+            </div>
           </div>
         )}
       </div>
@@ -512,170 +974,132 @@ export function ShoppingAssistantInterface({ initialConversations, hasProviders 
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Message Bubble
+// Message
 // ─────────────────────────────────────────────────────────────────────────────
 
 function MessageBubble({ message }: { message: ConversationMessage }) {
   const isUser = message.role === 'user';
   const products = (message.data?.products as ProductResult[] | undefined) ?? [];
   const toolResults = (message.data?.toolResults as ToolResultData[] | undefined) ?? [];
+  const steps = messageActivity(message);
 
   return (
-    <div className={cn('flex gap-3', isUser && 'justify-end')}>
+    <article className={cn('flex gap-3', isUser && 'justify-end')}>
       {!isUser && (
-        <div className="bg-accent/10 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
-          <Bot className="text-accent h-4 w-4" />
+        <div className="bg-accent/10 mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
+          <Bot className="text-accent h-3.5 w-3.5" />
         </div>
       )}
-      <div className={cn('max-w-[80%] space-y-3', isUser && 'order-first')}>
-        {/* Tool activity badges */}
-        {toolResults.length > 0 && (
-          <div className="space-y-1.5">
-            {toolResults.map((result, i) => (
-              <ToolResultDisplay key={i} result={result} />
-            ))}
-          </div>
+      <div
+        className={cn('max-w-[86%] min-w-0 space-y-2.5 sm:max-w-[80%]', isUser && 'order-first')}
+      >
+        {!isUser && (steps.length > 0 || toolResults.length > 0) && (
+          <details className="group border-border bg-surface/40 rounded-lg border px-3 py-2 text-xs">
+            <summary className="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1.5">
+              <Activity className="h-3 w-3" />
+              {steps.length + toolResults.length} step(s)
+              <ChevronDown className="ml-auto h-3 w-3 transition-transform group-open:rotate-180" />
+            </summary>
+            <ul className="text-muted-foreground mt-2 space-y-1">
+              {steps.map((step) => (
+                <li key={step.id} className="flex items-start gap-1.5">
+                  {step.status === 'failed' ? (
+                    <AlertCircle className="text-danger mt-0.5 h-3 w-3 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="text-success mt-0.5 h-3 w-3 shrink-0" />
+                  )}
+                  <span>{step.label}</span>
+                </li>
+              ))}
+              {toolResults.map((result, index) => (
+                <li key={`tool-${index}`} className="flex items-start gap-1.5">
+                  {result.success ? (
+                    <CheckCircle2 className="text-success mt-0.5 h-3 w-3 shrink-0" />
+                  ) : (
+                    <AlertCircle className="text-danger mt-0.5 h-3 w-3 shrink-0" />
+                  )}
+                  <span>{result.activity}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
 
         <div
           className={cn(
-            'rounded-lg px-4 py-2.5 text-sm leading-relaxed',
+            'rounded-xl px-4 py-2.5 text-sm leading-relaxed',
             isUser
-              ? 'bg-accent text-accent-foreground ml-auto rounded-br-md'
-              : 'bg-surface border-border rounded-bl-md border'
+              ? 'bg-accent text-accent-foreground ml-auto rounded-br-sm'
+              : 'bg-surface border-border rounded-bl-sm border'
           )}
         >
-          <div className="whitespace-pre-wrap">{message.content}</div>
+          <div className="break-words whitespace-pre-wrap">{message.content}</div>
         </div>
 
-        {/* Product cards */}
         {products.length > 0 && (
           <div className="space-y-2">
-            {products.map((product, i) => (
-              <ProductCard key={i} product={product} />
+            {products.map((product, index) => (
+              <ProductCard key={`${product.title}-${index}`} product={product} />
             ))}
           </div>
         )}
+
+        <p className={cn('text-muted-foreground/60 text-[10px]', isUser && 'text-right')}>
+          {new Date(message.timestamp).toLocaleTimeString(undefined, {
+            hour: 'numeric',
+            minute: '2-digit',
+          })}
+        </p>
       </div>
-    </div>
+    </article>
   );
 }
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Tool Result Display
-// ─────────────────────────────────────────────────────────────────────────────
-
-interface BulkItemResultData {
-  title: string;
-  status: 'added' | 'already_exists' | 'failed';
-}
-
-function ToolResultDisplay({ result }: { result: ToolResultData }) {
-  // Check if this is a bulk import result
-  const bulkData = result.data as
-    | {
-        total?: number;
-        added?: number;
-        alreadyExists?: number;
-        failed?: number;
-        results?: BulkItemResultData[];
-      }
-    | undefined;
-  const isBulk = result.tool === 'add_multiple_to_wishlist' && bulkData?.results;
-
-  if (isBulk && bulkData?.results) {
-    return (
-      <div className="bg-surface border-border rounded-md border p-3 text-xs">
-        <div
-          className={cn(
-            'mb-2 flex items-center gap-2 font-medium',
-            result.success ? 'text-success' : 'text-danger'
-          )}
-        >
-          {result.success ? <span>✓</span> : <AlertCircle className="h-3 w-3" />}
-          {result.activity}
-        </div>
-        <div className="text-muted-foreground max-h-48 space-y-0.5 overflow-y-auto">
-          {bulkData.results.map((item, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span
-                className={cn(
-                  item.status === 'added'
-                    ? 'text-success'
-                    : item.status === 'already_exists'
-                      ? 'text-muted-foreground'
-                      : 'text-danger'
-                )}
-              >
-                {item.status === 'added' ? '✓' : item.status === 'already_exists' ? '○' : '✗'}
-              </span>
-              <span className="truncate">{item.title}</span>
-              {item.status === 'already_exists' && (
-                <span className="text-muted-foreground/60 shrink-0">already exists</span>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  // Default single-action display
-  return (
-    <div
-      className={cn(
-        'flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium',
-        result.success ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'
-      )}
-    >
-      {result.success ? <span>✓</span> : <AlertCircle className="h-3 w-3" />}
-      {result.activity}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Product Card
-// ─────────────────────────────────────────────────────────────────────────────
 
 function ProductCard({ product }: { product: ProductResult }) {
+  const price =
+    product.currentPrice != null
+      ? new Intl.NumberFormat(undefined, {
+          style: 'currency',
+          currency: product.currency || 'USD',
+          maximumFractionDigits: 2,
+        }).format(product.currentPrice)
+      : null;
+
   return (
-    <div className="border-border bg-card flex items-center gap-3 rounded-md border p-3 transition-shadow hover:shadow-sm">
+    <div className="border-border bg-card flex gap-3 rounded-lg border p-3">
       {product.image ? (
-        <div className="bg-surface flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md">
+        <div className="bg-surface flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={product.image} alt="" className="h-full w-full object-contain" />
         </div>
       ) : (
-        <div className="bg-surface flex h-12 w-12 shrink-0 items-center justify-center rounded-lg">
+        <div className="bg-surface flex h-14 w-14 shrink-0 items-center justify-center rounded-md">
           <Package className="text-muted-foreground h-5 w-5" />
         </div>
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{product.title}</p>
-        <div className="text-muted-foreground flex items-center gap-2 text-xs">
-          {product.retailer && <span>{product.retailer}</span>}
-          {product.brand && <span>· {product.brand}</span>}
-        </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {product.currentPrice != null && (
-          <span className="text-sm font-semibold">
-            {product.currency === 'USD' ? '$' : ''}
-            {product.currentPrice.toFixed(2)}
-          </span>
+        <p className="text-muted-foreground truncate text-xs">
+          {[product.brand, product.retailer].filter(Boolean).join(' · ') || 'Product'}
+        </p>
+        {product.description && (
+          <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs leading-snug">
+            {product.description}
+          </p>
         )}
         {product.url && (
           <a
             href={product.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-muted-foreground hover:text-foreground"
-            aria-label="View product"
+            className="text-accent hover:text-accent/80 mt-1 inline-flex items-center gap-1 text-xs"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
+            {product.retailer ? `View at ${product.retailer}` : 'View product'}
+            <ExternalLink className="h-3 w-3" />
           </a>
         )}
       </div>
+      {price && <span className="shrink-0 text-sm font-semibold">{price}</span>}
     </div>
   );
 }

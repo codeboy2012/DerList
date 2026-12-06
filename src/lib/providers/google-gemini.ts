@@ -11,7 +11,22 @@
 import type { AIOptions, AIProvider, AIResponse, Message } from './types';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1/models';
-const DEFAULT_MODEL = 'gemini-4-hydrogen';
+const DEFAULT_MODEL = 'gemini-4-carbon';
+
+/** Models to try when the selected model is rate-limited, over quota, or unavailable. */
+const QUOTA_FALLBACK_MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash', 'gemini-3.0-flash'];
+const RETRYABLE_MODEL_STATUS = new Set([429, 500, 502, 503, 504]);
+
+/**
+ * Providers retire model ids for new keys even while older keys keep working.
+ * Their 404 names the replacement ("use models/gemini-4-carbon"); pull it out
+ * so a configured or tier-selected retired id can recover without user action.
+ */
+export function recommendedModelFromError(errorText: string): string | null {
+  const match = errorText.match(/use\s+(?:the\s+)?(?:model\s+)?models\/([A-Za-z0-9._-]+)/i);
+  // The id may be followed by sentence punctuation ("...use models/x.").
+  return match?.[1]?.replace(/[.,;:]+$/, '') || null;
+}
 
 interface GeminiConfig {
   apiKey: string;
@@ -55,7 +70,8 @@ export class GoogleGeminiProvider implements AIProvider {
   }
 
   async chat(messages: Message[], options?: AIOptions): Promise<AIResponse> {
-    const model = options?.model ?? this.model;
+    const requestedModel = options?.model ?? this.model;
+    let model = requestedModel;
     const maxTokens = options?.maxTokens ?? 1024;
     const temperature = options?.temperature ?? 0.7;
 
@@ -77,21 +93,48 @@ export class GoogleGeminiProvider implements AIProvider {
       (body.generationConfig as Record<string, unknown>).responseMimeType = 'application/json';
     }
 
-    const url = `${GEMINI_API_BASE}/${model}:generateContent`;
+    const request = (modelId: string) =>
+      fetch(`${GEMINI_API_BASE}/${modelId}:generateContent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': this.apiKey,
+        },
+        body: JSON.stringify(body),
+        signal: options?.signal,
+      });
 
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': this.apiKey,
-      },
-      body: JSON.stringify(body),
-      signal: options?.signal,
-    });
+    let response = await request(model);
+    let fallbackUsed = false;
+    const attempted = new Set([model]);
+    let firstErrorText = '';
+    let lastErrorText = '';
+
+    // Recover from ids the provider retired (404 names a replacement) and from
+    // free-tier keys that have no quota for the chosen model (429). A 429 is
+    // often per-model, so another model on the same key can still work.
+    for (let attempt = 0; attempt < 3 && !response.ok; attempt++) {
+      const errorText = await response.text();
+      if (!firstErrorText) firstErrorText = errorText;
+      lastErrorText = errorText;
+
+      const replacement = recommendedModelFromError(errorText);
+      const candidates = RETRYABLE_MODEL_STATUS.has(response.status)
+        ? QUOTA_FALLBACK_MODELS
+        : response.status === 404 && replacement
+          ? [replacement]
+          : [];
+      const next = candidates.find((candidate) => candidate && !attempted.has(candidate));
+      if (!next) break;
+
+      model = next;
+      attempted.add(model);
+      fallbackUsed = true;
+      response = await request(model);
+    }
 
     if (!response.ok) {
-      const errorText = await response.text();
-      const sanitized = errorText.replace(/key=[^&\s"]+/gi, 'key=***');
+      const sanitized = (lastErrorText || firstErrorText).replace(/key=[^&\s"]+/gi, 'key=***');
       throw new Error(`Google Gemini API error (${response.status}): ${sanitized}`);
     }
 
@@ -113,6 +156,8 @@ export class GoogleGeminiProvider implements AIProvider {
     return {
       content,
       model,
+      requestedModel: fallbackUsed ? requestedModel : undefined,
+      fallbackUsed,
       tokensUsed: usage
         ? (usage.promptTokenCount ?? 0) + (usage.candidatesTokenCount ?? 0)
         : undefined,

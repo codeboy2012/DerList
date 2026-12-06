@@ -43,7 +43,10 @@ describe.skipIf(!hasDatabase)('public wishlist visibility', () => {
   let publicPage: typeof import('@/app/[username]/[wishlist]/page');
   let itemPage: typeof import('@/app/[username]/[wishlist]/[item]/page');
   let actions: typeof import('@/app/(app)/wishlists/actions');
+  let publicActions: typeof import('@/app/[username]/[wishlist]/actions');
+  let shareActions: typeof import('@/app/(app)/wishlists/[id]/share/actions');
   let getPublicWishlist: typeof import('@/lib/wishlists/public').getPublicWishlist;
+  let getPublicViewerAccess: typeof import('@/lib/wishlists/public').getPublicViewerAccess;
   let hasPublicWishlist: typeof import('@/lib/wishlists/public').hasPublicWishlist;
   let getPublicWishlistItem: typeof import('@/lib/wishlists/public').getPublicWishlistItem;
   let hasPublicWishlistItem: typeof import('@/lib/wishlists/public').hasPublicWishlistItem;
@@ -66,8 +69,15 @@ describe.skipIf(!hasDatabase)('public wishlist visibility', () => {
     publicPage = await import('@/app/[username]/[wishlist]/page');
     itemPage = await import('@/app/[username]/[wishlist]/[item]/page');
     actions = await import('@/app/(app)/wishlists/actions');
-    ({ getPublicWishlist, hasPublicWishlist, getPublicWishlistItem, hasPublicWishlistItem } =
-      await import('@/lib/wishlists/public'));
+    publicActions = await import('@/app/[username]/[wishlist]/actions');
+    shareActions = await import('@/app/(app)/wishlists/[id]/share/actions');
+    ({
+      getPublicWishlist,
+      getPublicViewerAccess,
+      hasPublicWishlist,
+      getPublicWishlistItem,
+      hasPublicWishlistItem,
+    } = await import('@/lib/wishlists/public'));
 
     userA = await prisma.user.create({
       data: {
@@ -173,6 +183,7 @@ describe.skipIf(!hasDatabase)('public wishlist visibility', () => {
   });
 
   it('renders a public list for anonymous visitors without any editing controls', async () => {
+    session.user = null;
     const element = await publicPage.default({
       params: Promise.resolve({ username: userA.username, wishlist: publicSlug }),
     });
@@ -184,14 +195,64 @@ describe.skipIf(!hasDatabase)('public wishlist visibility', () => {
     expect(html).toContain('/uploads/public-item.png');
     expect(html).toContain(`/${userA.username}/${publicSlug}/${publicItemId}`);
     expect(html).not.toContain('Archived item');
-    expect(html).toContain('Read-only');
-    // No forms, action buttons or links into the authenticated editor.
+    expect(html).toContain('Read-only for visitors');
+    // Anonymous visitors get a sign-in prompt to request access, never editing
+    // controls or links into the authenticated editor.
+    expect(html).toContain('/login?redirect=');
     expect(html).not.toContain('<form');
     expect(html).not.toContain('<button');
     expect(html).not.toContain('/wishlists/');
     // Private item fields never reach the page.
     expect(html).not.toContain('private notes');
     expect(html).not.toContain('30.00');
+  });
+
+  it('lets a signed-in visitor request access and the owner approve it', async () => {
+    session.user = { id: userB.id, role: 'USER' };
+
+    // The action redirects after writing, so the throw is the expected redirect.
+    await expect(
+      publicActions.requestWishlistAccessAction(formData({ wishlistId: publicWishlistId }))
+    ).rejects.toThrow();
+
+    const request = await prisma.wishlistAccessRequest.findUnique({
+      where: { wishlistId_userId: { wishlistId: publicWishlistId, userId: userB.id } },
+    });
+    expect(request).not.toBeNull();
+    await expect(getPublicViewerAccess(publicWishlistId, userA.id, userB.id)).resolves.toBe(
+      'pending'
+    );
+
+    session.user = { id: userA.id, role: 'USER' };
+    await shareActions.approveWishlistAccessRequestAction(formData({ requestId: request!.id }));
+
+    const member = await prisma.wishlistMember.findUnique({
+      where: { wishlistId_userId: { wishlistId: publicWishlistId, userId: userB.id } },
+    });
+    expect(member?.role).toBe('VIEWER');
+    await expect(
+      prisma.wishlistAccessRequest.findUnique({ where: { id: request!.id } })
+    ).resolves.toBeNull();
+    await expect(getPublicViewerAccess(publicWishlistId, userA.id, userB.id)).resolves.toBe(
+      'member'
+    );
+  });
+
+  it('does not create access requests for private lists', async () => {
+    const privateWishlist = await prisma.wishlist.findFirstOrThrow({
+      where: { ownerId: userA.id, slug: privateSlug },
+    });
+    session.user = { id: userB.id, role: 'USER' };
+
+    await expect(
+      publicActions.requestWishlistAccessAction(formData({ wishlistId: privateWishlist.id }))
+    ).rejects.toThrow();
+
+    await expect(
+      prisma.wishlistAccessRequest.findUnique({
+        where: { wishlistId_userId: { wishlistId: privateWishlist.id, userId: userB.id } },
+      })
+    ).resolves.toBeNull();
   });
 
   it('resolves a public list by id and keeps its name URL canonical', async () => {

@@ -390,7 +390,8 @@ exposing the app port directly.
 
 Both Compose files include an optional `image-tools` profile running
 [rembg](https://github.com/danielgatis/rembg), a self-hosted background-removal service. It is not
-started by default, and images are only sent to it when an account turns the feature on.
+started by default, and images are only sent to it when an account has background removal
+enabled. It is on by default for every account and can be turned off per account.
 
 Add these values to `.env`:
 
@@ -411,9 +412,32 @@ because rembg's built-in default, BRIA RMBG-2.0, is licensed for non-commercial 
 [U²-Net](https://github.com/xuebinqin/U-2-Net) is a smaller, Apache-2.0 general-purpose model. You
 can change `IMAGE_REMOVAL_MODEL`, but check the licence of any replacement model.
 
-Turn on **Settings → Product images → Remove backgrounds automatically** for an account after the
-service is running. If the service is unavailable or exceeds `IMAGE_REMOVAL_TIMEOUT_MS`, DerList
-keeps the original image; it does not fail the product save.
+**Settings → Product images → Remove backgrounds automatically** is on for every account by
+default; turn it off there to keep that account's originals. If the service is unavailable or
+exceeds `IMAGE_REMOVAL_TIMEOUT_MS`, DerList keeps the original image; it does not fail the
+product save.
+
+### Optional SearchOS web search
+
+The **Add Products → SearchOS** tab searches the live web through a self-hosted
+[SearchOS](https://github.com/Mr-DS-ML-85/SearchOS-UI) gateway. It is separate from
+the shopping provider and from Crawl4AI. SearchOS-UI provides the search page, live
+suggestions, result metadata and server-side gateway proxy; DerList adds its own
+product review so nothing is saved without confirmation.
+
+Run the SearchOS gateway and UI from the SearchOS-UI project, then add the gateway
+values to `.env` and restart DerList:
+
+```env
+SEARCHOS_URL=http://127.0.0.1:8000
+SEARCHOS_API_KEY=<your SearchOS gateway key>
+```
+
+If the gateway does not require a key, leave `SEARCHOS_API_KEY` empty. DerList keeps
+the key on the server, forwards only read-only search parameters, and shows a setup
+card in the tab until `SEARCHOS_URL` is configured. SearchOS results are not
+AI-verified: choose a result, review it in ProductEditor, then add it. If SearchOS is
+unreachable, the other Add Products methods keep working.
 
 ### Optional Crawl4AI crawling
 
@@ -474,22 +498,12 @@ variables: `CRAWL4AI_CHALLENGE_WAIT_MS` (default `20000`), `CRAWL4AI_PAGE_TIMEOU
 (PerimeterX "Robot or human?", hard Cloudflare challenges) can still refuse home connections; a
 residential proxy or Crawl4AI Cloud is the reliable route for those.
 
-#### Shared crawler API keys
+#### Shared crawler access
 
-Every account gets its own Crawl4AI API key when it is created; accounts that predate this feature
-see **Set up Crawl4AI API** on **Settings → Providers**. The card shows the shared crawler address,
-reveals or copies the key, and regenerates it (the previous key stops working immediately). Keys are
-stored encrypted and only ever shown to their own account.
-
-The local server accepts either the instance token from `scripts/local-crawler.sh` or a DerList
-account key. Account keys are verified server-to-server at `POST /api/crawl4ai/verify`, so a crawler
-exposed beyond this machine still accepts only active DerList accounts:
-
-```bash
-curl -X POST http://127.0.0.1:11235/crawl \
-  -H "Authorization: Bearer dl4_…" -H "Content-Type: application/json" \
-  -d '{"urls":["https://example.com"]}'
-```
+The self-hosted crawler is instance infrastructure: every DerList account uses it automatically for
+product imports, identification and price sync. There is no per-account Crawl4AI key to create or
+copy. DerList holds the instance token from `scripts/local-crawler.sh` server-side and sends it to
+the crawler; keep that token private.
 
 To share the crawler on your network or the internet:
 
@@ -500,10 +514,9 @@ CRAWL4AI_HOST=0.0.0.0 ./scripts/local-crawler.sh start
 The crawler itself stays on loopback and the launcher runs a small TCP proxy on `0.0.0.0:11235`
 (`scripts/crawl4ai-lan-proxy.mjs`), because macOS 15 drops LAN sockets from the unsigned Python
 that runs Crawl4AI. Allow incoming connections if macOS asks. Then forward TCP port `11235` on your
-router to this Mac (give it a fixed address with a DHCP reservation), and set `DERLIST_VERIFY_URL` if
-DerList is not reachable at `http://127.0.0.1:3000/api/crawl4ai/verify`. The proxy speaks plain HTTP,
-so prefer a VPN or TLS-terminating tunnel if the crawler leaves your own network. Deleting or
-disabling an account invalidates its key.
+router to this Mac (give it a fixed address with a DHCP reservation), and set `CRAWL4AI_API_KEY` in
+DerList to the instance token. The proxy speaks plain HTTP, so prefer a VPN or TLS-terminating tunnel
+if the crawler leaves your own network.
 
 To use Crawl4AI Cloud instead, point `CRAWL4AI_URL` at `https://api.crawl4ai.com` and set
 `CRAWL4AI_API_KEY` to a key from <https://crawl4ai.com>. The same variables cover both
@@ -553,6 +566,8 @@ image does not contain `.env` files.
 | `CRAWL4AI_URL`                              | No              | Crawl4AI base URL: `http://crawl4ai:11235` for the bundled profile, or `https://api.crawl4ai.com` for Cloud. Empty uses direct page fetches. |
 | `CRAWL4AI_API_KEY`                          | No              | Crawl4AI API token/key for the configured self-hosted server or Cloud.                                                                       |
 | `CRAWL4AI_TIMEOUT_MS`                       | No              | Per-page Crawl4AI timeout. Defaults to `45000`.                                                                                              |
+| `SEARCHOS_URL`                              | No              | Self-hosted SearchOS gateway URL for the Add Products → SearchOS tab. Empty shows its setup card.                                            |
+| `SEARCHOS_API_KEY`                          | No              | SearchOS gateway API key. Kept server-side; leave empty if the gateway does not require one.                                                 |
 | `WORKER_POLL_INTERVAL_MS`                   | No              | Worker queue poll interval. Defaults to `5000`.                                                                                              |
 | `WORKER_SCHEDULE_INTERVAL_MS`               | No              | Worker refresh schedule. Defaults to `900000`.                                                                                               |
 | `WORKER_BATCH_SIZE`                         | No              | Worker batch size. Defaults to `10`.                                                                                                         |

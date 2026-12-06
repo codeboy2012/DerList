@@ -23,6 +23,8 @@ import {
   readCollectionDefaults,
 } from '@/lib/preferences/collection-defaults';
 import { prisma } from '@/lib/prisma';
+import { getProviderManager } from '@/lib/providers';
+import { isSearchOSConfigured } from '@/lib/searchos';
 import { wishlistMetadataTitle } from '@/lib/wishlists/metadata';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -64,6 +66,7 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
   const { id } = await params;
   const sp = await searchParams;
   const showAddForm = sp.add === 'true';
+  const hasWebSearch = isSearchOSConfigured() || (await getProviderManager().hasSearch(user.id));
 
   // Explicit query parameters win; otherwise use the browser-scoped defaults
   // chosen in Settings → Collections. Invalid values fall back safely.
@@ -426,6 +429,7 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
             title: item.title,
             url: item.url,
           }))}
+          searchOSConfigured={hasWebSearch}
         />
       )}
 

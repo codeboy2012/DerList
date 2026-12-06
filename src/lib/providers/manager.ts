@@ -291,9 +291,15 @@ export class ProviderManager {
    */
   async getSearchProviders(userId: string): Promise<SearchProvider[]> {
     const configs = await ProviderRepository.listByCategory(userId, 'SHOPPING_SEARCH');
+    // Brave is the recommended shopping-search provider. Keep it first even
+    // for older configurations that predate the default flag, while preserving
+    // the stored order of every other provider.
+    const ordered = [...configs].sort(
+      (a, b) => Number(b.providerId === 'brave') - Number(a.providerId === 'brave')
+    );
     const providers: SearchProvider[] = [];
 
-    for (const config of configs) {
+    for (const config of ordered) {
       const provider = createProviderFromConfig(config);
       if (provider && 'search' in provider && provider.isAvailable()) {
         providers.push(provider as SearchProvider);

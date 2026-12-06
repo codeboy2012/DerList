@@ -7,7 +7,7 @@
  * Each tab shows configured providers as rich cards.
  * Adding a provider uses a modal dialog.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GlassButton } from '@zakisheriff/liquid-glass';
 import {
   AlertCircle,
@@ -22,6 +22,7 @@ import {
   Key,
   LayoutGrid,
   Loader2,
+  Pencil,
   Plus,
   Power,
   Server,
@@ -41,6 +42,7 @@ import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Input } from '@/components/ui/Input';
 import { Modal, useDisclosure } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
+import { BraveSearchPanel } from './BraveSearchPanel';
 import { ProviderBrandIcon } from './ProviderBrandIcon';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,6 +73,7 @@ interface AvailableProvider {
   apiKeyUrl?: string;
   free?: boolean;
   freeTier?: string;
+  recommended?: boolean;
   openSource?: boolean;
   local?: boolean;
   setupHint?: string;
@@ -126,6 +129,7 @@ const TABS: { id: TabId; label: string; icon: typeof Bot; description: string }[
 const PROVIDER_BRAND: Record<string, { gradient: string }> = {
   openrouter: { gradient: 'from-violet-500/10 to-purple-500/10' },
   openai: { gradient: 'from-emerald-500/10 to-teal-500/10' },
+  brave: { gradient: 'from-orange-500/10 to-rose-500/10' },
   serpapi: { gradient: 'from-blue-500/10 to-cyan-500/10' },
   keepa: { gradient: 'from-orange-500/10 to-amber-500/10' },
 };
@@ -149,6 +153,7 @@ export function ProviderSettings({
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
   const [isTesting, setIsTesting] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, TestResultState>>({});
+  const [editingProvider, setEditingProvider] = useState<ConfiguredProvider | null>(null);
   const addModal = useDisclosure();
   const toast = useToast();
 
@@ -337,7 +342,14 @@ export function ProviderSettings({
 
       const data = await res.json();
       if (data.success && data.provider) {
-        setProviders((prev) => [...prev, data.provider]);
+        setProviders((prev) => [
+          ...prev.map((provider) =>
+            providerDef.category === 'SHOPPING_SEARCH' && providerId === 'brave'
+              ? { ...provider, isDefault: false }
+              : provider
+          ),
+          data.provider,
+        ]);
         addModal.onClose();
         toast.success(`${providerDef.name} connected successfully`);
       } else {
@@ -422,11 +434,18 @@ export function ProviderSettings({
               isDeleting={isDeleting === provider.id}
               onTest={() => handleTest(provider.id)}
               onDelete={() => handleDelete(provider.id)}
+              onEdit={
+                provider.providerId === 'brave' ? () => setEditingProvider(provider) : undefined
+              }
             />
           ))}
         </div>
       ) : (
         <EmptyState tab={activeTabMeta} onAdd={addModal.onOpen} />
+      )}
+
+      {activeTab === 'SHOPPING_SEARCH' && tabProviders.some((p) => p.providerId === 'brave') && (
+        <BraveSearchPanel />
       )}
 
       {/* Add Provider Modal */}
@@ -534,6 +553,31 @@ export function ProviderSettings({
           );
         })}
       </Modal>
+
+      <BraveEditModal
+        key={editingProvider?.id ?? 'closed'}
+        provider={editingProvider}
+        onClose={() => setEditingProvider(null)}
+        onSaved={() => {
+          const savedId = editingProvider?.id;
+          setEditingProvider(null);
+          if (savedId) {
+            setProviders((prev) =>
+              prev.map((provider) =>
+                provider.id === savedId
+                  ? { ...provider, lastStatus: 'UNKNOWN', lastError: null, lastHealthCheck: null }
+                  : provider
+              )
+            );
+            setTestResults((prev) => {
+              const next = { ...prev };
+              delete next[savedId];
+              return next;
+            });
+          }
+          toast.success('Brave Search keys updated');
+        }}
+      />
     </div>
   );
 }
@@ -549,6 +593,7 @@ function ProviderCard({
   isDeleting,
   onTest,
   onDelete,
+  onEdit,
 }: {
   provider: ConfiguredProvider;
   testResult?: TestResultState;
@@ -556,6 +601,7 @@ function ProviderCard({
   isDeleting: boolean;
   onTest: () => void;
   onDelete: () => void;
+  onEdit?: () => void;
 }) {
   const brand = PROVIDER_BRAND[provider.providerId] || {
     gradient: 'from-gray-500/10 to-gray-400/10',
@@ -606,6 +652,12 @@ function ProviderCard({
               </h3>
               <p className="text-muted-foreground truncate text-xs">{provider.providerId}</p>
             </div>
+            {provider.providerId === 'brave' && (
+              <Badge variant="accent" className="shrink-0 gap-1 text-[10px]">
+                <Sparkles className="h-3 w-3" />
+                Recommended
+              </Badge>
+            )}
           </div>
 
           {/* Status badge */}
@@ -683,6 +735,16 @@ function ProviderCard({
         {/* Actions pinned to the bottom so buttons line up across the grid */}
         <div className="flex-1" />
         <div className="border-border mt-4 flex items-center gap-2 border-t pt-4">
+          {onEdit && (
+            <GlassButton
+              variant="clear"
+              size="sm"
+              onClick={onEdit}
+              icon={<Pencil className="h-3.5 w-3.5" />}
+            >
+              Edit
+            </GlassButton>
+          )}
           <GlassButton
             variant="clear"
             size="sm"
@@ -718,6 +780,214 @@ function ProviderCard({
         </div>
       </div>
     </GlassPanel>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Brave Edit Modal
+// ─────────────────────────────────────────────────────────────────────────────
+
+function BraveEditModal({
+  provider,
+  onClose,
+  onSaved,
+}: {
+  provider: ConfiguredProvider | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [apiKey, setApiKey] = useState('');
+  const [adminKey, setAdminKey] = useState('');
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [hasAdminKey, setHasAdminKey] = useState(false);
+  const [clearAdminKey, setClearAdminKey] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const providerId = provider?.id;
+
+  useEffect(() => {
+    if (!providerId) return;
+    let active = true;
+
+    fetch(`/api/providers/${providerId}`, { headers: { Accept: 'application/json' } })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data?.provider) {
+          throw new Error(data?.error || 'Could not load the saved key status.');
+        }
+        if (!active) return;
+        setHasApiKey(Boolean(data.provider.hasApiKey));
+        setHasAdminKey(Boolean(data.provider.hasAdminKey));
+      })
+      .catch(() => {
+        if (active) {
+          setError('Could not load the saved key status. You can still enter a new key.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [providerId]);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!provider) return;
+
+    const nextApiKey = apiKey.trim();
+    const nextAdminKey = adminKey.trim();
+    if (!nextApiKey && !nextAdminKey && !clearAdminKey) {
+      setError('Enter a Search or Admin API key, or choose to remove the saved Admin key.');
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+
+    try {
+      const config: Record<string, string> = {};
+      if (nextApiKey) config.apiKey = nextApiKey;
+      if (nextAdminKey) config.adminKey = nextAdminKey;
+
+      const response = await fetch(`/api/providers/${provider.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          config,
+          ...(clearAdminKey && !nextAdminKey ? { clearAdminKey: true } : {}),
+        }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.error || 'Failed to update Brave Search keys.');
+      }
+
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update Brave Search keys.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!provider) return null;
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Edit Brave Search"
+      description="Update either key without disconnecting the provider. Saved keys are never shown."
+      size="lg"
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="border-border bg-surface/50 space-y-3 rounded-lg border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium">Search API key</p>
+              <p className="text-muted-foreground text-xs">
+                Used for web, images, news, answers, and SearchOS fallback.
+              </p>
+            </div>
+            <Badge variant={hasApiKey ? 'success' : 'secondary'} className="gap-1 text-xs">
+              {loading ? (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              ) : hasApiKey ? (
+                <Check className="h-3 w-3" />
+              ) : null}
+              {loading ? 'Checking' : hasApiKey ? 'Saved' : 'Not set'}
+            </Badge>
+          </div>
+          <Input
+            type="password"
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+            placeholder={hasApiKey ? 'Leave blank to keep the saved key' : 'BSA...'}
+            autoComplete="new-password"
+            spellCheck={false}
+            className="font-mono text-sm"
+          />
+          <p className="text-muted-foreground text-[11px]">
+            Leave blank to keep the current Search API key. Editing the Admin key never changes it.
+          </p>
+        </div>
+
+        <div className="border-border bg-surface/50 space-y-3 rounded-lg border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium">Admin API key</p>
+              <p className="text-muted-foreground text-xs">
+                Optional. Enables usage reporting in the Brave API console.
+              </p>
+            </div>
+            <Badge variant={hasAdminKey ? 'success' : 'secondary'} className="gap-1 text-xs">
+              {hasAdminKey && <Check className="h-3 w-3" />}
+              {hasAdminKey ? 'Saved' : 'Optional'}
+            </Badge>
+          </div>
+          <Input
+            type="password"
+            value={adminKey}
+            onChange={(event) => {
+              setAdminKey(event.target.value);
+              if (event.target.value.trim()) setClearAdminKey(false);
+            }}
+            placeholder={hasAdminKey ? 'Leave blank to keep the saved admin key' : 'bsk_admin_...'}
+            autoComplete="new-password"
+            spellCheck={false}
+            className="font-mono text-sm"
+          />
+          {hasAdminKey && (
+            <label className="flex cursor-pointer items-start gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={clearAdminKey}
+                onChange={(event) => {
+                  setClearAdminKey(event.target.checked);
+                  if (event.target.checked) setAdminKey('');
+                }}
+                className="mt-0.5 h-3.5 w-3.5"
+              />
+              <span>
+                Remove the saved Admin key
+                <span className="text-muted-foreground block">
+                  Usage reporting will stop; the Search API key and all search endpoints stay
+                  active.
+                </span>
+              </span>
+            </label>
+          )}
+        </div>
+
+        {error && (
+          <div className="bg-danger/5 text-danger flex items-start gap-2 rounded-lg px-3 py-2.5 text-sm">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <GlassButton
+            type="submit"
+            variant="filled"
+            tint="var(--accent)"
+            disabled={saving}
+            icon={
+              saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />
+            }
+          >
+            Save changes
+          </GlassButton>
+          <GlassButton type="button" variant="clear" onClick={onClose} disabled={saving}>
+            Cancel
+          </GlassButton>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -844,6 +1114,12 @@ function AddProviderCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="font-semibold">{provider.name}</h4>
+            {provider.recommended && (
+              <Badge variant="accent" className="gap-1 text-[10px] tracking-wide uppercase">
+                <Sparkles className="h-3 w-3" />
+                Recommended
+              </Badge>
+            )}
             {provider.free && (
               <Badge
                 variant="success"

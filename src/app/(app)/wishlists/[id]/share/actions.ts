@@ -132,6 +132,58 @@ export async function revokeWishlistInvitationAction(formData: FormData): Promis
   revalidateSharing(invitation.wishlistId);
 }
 
+export async function approveWishlistAccessRequestAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const requestId = String(formData.get('requestId') ?? '');
+  if (!requestId) return;
+
+  const request = await prisma.wishlistAccessRequest.findFirst({
+    where: { id: requestId, wishlist: { ownerId: user.id, archived: false } },
+    select: {
+      id: true,
+      wishlistId: true,
+      userId: true,
+      wishlist: { select: { slug: true, owner: { select: { username: true } } } },
+    },
+  });
+
+  if (!request) return;
+
+  await prisma.$transaction([
+    prisma.wishlistMember.upsert({
+      where: {
+        wishlistId_userId: { wishlistId: request.wishlistId, userId: request.userId },
+      },
+      create: {
+        wishlistId: request.wishlistId,
+        userId: request.userId,
+        role: 'VIEWER',
+      },
+      update: {},
+    }),
+    prisma.wishlistAccessRequest.deleteMany({ where: { id: request.id } }),
+  ]);
+
+  revalidateSharing(request.wishlistId);
+  revalidatePath(`/${request.wishlist.owner.username}/${request.wishlist.slug}`);
+}
+
+export async function declineWishlistAccessRequestAction(formData: FormData): Promise<void> {
+  const user = await requireUser();
+  const requestId = String(formData.get('requestId') ?? '');
+  if (!requestId) return;
+
+  const request = await prisma.wishlistAccessRequest.findFirst({
+    where: { id: requestId, wishlist: { ownerId: user.id } },
+    select: { id: true, wishlistId: true },
+  });
+
+  if (!request) return;
+
+  await prisma.wishlistAccessRequest.deleteMany({ where: { id: request.id } });
+  revalidateSharing(request.wishlistId);
+}
+
 export async function removeWishlistMemberAction(formData: FormData): Promise<void> {
   const user = await requireUser();
   const memberId = String(formData.get('memberId') ?? '');

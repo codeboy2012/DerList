@@ -46,7 +46,7 @@ export function ImageSettingsForm({ initialSettings, removalConfigured }: ImageS
         <CardContent className="flex flex-col gap-3">
           <ToggleRow
             label="Remove backgrounds automatically"
-            hint="Send each product's primary image through the background-removal service before saving it."
+            hint="On by default for every account. Each product's primary image goes through the background-removal service before saving; turn it off to keep this account's originals."
             checked={autoRemoveBackground}
             onChange={setAutoRemoveBackground}
           />
@@ -67,7 +67,7 @@ export function ImageSettingsForm({ initialSettings, removalConfigured }: ImageS
             <ImageIcon className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
             <p>
               {removalConfigured
-                ? 'Background removal is configured on this instance. The service is self-hosted and only receives images when this preference is on.'
+                ? 'Background removal is configured on this instance and on by default for every account. The self-hosted service only receives images while this preference is on.'
                 : 'No background-removal service is configured on this instance. Images are saved unchanged until IMAGE_REMOVAL_URL points at a rembg server.'}
             </p>
           </div>

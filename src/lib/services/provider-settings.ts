@@ -33,6 +33,21 @@ export interface ProviderInfo {
   optionalFields?: { name: string; label: string; type: 'text' | 'select'; options?: string[] }[];
 }
 
+export interface ProviderEditState {
+  id: string;
+  providerId: string;
+  name: string;
+  category: string;
+  hasApiKey: boolean;
+  hasAdminKey: boolean;
+}
+
+/** PATCH semantics for provider settings; secrets left blank are preserved. */
+export interface ProviderSettingsUpdateInput extends ProviderConfigUpdateInput {
+  /** Explicitly remove the saved Brave Admin key without touching the Search key. */
+  clearAdminKey?: boolean;
+}
+
 export interface TestResult {
   success: boolean;
   message: string;
@@ -100,6 +115,19 @@ export const AVAILABLE_PROVIDERS: ProviderInfo[] = [
         type: 'select',
         options: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-luna'],
       },
+    ],
+  },
+  {
+    id: 'brave',
+    name: 'Brave Search',
+    category: 'SHOPPING_SEARCH',
+    description:
+      'Recommended. Web, images, answers, LLM context, local POIs, rich results, suggestions, and usage reporting.',
+    requiredFields: [{ name: 'apiKey', label: 'API Key', type: 'password', placeholder: 'BSA...' }],
+    optionalFields: [
+      { name: 'maxResults', label: 'Max Results', type: 'text' },
+      { name: 'enableImages', label: 'Enable Images', type: 'text' },
+      { name: 'adminKey', label: 'Admin API Key (usage)', type: 'text' },
     ],
   },
   {
@@ -182,18 +210,72 @@ export class ProviderSettingsService {
       }
     }
 
-    return ProviderRepository.create(input);
+    // Brave is DerList's recommended shopping-search provider. Adding it makes
+    // it the default so product lookup, SearchOS fallback, and the Brave API
+    // console all use it without a second configuration step.
+    const isBraveSearch = input.category === 'SHOPPING_SEARCH' && input.providerId === 'brave';
+    if (isBraveSearch) {
+      await ProviderRepository.clearDefault(input.userId, input.category);
+    }
+
+    return ProviderRepository.create({
+      ...input,
+      isDefault: isBraveSearch || input.isDefault === true,
+    });
+  }
+
+  /**
+   * Safe status for the edit dialog. Never returns API keys or other secrets.
+   */
+  async getProviderEditState(id: string, userId: string): Promise<ProviderEditState | null> {
+    const config = await ProviderRepository.findById(id, userId);
+    if (!config) return null;
+    return {
+      id: config.id,
+      providerId: config.providerId,
+      name: config.name,
+      category: config.category,
+      hasApiKey: Boolean(config.config.apiKey),
+      hasAdminKey: Boolean(config.config.adminKey),
+    };
   }
 
   /**
    * Update a provider configuration.
+   *
+   * Config updates are merged with the stored config. Blank secret fields are
+   * ignored so an Admin-key edit cannot accidentally erase the Search key;
+   * `clearAdminKey` is the explicit way to remove only the Admin key.
    */
   async updateProvider(
     id: string,
     userId: string,
-    input: ProviderConfigUpdateInput
+    input: ProviderSettingsUpdateInput
   ): Promise<ProviderConfig> {
-    return ProviderRepository.update(id, userId, input);
+    const existing = await ProviderRepository.findById(id, userId);
+    if (!existing) throw new Error('Provider not found.');
+
+    let config = input.config;
+    if (config) {
+      const patch = { ...config };
+      if (typeof patch.apiKey === 'string') {
+        patch.apiKey = patch.apiKey.trim();
+        if (!patch.apiKey) delete patch.apiKey;
+      }
+      if (typeof patch.adminKey === 'string') {
+        patch.adminKey = patch.adminKey.trim();
+        if (!patch.adminKey) delete patch.adminKey;
+      }
+
+      if (input.clearAdminKey && !patch.adminKey) patch.adminKey = '';
+      config = { ...existing.config, ...patch };
+    } else if (input.clearAdminKey) {
+      config = { ...existing.config, adminKey: '' };
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { clearAdminKey: _clearAdminKey, ...update } = input;
+    return ProviderRepository.update(id, userId, { ...update, config });
   }
 
   /**
