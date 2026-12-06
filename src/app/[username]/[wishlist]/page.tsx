@@ -110,7 +110,9 @@ export default async function PublicWishlistPage({ params, searchParams }: PageP
     : 'anonymous';
   const search = await searchParams;
   const requested = search?.requested === '1';
-  const categoryView = search?.view === 'category';
+  // Category sections are the default for every public visitor. An explicit
+  // `?view=list` still opens the flat list.
+  const categoryView = search?.view !== 'list';
 
   const itemCount = wishlist.items.length;
   const ownerInitial = wishlist.owner.displayName.trim().charAt(0).toUpperCase() || 'D';

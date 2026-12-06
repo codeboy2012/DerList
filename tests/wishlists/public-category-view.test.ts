@@ -84,13 +84,29 @@ describe('public category view', () => {
     expect(html).toContain('1 item');
   });
 
-  it('keeps the flat list when no view is requested', async () => {
+  it('defaults to category sections when no view is requested', async () => {
     const { default: PublicWishlistPage } = await import('@/app/[username]/[wishlist]/page');
 
     const html = renderToStaticMarkup(
       await PublicWishlistPage({
         params: Promise.resolve({ username: 'jane', wishlist: 'pc-build' }),
         searchParams: Promise.resolve({}),
+      })
+    );
+
+    expect(html).toContain('>Audio</h2>');
+    expect(html).toContain('>Desk</h2>');
+    expect(html).toContain('Keyboard');
+    expect(html).toContain('Headphones');
+  });
+
+  it('keeps the flat list when explicitly requested', async () => {
+    const { default: PublicWishlistPage } = await import('@/app/[username]/[wishlist]/page');
+
+    const html = renderToStaticMarkup(
+      await PublicWishlistPage({
+        params: Promise.resolve({ username: 'jane', wishlist: 'pc-build' }),
+        searchParams: Promise.resolve({ view: 'list' }),
       })
     );
 
