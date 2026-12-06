@@ -6,6 +6,7 @@
 
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { ProviderGloballyDisabledError } from '@/lib/providers/global-policy';
 import { createServices } from '@/lib/services/create';
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -75,7 +76,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to update.' },
-      { status: 400 }
+      { status: error instanceof ProviderGloballyDisabledError ? 403 : 400 }
     );
   }
 }

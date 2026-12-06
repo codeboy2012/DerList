@@ -13,6 +13,7 @@ import {
   type WishlistItemCreateInput,
   type WishlistItemUpdateInput,
 } from '@/lib/repositories';
+import { removeItemsFromStoredTopPicks } from '@/lib/wishlists/top-picks';
 import type { ProductDraft } from './product';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -200,12 +201,16 @@ export class WishlistService {
       throw new Error('Wishlist not found or access denied.');
     }
 
-    const { count } = await prisma.wishlistItem.deleteMany({
-      where: { id: itemId, wishlistId },
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.wishlistItem.deleteMany({
+        where: { id: itemId, wishlistId },
+      });
+      if (count === 0) {
+        throw new Error('Item not found or access denied.');
+      }
+
+      await removeItemsFromStoredTopPicks(tx, wishlistId, [itemId]);
     });
-    if (count === 0) {
-      throw new Error('Item not found or access denied.');
-    }
   }
 
   /**

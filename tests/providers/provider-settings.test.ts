@@ -3,7 +3,14 @@ import type { ProviderManager } from '@/lib/providers';
 import { ProviderRepository } from '@/lib/repositories';
 import { ProviderSettingsService } from '@/lib/services/provider-settings';
 
+const prismaMock = vi.hoisted(() => ({
+  providerRegistry: {
+    findUnique: vi.fn(),
+  },
+}));
+
 vi.mock('@/lib/providers', () => ({ ProviderManager: class {} }));
+vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
 vi.mock('@/lib/repositories', () => ({
   ProviderRepository: {
     findById: vi.fn(),
@@ -13,6 +20,11 @@ vi.mock('@/lib/repositories', () => ({
     update: vi.fn(),
   },
 }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  prismaMock.providerRegistry.findUnique.mockResolvedValue(null);
+});
 
 const configuredProvider = {
   id: 'config-1',
@@ -170,6 +182,69 @@ describe('provider config edits', () => {
       hasAdminKey: false,
     });
     expect(state).not.toHaveProperty('config');
+  });
+});
+
+describe('global provider policy in provider settings', () => {
+  it('refuses to add a provider that an administrator disabled', async () => {
+    prismaMock.providerRegistry.findUnique.mockResolvedValue({ enabled: false });
+    const service = new ProviderSettingsService({} as ProviderManager);
+
+    await expect(
+      service.addProvider({
+        userId: 'user-1',
+        category: 'SHOPPING_SEARCH',
+        providerId: 'brave',
+        name: 'Brave Search',
+        config: { apiKey: 'brave-key' },
+      })
+    ).rejects.toThrow('Brave Search is currently disabled by the instance administrator.');
+
+    expect(ProviderRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to edit a provider that an administrator disabled', async () => {
+    vi.mocked(ProviderRepository.findById).mockResolvedValue({
+      ...configuredProvider,
+      category: 'SHOPPING_SEARCH',
+      providerId: 'brave',
+      name: 'Brave Search',
+    });
+    prismaMock.providerRegistry.findUnique.mockResolvedValue({ enabled: false });
+    const service = new ProviderSettingsService({} as ProviderManager);
+
+    await expect(service.updateProvider('config-1', 'user-1', { enabled: true })).rejects.toThrow(
+      'Brave Search is currently disabled by the instance administrator.'
+    );
+
+    expect(ProviderRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('does not send a test request while the provider is globally disabled', async () => {
+    vi.mocked(ProviderRepository.findById).mockResolvedValue(configuredProvider);
+    prismaMock.providerRegistry.findUnique.mockResolvedValue({ enabled: false });
+    const getProviderById = vi.fn();
+    const service = new ProviderSettingsService({ getProviderById } as unknown as ProviderManager);
+
+    const result = await service.testProvider('config-1', 'user-1');
+
+    expect(result.success).toBe(false);
+    expect(result.status).toBe('UNKNOWN');
+    expect(result.message).toContain('disabled by the instance administrator');
+    expect(getProviderById).not.toHaveBeenCalled();
+  });
+
+  it('still allows the provider when it is globally enabled', async () => {
+    vi.mocked(ProviderRepository.findById).mockResolvedValue(configuredProvider);
+    prismaMock.providerRegistry.findUnique.mockResolvedValue({ enabled: true });
+    const { service, chat } = createService(
+      vi.fn().mockResolvedValue({ content: 'OK', model: 'gpt-6.2-sol' })
+    );
+
+    const result = await service.testProvider('config-1', 'user-1');
+
+    expect(result.success).toBe(true);
+    expect(chat).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -13,6 +13,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { getImagePreferences, removeImageBackground } from '@/lib/images/processing';
 import { prisma } from '@/lib/prisma';
 import { normalizeCategoryName, resolveCategoryId } from '@/lib/services/wishlist-categories';
+import { removeItemsFromStoredTopPicks } from '@/lib/wishlists/top-picks';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types for the editor payload
@@ -354,7 +355,10 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     );
   }
 
-  await prisma.wishlistItem.delete({ where: { id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.wishlistItem.delete({ where: { id } });
+    await removeItemsFromStoredTopPicks(tx, item.wishlistId, [id]);
+  });
 
   revalidatePath(`/wishlists/${item.wishlistId}`);
   revalidatePath('/dashboard');

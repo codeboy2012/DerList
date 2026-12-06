@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCurrentUser } from '@/lib/auth';
+import { isProviderGloballyEnabled } from '@/lib/providers/global-policy';
 import { createBraveSearchProvider } from '@/lib/providers/search/brave';
 import { ProviderRepository } from '@/lib/repositories';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -7,6 +8,7 @@ import { POST } from '@/app/api/providers/brave/query/route';
 
 vi.mock('@/lib/auth', () => ({ getCurrentUser: vi.fn() }));
 vi.mock('@/lib/security/rate-limit', () => ({ checkRateLimit: vi.fn() }));
+vi.mock('@/lib/providers/global-policy', () => ({ isProviderGloballyEnabled: vi.fn() }));
 vi.mock('@/lib/repositories', () => ({
   ProviderRepository: { listByCategory: vi.fn() },
 }));
@@ -45,6 +47,7 @@ let brave: BraveMock;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getCurrentUser).mockResolvedValue({ id: 'user-1' } as never);
+  vi.mocked(isProviderGloballyEnabled).mockResolvedValue(true);
   vi.mocked(checkRateLimit).mockReturnValue({
     allowed: true,
     retryAfterSeconds: 0,
@@ -95,6 +98,19 @@ describe('POST /api/providers/brave/query', () => {
 
     expect(response.status).toBe(400);
     expect(body.error).toBe('Unknown Brave mode.');
+    expect(createBraveSearchProvider).not.toHaveBeenCalled();
+  });
+
+  it('refuses to use Brave while an administrator has it disabled', async () => {
+    vi.mocked(isProviderGloballyEnabled).mockResolvedValue(false);
+
+    const response = await POST(request({ mode: 'web', query: 'keyboard' }));
+    const body = await response.json();
+
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('provider_disabled');
+    expect(body.error).toContain('disabled by the instance administrator');
+    expect(ProviderRepository.listByCategory).not.toHaveBeenCalled();
     expect(createBraveSearchProvider).not.toHaveBeenCalled();
   });
 

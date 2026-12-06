@@ -9,6 +9,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { matchCategoryId, resolveCategoryId } from '@/lib/services/wishlist-categories';
+import { removeItemsFromStoredTopPicks } from '@/lib/wishlists/top-picks';
 
 export const BULK_MAX_ITEMS = 500;
 
@@ -201,6 +202,14 @@ export async function runBulkAction(input: BulkActionInput): Promise<BulkActionR
             });
           }
 
+          // Curated picks belong to the source collection. The moved items are
+          // no longer eligible there, so remove them in the same transaction.
+          await removeItemsFromStoredTopPicks(
+            tx,
+            wishlist.id,
+            items.map((item) => item.id)
+          );
+
           return items.length;
         },
         { timeout: 20_000 }
@@ -273,9 +282,17 @@ export async function runBulkAction(input: BulkActionInput): Promise<BulkActionR
     }
 
     case 'archive': {
-      const { count } = await prisma.wishlistItem.updateMany({
-        where: itemScope(input.userId, wishlist.id, itemIds, false),
-        data: { archived: true, archivedAt: new Date() },
+      const count = await prisma.$transaction(async (tx) => {
+        const result = await tx.wishlistItem.updateMany({
+          where: itemScope(input.userId, wishlist.id, itemIds, false),
+          data: { archived: true, archivedAt: new Date() },
+        });
+
+        if (result.count > 0) {
+          await removeItemsFromStoredTopPicks(tx, wishlist.id, itemIds);
+        }
+
+        return result.count;
       });
 
       return buildResult(
@@ -319,13 +336,21 @@ export async function runBulkAction(input: BulkActionInput): Promise<BulkActionR
         };
       }
 
-      const { count } = await prisma.wishlistItem.deleteMany({
-        where: {
-          id: { in: itemIds },
-          wishlistId: wishlist.id,
-          wishlist: { ownerId: input.userId },
-          archived: mode === 'archived',
-        },
+      const count = await prisma.$transaction(async (tx) => {
+        const result = await tx.wishlistItem.deleteMany({
+          where: {
+            id: { in: itemIds },
+            wishlistId: wishlist.id,
+            wishlist: { ownerId: input.userId },
+            archived: mode === 'archived',
+          },
+        });
+
+        if (result.count > 0) {
+          await removeItemsFromStoredTopPicks(tx, wishlist.id, itemIds);
+        }
+
+        return result.count;
       });
 
       return buildResult(

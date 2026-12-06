@@ -13,6 +13,7 @@ import type {
   WishlistVisibility,
 } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { removeItemsFromStoredTopPicks } from '@/lib/wishlists/top-picks';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -310,7 +311,18 @@ export const WishlistRepository = {
    * Delete a wishlist item.
    */
   async deleteItem(itemId: string): Promise<void> {
-    await prisma.wishlistItem.delete({ where: { id: itemId } });
+    await prisma.$transaction(async (tx) => {
+      const item = await tx.wishlistItem.findUnique({
+        where: { id: itemId },
+        select: { wishlistId: true },
+      });
+
+      await tx.wishlistItem.delete({ where: { id: itemId } });
+
+      if (item) {
+        await removeItemsFromStoredTopPicks(tx, item.wishlistId, [itemId]);
+      }
+    });
   },
 
   /**

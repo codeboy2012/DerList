@@ -14,6 +14,7 @@ import { generateOperationId, wishlistEvents } from '@/lib/events/wishlist-event
 import { prisma } from '@/lib/prisma';
 import { WishlistRepository } from '@/lib/repositories';
 import { resolveCategoryId } from '@/lib/services/wishlist-categories';
+import { clearStoredTopPicks, removeItemsFromStoredTopPicks } from '@/lib/wishlists/top-picks';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -781,6 +782,13 @@ async function executeRemoveMultipleFromWishlist(
       }
     }
 
+    if (removed > 0) {
+      const removedItemIds = results
+        .filter((result) => result.status === 'removed')
+        .map((result) => result.id);
+      await removeItemsFromStoredTopPicks(prisma, wishlist.id, removedItemIds);
+    }
+
     wishlistEvents.emit({
       type: 'wishlist.remove.completed',
       userId,
@@ -1084,6 +1092,8 @@ async function executeClearWishlist(
     const result = await prisma.wishlistItem.deleteMany({
       where: { wishlistId: target.id, archived: false },
     });
+    await clearStoredTopPicks(prisma, target.id);
+
     return {
       success: true,
       tool: 'clear_wishlist',

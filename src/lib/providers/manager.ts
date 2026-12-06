@@ -9,6 +9,7 @@
 import { withAiLogging } from '@/lib/ai/instrument-provider';
 import { ProviderRepository, type ProviderConfig } from '@/lib/repositories';
 import { createAnthropicProvider } from './anthropic';
+import { filterGloballyEnabledConfigs, isProviderGloballyEnabled } from './global-policy';
 import { createGoogleGeminiProvider } from './google-gemini';
 import { createGoogleVertexProvider } from './google-vertex';
 import { createGoogleVertexDerListProvider } from './google-vertex-derlist';
@@ -247,7 +248,9 @@ export class ProviderManager {
    * Get all available AI providers for a user, ordered by priority.
    */
   async getAIProviders(userId: string, options?: AIProviderOptions): Promise<AIProvider[]> {
-    const configs = await ProviderRepository.listByCategory(userId, 'AI');
+    const configs = await filterGloballyEnabledConfigs(
+      await ProviderRepository.listByCategory(userId, 'AI')
+    );
     const providers: AIProvider[] = [];
 
     for (const config of configs) {
@@ -285,6 +288,7 @@ export class ProviderManager {
   ): Promise<AIProvider | SearchProvider | PriceProvider | null> {
     const config = await ProviderRepository.findById(id, userId);
     if (!config) return null;
+    if (!(await isProviderGloballyEnabled(config.providerId))) return null;
 
     const provider = createProviderFromConfig(withResolvedModel(config, options?.feature));
     if (provider && 'chat' in provider) {
@@ -297,7 +301,9 @@ export class ProviderManager {
    * Get all available search providers for a user, ordered by priority.
    */
   async getSearchProviders(userId: string): Promise<SearchProvider[]> {
-    const configs = await ProviderRepository.listByCategory(userId, 'SHOPPING_SEARCH');
+    const configs = await filterGloballyEnabledConfigs(
+      await ProviderRepository.listByCategory(userId, 'SHOPPING_SEARCH')
+    );
     // Brave is the recommended shopping-search provider. Keep it first even
     // for older configurations that predate the default flag, while preserving
     // the stored order of every other provider.
@@ -328,7 +334,9 @@ export class ProviderManager {
    * Get all available price providers for a user, ordered by priority.
    */
   async getPriceProviders(userId: string): Promise<PriceProvider[]> {
-    const configs = await ProviderRepository.listByCategory(userId, 'PRICE');
+    const configs = await filterGloballyEnabledConfigs(
+      await ProviderRepository.listByCategory(userId, 'PRICE')
+    );
     const providers: PriceProvider[] = [];
 
     for (const config of configs) {
@@ -362,10 +370,13 @@ export class ProviderManager {
 
     if (providers.length === 0) {
       const configured = await ProviderRepository.listByCategory(userId, 'AI');
+      const available = await filterGloballyEnabledConfigs(configured);
       throw new Error(
-        configured.length > 0
-          ? 'Every configured AI provider failed its last test. Fix or re-test one in Settings → Providers.'
-          : 'No AI provider configured. Add one in Settings → Providers.'
+        configured.length > 0 && available.length === 0
+          ? 'Every configured AI provider is disabled by the instance administrator.'
+          : configured.length > 0
+            ? 'Every configured AI provider failed its last test. Fix or re-test one in Settings → Providers.'
+            : 'No AI provider configured. Add one in Settings → Providers.'
       );
     }
 
@@ -393,7 +404,13 @@ export class ProviderManager {
     const providers = await this.getSearchProviders(userId);
 
     if (providers.length === 0) {
-      throw new Error('No search provider configured. Add one in Settings → Providers.');
+      const configured = await ProviderRepository.listByCategory(userId, 'SHOPPING_SEARCH');
+      const available = await filterGloballyEnabledConfigs(configured);
+      throw new Error(
+        configured.length > 0 && available.length === 0
+          ? 'Every configured search provider is disabled by the instance administrator.'
+          : 'No search provider configured. Add one in Settings → Providers.'
+      );
     }
 
     let lastError: Error | null = null;
@@ -419,7 +436,13 @@ export class ProviderManager {
     const providers = await this.getPriceProviders(userId);
 
     if (providers.length === 0) {
-      throw new Error('No price provider configured. Add one in Settings → Providers.');
+      const configured = await ProviderRepository.listByCategory(userId, 'PRICE');
+      const available = await filterGloballyEnabledConfigs(configured);
+      throw new Error(
+        configured.length > 0 && available.length === 0
+          ? 'Every configured price provider is disabled by the instance administrator.'
+          : 'No price provider configured. Add one in Settings → Providers.'
+      );
     }
 
     let lastError: Error | null = null;

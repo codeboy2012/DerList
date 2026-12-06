@@ -19,6 +19,7 @@
  */
 
 import { getProviderManager } from '@/lib/providers';
+import { isProviderGloballyEnabled } from '@/lib/providers/global-policy';
 import type { ImageCandidate, ImageSource } from '../image-resolution';
 import { importLog } from '../logging';
 
@@ -184,6 +185,7 @@ export async function getKeepaImageCandidates(
  */
 async function getKeepaApiKey(userId: string): Promise<string | null> {
   try {
+    if (!(await isProviderGloballyEnabled('keepa'))) return null;
     const { ProviderRepository } = await import('@/lib/repositories');
     const configs = await ProviderRepository.listByCategory(userId, 'PRICE');
 

@@ -55,6 +55,7 @@ interface ConfiguredProvider {
   name: string;
   category: string;
   enabled: boolean;
+  globallyDisabled: boolean;
   priority: number;
   isDefault: boolean;
   lastStatus: string;
@@ -348,7 +349,7 @@ export function ProviderSettings({
               ? { ...provider, isDefault: false }
               : provider
           ),
-          data.provider,
+          { ...data.provider, globallyDisabled: false },
         ]);
         addModal.onClose();
         toast.success(`${providerDef.name} connected successfully`);
@@ -607,15 +608,17 @@ function ProviderCard({
     gradient: 'from-gray-500/10 to-gray-400/10',
   };
 
-  const statusLabel =
-    provider.lastStatus === 'HEALTHY'
+  const statusLabel = provider.globallyDisabled
+    ? 'Unavailable'
+    : provider.lastStatus === 'HEALTHY'
       ? 'Healthy'
       : provider.lastStatus === 'UNHEALTHY'
         ? 'Unhealthy'
         : 'Unknown';
 
-  const statusVariant =
-    provider.lastStatus === 'HEALTHY'
+  const statusVariant = provider.globallyDisabled
+    ? ('danger' as const)
+    : provider.lastStatus === 'HEALTHY'
       ? 'success'
       : provider.lastStatus === 'UNHEALTHY'
         ? 'danger'
@@ -677,7 +680,12 @@ function ProviderCard({
           <Badge variant="outline" className="gap-1 text-xs">
             Priority {provider.priority}
           </Badge>
-          {provider.enabled ? (
+          {provider.globallyDisabled ? (
+            <Badge variant="danger" className="gap-1 text-xs">
+              <AlertCircle className="h-3 w-3" />
+              Disabled by admin
+            </Badge>
+          ) : provider.enabled ? (
             <Badge variant="success" className="gap-1 text-xs">
               <Check className="h-3 w-3" />
               Active
@@ -740,6 +748,7 @@ function ProviderCard({
               variant="clear"
               size="sm"
               onClick={onEdit}
+              disabled={provider.globallyDisabled}
               icon={<Pencil className="h-3.5 w-3.5" />}
             >
               Edit
@@ -749,7 +758,12 @@ function ProviderCard({
             variant="clear"
             size="sm"
             onClick={onTest}
-            disabled={isTesting}
+            disabled={isTesting || provider.globallyDisabled}
+            title={
+              provider.globallyDisabled
+                ? 'An administrator disabled this provider for the whole instance.'
+                : undefined
+            }
             icon={
               isTesting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1260,15 +1274,16 @@ function AddProviderCard({
                           <p className="text-accent mt-1 text-xs">{autoSummary}</p>
                         </div>
                       </label>
-                      <label
+                      <div
                         className={cn(
-                          'flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 transition-colors',
+                          'flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors',
                           !isAuto
                             ? 'border-accent bg-accent/5'
                             : 'border-border hover:bg-surface/50'
                         )}
                       >
                         <input
+                          id={`model-mode-manual-${provider.id}`}
                           type="radio"
                           name={`model-mode-${provider.id}`}
                           checked={!isAuto}
@@ -1276,10 +1291,16 @@ function AddProviderCard({
                           className="mt-0.5 h-4 w-4"
                         />
                         <div className="flex-1 space-y-2">
-                          <span className="text-sm font-medium">Manual</span>
+                          <label
+                            htmlFor={`model-mode-manual-${provider.id}`}
+                            className="block w-fit cursor-pointer text-sm font-medium"
+                          >
+                            Manual
+                          </label>
                           <Input
                             type="text"
-                            aria-label="Manual AI model"
+                            aria-label={`Manual AI model for ${provider.name}`}
+                            aria-describedby={`manual-model-help-${provider.id}`}
                             value={manualModel}
                             onChange={(e) => setManualModel(e.target.value)}
                             placeholder={examples[0]}
@@ -1289,11 +1310,14 @@ function AddProviderCard({
                             )}
                             disabled={isAuto}
                           />
-                          <p className="text-muted-foreground text-[11px]">
+                          <p
+                            id={`manual-model-help-${provider.id}`}
+                            className="text-muted-foreground text-[11px]"
+                          >
                             Examples: {examples.join(', ')}
                           </p>
                         </div>
-                      </label>
+                      </div>
                     </div>
                   </div>
                 );

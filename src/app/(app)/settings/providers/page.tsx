@@ -10,6 +10,11 @@ import { prisma } from '@/lib/prisma';
 import { getCrawl4AIConfig } from '@/lib/products/crawl4ai';
 import { loadCrawlerSettings } from '@/lib/products/crawl4ai-settings';
 import { isProviderImplemented } from '@/lib/providers/capabilities';
+import {
+  filterCatalogByGlobalPolicy,
+  getProviderGlobalStates,
+  isProviderEnabledByPolicy,
+} from '@/lib/providers/global-policy';
 import { AI_PROVIDERS, PRICE_PROVIDERS, SEARCH_PROVIDERS } from '@/lib/providers/registry/catalog';
 import { Crawl4AIStatus } from './Crawl4AIStatus';
 import { FeatureRouting } from './FeatureRouting';
@@ -19,23 +24,30 @@ export default async function ProvidersPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/auth/login');
 
-  const providers = await prisma.providerConfiguration.findMany({
-    where: { userId: user.id },
-    select: {
-      id: true,
-      providerId: true,
-      name: true,
-      category: true,
-      enabled: true,
-      priority: true,
-      isDefault: true,
-      lastStatus: true,
-      lastError: true,
-      lastHealthCheck: true,
-      createdAt: true,
-    },
-    orderBy: [{ category: 'asc' }, { priority: 'asc' }],
-  });
+  const [providers, dbUser, globalStates] = await Promise.all([
+    prisma.providerConfiguration.findMany({
+      where: { userId: user.id },
+      select: {
+        id: true,
+        providerId: true,
+        name: true,
+        category: true,
+        enabled: true,
+        priority: true,
+        isDefault: true,
+        lastStatus: true,
+        lastError: true,
+        lastHealthCheck: true,
+        createdAt: true,
+      },
+      orderBy: [{ category: 'asc' }, { priority: 'asc' }],
+    }),
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { aiProviderConfig: true },
+    }),
+    getProviderGlobalStates(),
+  ]);
 
   // Brave is the recommended shopping provider and is treated as the default
   // by ProviderManager even for older rows that predate the default flag.
@@ -45,15 +57,12 @@ export default async function ProvidersPage() {
   const serializedProviders = providers.map((p) => ({
     ...p,
     isDefault: braveSearchProvider ? p.id === braveSearchProvider.id : p.isDefault,
+    globallyDisabled: !isProviderEnabledByPolicy(p.providerId, globalStates),
     lastHealthCheck: p.lastHealthCheck?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
   }));
 
   // Get feature routing
-  const dbUser = await prisma.user.findUnique({
-    where: { id: user.id },
-    select: { aiProviderConfig: true },
-  });
   const config = (dbUser?.aiProviderConfig as Record<string, unknown>) ?? {};
   const routing = (config.featureRouting as Record<string, string>) ?? {};
 
@@ -61,39 +70,42 @@ export default async function ProvidersPage() {
   // Map catalog entries to the shape the client component expects
   // Only offer providers the factory can actually construct. Catalog entries
   // without an implementation are omitted instead of silently doing nothing.
-  const availableProviders = [...AI_PROVIDERS, ...SEARCH_PROVIDERS, ...PRICE_PROVIDERS]
-    .filter((entry) => isProviderImplemented(entry.category, entry.id))
-    .map((entry) => ({
-      id: entry.id,
-      name: entry.name,
-      category:
-        entry.category === 'ai' ? 'AI' : entry.category === 'search' ? 'SHOPPING_SEARCH' : 'PRICE',
-      description: entry.description,
-      fields: [
-        ...entry.requiredConfig.map((f) => ({
-          name: f.key,
-          label: f.label,
-          type: f.type,
-          placeholder: f.placeholder,
-          required: true,
-        })),
-        ...(entry.optionalConfig ?? []).map((f) => ({
-          name: f.key,
-          label: f.label,
-          type: f.type === 'select' ? 'text' : f.type,
-          placeholder: f.placeholder ?? (f.options ? f.options[0] : undefined),
-          required: false,
-        })),
-      ],
-      website: entry.website,
-      apiKeyUrl: entry.apiKeyUrl,
-      free: entry.free,
-      freeTier: entry.freeTier,
-      recommended: entry.recommended,
-      openSource: entry.openSource,
-      local: entry.local,
-      setupHint: entry.setupHint,
-    }));
+  const availableProviders = filterCatalogByGlobalPolicy(
+    [...AI_PROVIDERS, ...SEARCH_PROVIDERS, ...PRICE_PROVIDERS].filter((entry) =>
+      isProviderImplemented(entry.category, entry.id)
+    ),
+    globalStates
+  ).map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+    category:
+      entry.category === 'ai' ? 'AI' : entry.category === 'search' ? 'SHOPPING_SEARCH' : 'PRICE',
+    description: entry.description,
+    fields: [
+      ...entry.requiredConfig.map((f) => ({
+        name: f.key,
+        label: f.label,
+        type: f.type,
+        placeholder: f.placeholder,
+        required: true,
+      })),
+      ...(entry.optionalConfig ?? []).map((f) => ({
+        name: f.key,
+        label: f.label,
+        type: f.type === 'select' ? 'text' : f.type,
+        placeholder: f.placeholder ?? (f.options ? f.options[0] : undefined),
+        required: false,
+      })),
+    ],
+    website: entry.website,
+    apiKeyUrl: entry.apiKeyUrl,
+    free: entry.free,
+    freeTier: entry.freeTier,
+    recommended: entry.recommended,
+    openSource: entry.openSource,
+    local: entry.local,
+    setupHint: entry.setupHint,
+  }));
 
   const crawl4ai = await getCrawl4AIConfig();
   const crawlerSettings = await loadCrawlerSettings().catch(() => null);
@@ -127,6 +139,7 @@ export default async function ProvidersPage() {
           name: p.name,
           category: p.category,
           enabled: p.enabled,
+          globallyDisabled: p.globallyDisabled,
           lastStatus: p.lastStatus,
         }))}
       />

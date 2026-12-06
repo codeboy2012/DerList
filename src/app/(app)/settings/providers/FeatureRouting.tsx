@@ -74,6 +74,7 @@ interface FeatureRoutingProps {
     name: string;
     category: string;
     enabled: boolean;
+    globallyDisabled: boolean;
     lastStatus: string;
   }[];
 }
@@ -89,7 +90,9 @@ export function FeatureRouting({ routing, providers }: FeatureRoutingProps) {
   const [saving, setSaving] = useState(false);
   const toast = useToast();
 
-  const usableProviders = providers.filter((p) => p.enabled && p.lastStatus !== 'UNHEALTHY');
+  const usableProviders = providers.filter(
+    (p) => p.enabled && !p.globallyDisabled && p.lastStatus !== 'UNHEALTHY'
+  );
 
   const getProvidersForCategory = (category: string) => {
     // AI features can use AI providers; search features can use search providers
@@ -132,7 +135,8 @@ export function FeatureRouting({ routing, providers }: FeatureRoutingProps) {
           {blockedCount > 0 && (
             <p className="text-danger/90 mt-1 text-[11px]">
               {blockedCount === 1 ? '1 provider is' : `${blockedCount} providers are`} excluded
-              because {blockedCount === 1 ? 'it' : 'they'} failed the last test.
+              because {blockedCount === 1 ? 'it is' : 'they are'} unavailable — disabled here,
+              disabled by an administrator, or failed the last test.
             </p>
           )}
         </div>

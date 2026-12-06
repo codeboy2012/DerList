@@ -11,6 +11,7 @@
  */
 
 import { ProviderRepository, type ProviderConfig } from '@/lib/repositories';
+import { filterGloballyEnabledConfigs } from './global-policy';
 import { getProviderDefaultModel, getProviderModelExamples } from './models';
 
 export interface AssistantModelGroup {
@@ -213,7 +214,9 @@ async function buildGroup(config: ProviderConfig): Promise<AssistantModelGroup |
  * Ordered by the account's provider priority.
  */
 export async function listAssistantModels(userId: string): Promise<AssistantModelGroup[]> {
-  const configs = await ProviderRepository.listByCategory(userId, 'AI');
+  const configs = await filterGloballyEnabledConfigs(
+    await ProviderRepository.listByCategory(userId, 'AI')
+  );
   const groups: AssistantModelGroup[] = [];
 
   for (const config of configs) {

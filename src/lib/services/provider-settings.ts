@@ -7,6 +7,11 @@
 
 import type { ProviderCategory } from '@prisma/client';
 import { ProviderManager } from '@/lib/providers';
+import {
+  assertProviderGloballyEnabled,
+  isProviderGloballyEnabled,
+  providerGloballyDisabledMessage,
+} from '@/lib/providers/global-policy';
 import type { AIResponse } from '@/lib/providers/types';
 import {
   ProviderRepository,
@@ -203,6 +208,8 @@ export class ProviderSettingsService {
       throw new Error(`Unknown provider: ${input.providerId}`);
     }
 
+    await assertProviderGloballyEnabled(input.providerId);
+
     // Validate required fields from catalog
     for (const field of catalogEntry.requiredConfig) {
       if (!input.config[field.key]) {
@@ -254,6 +261,7 @@ export class ProviderSettingsService {
   ): Promise<ProviderConfig> {
     const existing = await ProviderRepository.findById(id, userId);
     if (!existing) throw new Error('Provider not found.');
+    await assertProviderGloballyEnabled(existing.providerId);
 
     let config = input.config;
     if (config) {
@@ -296,6 +304,15 @@ export class ProviderSettingsService {
         message: 'Provider not found.',
         status: 'UNKNOWN',
         logs: ['Provider configuration was not found for this account.'],
+      };
+    }
+
+    if (!(await isProviderGloballyEnabled(config.providerId))) {
+      return {
+        success: false,
+        message: providerGloballyDisabledMessage(config.providerId),
+        status: 'UNKNOWN',
+        logs: ['No request was sent because an administrator disabled this provider.'],
       };
     }
 

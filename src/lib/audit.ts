@@ -27,6 +27,10 @@ export const AuditAction = {
   INVITATION_DELETED: 'invitation.deleted',
   INVITATION_ACCEPTED: 'invitation.accepted',
 
+  // Providers
+  PROVIDER_ENABLED: 'provider.enabled',
+  PROVIDER_DISABLED: 'provider.disabled',
+
   // Waitlist
   WAITLIST_APPROVED: 'waitlist.approved',
   WAITLIST_REJECTED: 'waitlist.rejected',
@@ -125,6 +129,8 @@ const ACTION_LABELS: Record<AuditActionType, string> = {
   [AuditAction.INVITATION_REVOKED]: 'Revoked invitation',
   [AuditAction.INVITATION_DELETED]: 'Deleted invitation',
   [AuditAction.INVITATION_ACCEPTED]: 'Accepted invitation',
+  [AuditAction.PROVIDER_ENABLED]: 'Enabled provider',
+  [AuditAction.PROVIDER_DISABLED]: 'Disabled provider',
   [AuditAction.WAITLIST_APPROVED]: 'Approved waitlist entry',
   [AuditAction.WAITLIST_REJECTED]: 'Rejected waitlist entry',
   [AuditAction.WAITLIST_DELETED]: 'Deleted waitlist entry',

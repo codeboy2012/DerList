@@ -5,6 +5,11 @@
 
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import {
+  getProviderGlobalStates,
+  isProviderEnabledByPolicy,
+  ProviderGloballyDisabledError,
+} from '@/lib/providers/global-policy';
 import { createServices } from '@/lib/services/create';
 
 export async function GET() {
@@ -12,11 +17,18 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { providerSettings } = createServices();
-  const providers = await providerSettings.getUserProviders(user.id);
+  const [providers, globalStates] = await Promise.all([
+    providerSettings.getUserProviders(user.id),
+    getProviderGlobalStates(),
+  ]);
 
-  // Strip sensitive config from response
+  // Strip sensitive config from response. Globally disabled providers stay in
+  // the list so users can remove them, but are explicitly marked unavailable.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const safe = providers.map(({ config: _c, ...rest }) => rest);
+  const safe = providers.map(({ config: _c, ...rest }) => ({
+    ...rest,
+    globallyDisabled: !isProviderEnabledByPolicy(rest.providerId, globalStates),
+  }));
 
   return NextResponse.json({ providers: safe });
 }
@@ -64,7 +76,7 @@ export async function POST(request: Request) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Failed to add provider.' },
-      { status: 400 }
+      { status: error instanceof ProviderGloballyDisabledError ? 403 : 400 }
     );
   }
 }

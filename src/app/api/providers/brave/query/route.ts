@@ -9,6 +9,7 @@
 
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { isProviderGloballyEnabled } from '@/lib/providers/global-policy';
 import { createBraveSearchProvider } from '@/lib/providers/search/brave';
 import { ProviderRepository } from '@/lib/repositories';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -60,6 +61,17 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { success: false, error: 'Too many Brave requests. Try again shortly.' },
       { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+    );
+  }
+
+  if (!(await isProviderGloballyEnabled('brave'))) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'provider_disabled',
+        error: 'Brave Search is disabled by the instance administrator.',
+      },
+      { status: 403 }
     );
   }
 

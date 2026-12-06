@@ -8,6 +8,7 @@ import {
   DollarSign,
   ExternalLink,
   Gauge,
+  Power,
   Search,
   Users,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { requireAdmin } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
 import { isProviderImplemented } from '@/lib/providers/capabilities';
+import { getProviderGlobalStates, isProviderEnabledByPolicy } from '@/lib/providers/global-policy';
 import {
   ALL_PROVIDERS,
   PROVIDER_COUNTS,
@@ -26,6 +28,7 @@ import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
+import { setProviderGlobalEnabledAction } from './actions';
 
 export const metadata: Metadata = {
   title: `API Providers — ${siteConfig.name} Admin`,
@@ -62,8 +65,15 @@ const CATEGORY_META: Record<
   },
 };
 
+type SearchParam = string | string[] | undefined;
+
 interface PageProps {
-  searchParams: Promise<{ q?: string; category?: string }>;
+  searchParams: Promise<{ q?: SearchParam; category?: SearchParam }>;
+}
+
+/** Next.js exposes duplicate query keys as arrays; use the first value. */
+function firstSearchParam(value: SearchParam): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
 }
 
 interface ProviderStats {
@@ -116,26 +126,29 @@ export default async function AdminProvidersPage({ searchParams }: PageProps) {
   await requireAdmin();
 
   const params = await searchParams;
-  const query = (params.q ?? '').trim();
-  const categoryFilter = isCategoryFilter(params.category) ? params.category : 'all';
+  const query = (firstSearchParam(params.q) ?? '').trim();
+  const category = firstSearchParam(params.category);
+  const categoryFilter = isCategoryFilter(category) ? category : 'all';
   const since = new Date();
   since.setDate(since.getDate() - USAGE_WINDOW_DAYS);
 
-  const [configurationGroups, configuredUsers, usageGroups, metrics] = await Promise.all([
-    prisma.providerConfiguration.groupBy({
-      by: ['providerId', 'enabled', 'lastStatus'],
-      _count: { _all: true },
-    }),
-    prisma.providerConfiguration.groupBy({ by: ['userId'] }),
-    prisma.providerUsage.groupBy({
-      by: ['providerId', 'success'],
-      where: { createdAt: { gte: since } },
-      _count: { _all: true },
-      _sum: { tokensUsed: true, estimatedCost: true },
-      _max: { createdAt: true },
-    }),
-    Promise.resolve(getAllMetrics()),
-  ]);
+  const [configurationGroups, configuredUsers, usageGroups, metrics, globalStates] =
+    await Promise.all([
+      prisma.providerConfiguration.groupBy({
+        by: ['providerId', 'enabled', 'lastStatus'],
+        _count: { _all: true },
+      }),
+      prisma.providerConfiguration.groupBy({ by: ['userId'] }),
+      prisma.providerUsage.groupBy({
+        by: ['providerId', 'success'],
+        where: { createdAt: { gte: since } },
+        _count: { _all: true },
+        _sum: { tokensUsed: true, estimatedCost: true },
+        _max: { createdAt: true },
+      }),
+      Promise.resolve(getAllMetrics()),
+      getProviderGlobalStates(),
+    ]);
 
   const statsByProvider = new Map<string, ProviderStats>();
   const statsFor = (providerId: string): ProviderStats => {
@@ -191,6 +204,9 @@ export default async function AdminProvidersPage({ searchParams }: PageProps) {
   const implementedCount = ALL_PROVIDERS.filter((entry) =>
     isProviderImplemented(entry.category, entry.id)
   ).length;
+  const globallyDisabledCount = ALL_PROVIDERS.filter(
+    (entry) => !isProviderEnabledByPolicy(entry.id, globalStates)
+  ).length;
   const catalogProviderIds = new Set(ALL_PROVIDERS.map((entry) => entry.id));
   const uncataloguedConfigured = [
     ...new Set(configurationGroups.map((group) => group.providerId)),
@@ -213,8 +229,8 @@ export default async function AdminProvidersPage({ searchParams }: PageProps) {
       <div className="flex flex-col gap-1">
         <h1 className="text-foreground text-xl font-semibold">Provider Administration</h1>
         <p className="text-muted-foreground text-sm">
-          Instance-wide provider catalog, configuration coverage and usage health for the last{' '}
-          {USAGE_WINDOW_DAYS} days.
+          Instance-wide provider catalog, availability controls, configuration coverage and usage
+          health for the last {USAGE_WINDOW_DAYS} days.
         </p>
       </div>
 
@@ -222,7 +238,7 @@ export default async function AdminProvidersPage({ searchParams }: PageProps) {
         <SummaryCard
           label="Provider catalog"
           value={formatCount(ALL_PROVIDERS.length)}
-          note={`${implementedCount} configurable in Settings`}
+          note={`${implementedCount} configurable · ${globallyDisabledCount} disabled globally`}
           icon={<Gauge className="h-4 w-4" aria-hidden />}
         />
         <SummaryCard
@@ -246,6 +262,21 @@ export default async function AdminProvidersPage({ searchParams }: PageProps) {
           icon={<Activity className="h-4 w-4" aria-hidden />}
         />
       </div>
+
+      {globallyDisabledCount > 0 && (
+        <div className="border-border bg-surface flex items-start gap-3 rounded-lg border px-4 py-3">
+          <Power className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <div className="text-xs leading-relaxed">
+            <p className="text-foreground font-medium">Global availability controls</p>
+            <p className="text-muted-foreground mt-0.5">
+              {globallyDisabledCount} provider{globallyDisabledCount === 1 ? ' is' : 's are'}{' '}
+              disabled for every account. Existing configurations are kept, but users cannot add or
+              use {globallyDisabledCount === 1 ? 'it' : 'them'} until you enable{' '}
+              {globallyDisabledCount === 1 ? 'it' : 'them'} again.
+            </p>
+          </div>
+        </div>
+      )}
 
       {(unhealthyConfigurations > 0 || openCircuits > 0) && (
         <div className="border-warning/30 bg-warning/5 flex items-start gap-3 rounded-lg border px-4 py-3">
@@ -357,6 +388,7 @@ export default async function AdminProvidersPage({ searchParams }: PageProps) {
                       entry={entry}
                       stats={statsByProvider.get(entry.id) ?? emptyStats()}
                       metrics={metricsByProvider.get(entry.id)}
+                      globallyEnabled={isProviderEnabledByPolicy(entry.id, globalStates)}
                     />
                   ))}
                 </div>
@@ -432,10 +464,12 @@ function ProviderAdminCard({
   entry,
   stats,
   metrics,
+  globallyEnabled,
 }: {
   entry: CatalogEntry;
   stats: ProviderStats;
   metrics: ProviderMetrics | undefined;
+  globallyEnabled: boolean;
 }) {
   const implemented = isProviderImplemented(entry.category, entry.id);
   const successRate = stats.requests > 0 ? (stats.successes / stats.requests) * 100 : null;
@@ -453,8 +487,11 @@ function ProviderAdminCard({
               {entry.recommended && <Badge variant="accent">Recommended</Badge>}
               {entry.free && <Badge variant="success">Free tier</Badge>}
               {!implemented && <Badge variant="outline">Catalog only</Badge>}
+              {!globallyEnabled && <Badge variant="danger">Globally disabled</Badge>}
             </div>
-            {circuit === 'open' ? (
+            {!globallyEnabled ? (
+              <Badge variant="danger">Unavailable</Badge>
+            ) : circuit === 'open' ? (
               <Badge variant="danger">Circuit open</Badge>
             ) : circuit === 'half-open' ? (
               <Badge variant="warning">Recovering</Badge>
@@ -533,6 +570,30 @@ function ProviderAdminCard({
           )}
           <span className="text-muted-foreground ml-auto font-mono text-[10px]">{entry.id}</span>
         </div>
+
+        <form action={setProviderGlobalEnabledAction} className="border-border border-t pt-3">
+          <input type="hidden" name="providerId" value={entry.id} />
+          <input type="hidden" name="enabled" value={globallyEnabled ? 'false' : 'true'} />
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-foreground text-xs font-medium">Global availability</p>
+              <p className="text-muted-foreground text-[10px]">
+                {globallyEnabled
+                  ? 'Available to every account that configures it.'
+                  : 'Hidden from settings and blocked from use.'}
+              </p>
+            </div>
+            <Button
+              type="submit"
+              variant={globallyEnabled ? 'outline' : 'primary'}
+              size="sm"
+              className="shrink-0"
+            >
+              <Power className="h-3.5 w-3.5" aria-hidden />
+              {globallyEnabled ? 'Disable globally' : 'Enable globally'}
+            </Button>
+          </div>
+        </form>
       </CardContent>
     </Card>
   );
