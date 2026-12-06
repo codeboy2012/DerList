@@ -32,29 +32,29 @@ interface TopMostWantedProps {
  * the three highest star-priority unpurchased items.
  */
 export function TopMostWanted({ items, topPicks }: TopMostWantedProps) {
-  let top3: TopItem[];
+  const itemMap = new Map(items.map((item) => [item.id, item]));
+  const curated = topPicks
+    ? [...topPicks]
+        .sort((a, b) => a.position - b.position)
+        .map((pick) => itemMap.get(pick.itemId))
+        .filter((item): item is TopItem => item !== undefined)
+    : [];
 
-  if (topPicks && topPicks.length > 0) {
-    // Use curated picks — resolve item IDs to actual items
-    const itemMap = new Map(items.map((i) => [i.id, i]));
-    top3 = topPicks
-      .sort((a, b) => a.position - b.position)
-      .map((p) => itemMap.get(p.itemId))
-      .filter((item): item is TopItem => item !== undefined);
-  } else {
-    // Fallback: auto-select by priority then price
-    top3 = [...items]
-      .sort((a, b) => {
-        if (b.starPriority !== a.starPriority) return b.starPriority - a.starPriority;
-        return (Number(b.currentPrice) || 0) - (Number(a.currentPrice) || 0);
-      })
-      .slice(0, 3);
-  }
+  const isCurated = curated.length > 0;
+  // Fallback: auto-select by priority then price when there are no valid
+  // curated picks left.
+  const top3 = isCurated
+    ? curated
+    : [...items]
+        .sort((a, b) => {
+          if (b.starPriority !== a.starPriority) return b.starPriority - a.starPriority;
+          return (Number(b.currentPrice) || 0) - (Number(a.currentPrice) || 0);
+        })
+        .slice(0, 3);
 
   if (top3.length === 0) return null;
 
   const combinedTotal = top3.reduce((sum, item) => sum + (Number(item.currentPrice) || 0), 0);
-  const isCurated = topPicks && topPicks.length > 0;
   const medals = ['🥇', '🥈', '🥉'];
 
   return (

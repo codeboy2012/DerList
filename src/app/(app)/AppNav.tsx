@@ -7,6 +7,7 @@ import { cn } from '@/utils/cn';
 import { Avatar } from '@/components/ui/Avatar';
 import { Logo } from '@/components/ui/Logo';
 import { APP_TABS } from '@/components/layout/BottomTabBar';
+import { AiLogsDropdown } from '@/components/ai/AiLogsDropdown';
 import { logoutAction } from '../(auth)/actions';
 
 interface AppNavProps {
@@ -62,6 +63,8 @@ export function AppNav({ user }: AppNavProps) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <AiLogsDropdown />
+
           {isAdmin && (
             <Link
               href="/admin"

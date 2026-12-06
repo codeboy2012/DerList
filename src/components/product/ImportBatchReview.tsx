@@ -481,24 +481,28 @@ export function ImportBatchReview({
                 <div className="border-border mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
                   <ReviewField label="Product name">
                     <Input
+                      aria-label="Product name"
                       value={item.draft.title}
                       onChange={(event) => updateDraft(item.key, { title: event.target.value })}
                     />
                   </ReviewField>
                   <ReviewField label="Brand">
                     <Input
+                      aria-label="Brand"
                       value={item.draft.brand ?? ''}
                       onChange={(event) => updateDraft(item.key, { brand: event.target.value })}
                     />
                   </ReviewField>
                   <ReviewField label="Retailer">
                     <Input
+                      aria-label="Retailer"
                       value={item.draft.retailer ?? ''}
                       onChange={(event) => updateDraft(item.key, { retailer: event.target.value })}
                     />
                   </ReviewField>
                   <ReviewField label="Category">
                     <Input
+                      aria-label="Category"
                       value={item.draft.category ?? ''}
                       onChange={(event) => updateDraft(item.key, { category: event.target.value })}
                       placeholder="Optional"
@@ -507,6 +511,7 @@ export function ImportBatchReview({
                   <ReviewField label="Price">
                     <div className="flex gap-2">
                       <Input
+                        aria-label="Price"
                         type="number"
                         min="0"
                         step="0.01"
@@ -532,6 +537,7 @@ export function ImportBatchReview({
                   </ReviewField>
                   <ReviewField label="Image URL">
                     <Input
+                      aria-label="Image URL"
                       type="url"
                       value={item.draft.image ?? ''}
                       onChange={(event) => updateDraft(item.key, { image: event.target.value })}
@@ -540,6 +546,7 @@ export function ImportBatchReview({
                   </ReviewField>
                   <ReviewField label="Product URL" className="sm:col-span-2">
                     <Input
+                      aria-label="Product URL"
                       type="url"
                       value={item.draft.url ?? ''}
                       onChange={(event) => updateDraft(item.key, { url: event.target.value })}
@@ -548,6 +555,7 @@ export function ImportBatchReview({
                   </ReviewField>
                   <ReviewField label="Description" className="sm:col-span-2">
                     <Textarea
+                      aria-label="Description"
                       rows={2}
                       value={item.draft.description ?? ''}
                       onChange={(event) =>

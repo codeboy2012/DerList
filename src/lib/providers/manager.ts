@@ -6,6 +6,7 @@
  * Does NOT contain business logic — just provider resolution.
  */
 
+import { withAiLogging } from '@/lib/ai/instrument-provider';
 import { ProviderRepository, type ProviderConfig } from '@/lib/repositories';
 import { createAnthropicProvider } from './anthropic';
 import { createGoogleGeminiProvider } from './google-gemini';
@@ -256,7 +257,7 @@ export class ProviderManager {
       if (config.lastStatus === 'UNHEALTHY') continue;
       const provider = createProviderFromConfig(withResolvedModel(config, options?.feature));
       if (provider && 'chat' in provider && provider.isAvailable()) {
-        providers.push(provider as AIProvider);
+        providers.push(withAiLogging(provider as AIProvider, userId, options?.feature));
       }
     }
 
@@ -279,11 +280,17 @@ export class ProviderManager {
    */
   async getProviderById(
     id: string,
-    userId: string
+    userId: string,
+    options?: AIProviderOptions
   ): Promise<AIProvider | SearchProvider | PriceProvider | null> {
     const config = await ProviderRepository.findById(id, userId);
     if (!config) return null;
-    return createProviderFromConfig(withResolvedModel(config));
+
+    const provider = createProviderFromConfig(withResolvedModel(config, options?.feature));
+    if (provider && 'chat' in provider) {
+      return withAiLogging(provider as AIProvider, userId, options?.feature);
+    }
+    return provider;
   }
 
   /**

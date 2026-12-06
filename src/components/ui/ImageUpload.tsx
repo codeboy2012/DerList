@@ -210,7 +210,7 @@ export function ImageUpload({
         accept={ACCEPTED_TYPES.join(',')}
         onChange={handleInputChange}
         className="hidden"
-        aria-hidden
+        aria-label="Upload image file"
       />
     </div>
   );

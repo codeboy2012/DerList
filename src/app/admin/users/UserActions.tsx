@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useId, useState } from 'react';
 import {
   Ban,
   CheckCircle2,
@@ -258,6 +258,7 @@ function RoleChangeButton({
 
 function ResetPasswordPanel({ userId, onClose }: { userId: string; onClose: () => void }) {
   const initialState: ActionState = { success: false };
+  const newPasswordId = useId();
   const [state, formAction, pending] = useActionState(resetPasswordAction, initialState);
 
   if (state.success) {
@@ -275,8 +276,11 @@ function ResetPasswordPanel({ userId, onClose }: { userId: string; onClose: () =
     <div className="border-border bg-card absolute top-full right-0 z-30 mt-1 w-64 rounded-lg border p-4 shadow-xl">
       <form action={formAction} className="flex flex-col gap-3">
         <input type="hidden" name="userId" value={userId} />
-        <label className="text-foreground text-xs font-medium">New Password</label>
+        <label htmlFor={newPasswordId} className="text-foreground text-xs font-medium">
+          New Password
+        </label>
         <Input
+          id={newPasswordId}
           name="newPassword"
           type="password"
           placeholder="Min 8 characters"

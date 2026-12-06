@@ -250,6 +250,26 @@ h2 {
   }
 }
 
+@keyframes page-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes log-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes pulse-glow {
   0%,
   100% {
@@ -313,6 +333,12 @@ h2 {
   }
   .animate-scale-in {
     animation: scale-in 0.2s ease-out both;
+  }
+  .animate-page-enter {
+    animation: page-enter 0.35s ease-out both;
+  }
+  .animate-log-in {
+    animation: log-in 0.22s ease-out both;
   }
   .animate-float {
     animation: float 6s ease-in-out infinite;

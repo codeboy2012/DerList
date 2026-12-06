@@ -39,7 +39,7 @@ export interface CollectionDefaults {
 export const DEFAULT_COLLECTION_DEFAULTS: CollectionDefaults = {
   sort: 'position',
   filter: 'all',
-  view: 'list',
+  view: 'category',
 };
 
 export const COLLECTION_SORT_OPTIONS: ReadonlyArray<{

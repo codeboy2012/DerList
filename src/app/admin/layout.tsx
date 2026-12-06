@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
-
-import { Container } from '@/components/ui/Container';
 import { requireAdmin } from '@/lib/auth';
 import { siteConfig } from '@/lib/site-config';
-
+import { Container } from '@/components/ui/Container';
+import { AiLogsDropdown } from '@/components/ai/AiLogsDropdown';
 import { AdminNav } from './AdminNav';
 
 // All admin pages require database access — prevent static generation at build time
@@ -26,21 +25,18 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
   return (
     <div className="flex min-h-svh flex-col">
       {/* Admin header */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-md">
+      <header className="border-border bg-background/80 sticky top-0 z-30 border-b backdrop-blur-md">
         <Container className="flex h-14 items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-semibold text-foreground">
-              {siteConfig.name}
-            </span>
-            <span className="rounded-md bg-accent/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-accent">
+            <span className="text-foreground text-sm font-semibold">{siteConfig.name}</span>
+            <span className="bg-accent/10 text-accent rounded-md px-2 py-0.5 text-[10px] font-medium tracking-wider uppercase">
               Admin
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">
-              {user.displayName}
-            </span>
-            <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            <AiLogsDropdown />
+            <span className="text-muted-foreground text-xs">{user.displayName}</span>
+            <span className="bg-surface text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium">
               {user.role}
             </span>
           </div>
@@ -50,7 +46,7 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
       {/* Navigation + content */}
       <div className="flex flex-1 flex-col md:flex-row">
         <AdminNav />
-        <main className="flex-1 p-6 md:p-8">{children}</main>
+        <main className="animate-page-enter flex-1 p-6 md:p-8">{children}</main>
       </div>
     </div>
   );

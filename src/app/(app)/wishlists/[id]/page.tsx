@@ -26,6 +26,7 @@ import { prisma } from '@/lib/prisma';
 import { getProviderManager } from '@/lib/providers';
 import { isSearchOSConfigured } from '@/lib/searchos';
 import { wishlistMetadataTitle } from '@/lib/wishlists/metadata';
+import { sanitizeTopPicks } from '@/lib/wishlists/top-picks';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
@@ -159,16 +160,18 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
   };
 
   const filteredItems = statusFiltered.filter(matchesQuery);
-
-  const unpurchased = filteredItems.filter((i) => !i.purchased);
+  const allUnpurchased = serializedItems.filter((item) => !item.purchased);
 
   // Determine if any items have categories (for showing category view toggle)
   const hasCategories = serializedItems.some((i) => i.category);
 
-  // Parse curated Top Picks
-  const topPicks: { position: number; itemId: string }[] = Array.isArray(wishlist.topPicks)
-    ? (wishlist.topPicks as { position: number; itemId: string }[])
-    : [];
+  // Resolve curated Top Picks against the active, unpurchased items that are
+  // actually available. A removed or archived product must not survive as a
+  // hidden pick that blocks the next save.
+  const topPicks = sanitizeTopPicks(
+    wishlist.topPicks,
+    allUnpurchased.map((item) => item.id)
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -212,16 +215,14 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
             <AIOrganizer wishlistId={id} itemCount={serializedItems.length} />
             <TopPicksManager
               wishlistId={id}
-              items={serializedItems
-                .filter((i) => !i.purchased)
-                .map((i) => ({
-                  id: i.id,
-                  title: i.title,
-                  image: i.image,
-                  currentPrice: i.currentPrice,
-                  retailer: i.retailer,
-                  brand: i.brand,
-                }))}
+              items={allUnpurchased.map((i) => ({
+                id: i.id,
+                title: i.title,
+                image: i.image,
+                currentPrice: i.currentPrice,
+                retailer: i.retailer,
+                brand: i.brand,
+              }))}
               initialPicks={topPicks}
             />
             <Button asChild size="sm" variant="secondary">
@@ -280,7 +281,9 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
       <RatingExplainer />
 
       {/* ─── Top 3 Most Wanted ─── */}
-      {unpurchased.length >= 3 && <TopMostWanted items={unpurchased} topPicks={topPicks} />}
+      {(topPicks.length > 0 || allUnpurchased.length >= 3) && (
+        <TopMostWanted items={allUnpurchased} topPicks={topPicks} />
+      )}
 
       {/* ─── Stats summary ─── */}
       {serializedItems.length > 0 && <WishlistStats items={serializedItems} />}

@@ -12,6 +12,7 @@ import { revalidatePath } from 'next/cache';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { sanitizeTopPicks } from '@/lib/wishlists/top-picks';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -112,23 +113,25 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     seenItems.add(pick.itemId);
   }
 
-  // Verify all items belong to this wishlist
-  if (picks.length > 0) {
-    const itemIds = picks.map((p) => p.itemId);
-    const validCount = await prisma.wishlistItem.count({
-      where: { id: { in: itemIds }, wishlistId: id },
-    });
-    if (validCount !== itemIds.length) {
-      return NextResponse.json(
-        { error: 'One or more items do not belong to this wishlist' },
-        { status: 400 }
-      );
-    }
-  }
-
-  // ─── Save (native JSONB) ───
-  // Map to plain objects so TypeScript recognizes as InputJsonValue
-  const jsonPicks = picks.map((p) => ({ position: p.position, itemId: p.itemId }));
+  // Drop picks that no longer resolve to an active, unpurchased item in this
+  // collection. A product can be deleted, archived or moved at any time, so a
+  // stale id must not reject the user's entire save (or leave a hidden slot).
+  const eligibleItems =
+    picks.length > 0
+      ? await prisma.wishlistItem.findMany({
+          where: {
+            id: { in: picks.map((p) => p.itemId) },
+            wishlistId: id,
+            archived: false,
+            purchased: false,
+          },
+          select: { id: true },
+        })
+      : [];
+  const jsonPicks = sanitizeTopPicks(
+    picks,
+    eligibleItems.map((item) => item.id)
+  ).map((pick) => ({ position: pick.position, itemId: pick.itemId }));
 
   const updated = await prisma.wishlist.update({
     where: { id },

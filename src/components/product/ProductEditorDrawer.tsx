@@ -1029,6 +1029,7 @@ function ProductInfoSection({
       <div className="sm:col-span-2">
         <FieldLabel label="Product Name" required />
         <Input
+          aria-label="Product name"
           value={data.title}
           onChange={(e) => updateField('title', e.target.value)}
           placeholder="e.g. NVIDIA RTX 5070 Ti"
@@ -1038,6 +1039,7 @@ function ProductInfoSection({
       <div>
         <FieldLabel label="Brand" />
         <Input
+          aria-label="Brand"
           value={data.brand}
           onChange={(e) => updateField('brand', e.target.value)}
           placeholder="e.g. NVIDIA"
@@ -1046,6 +1048,7 @@ function ProductInfoSection({
       <div>
         <FieldLabel label="Category" />
         <Input
+          aria-label="Category"
           value={data.category}
           onChange={(e) => {
             updateField('category', e.target.value);
@@ -1057,6 +1060,7 @@ function ProductInfoSection({
       <div className="sm:col-span-2">
         <FieldLabel label="Product URL" />
         <Input
+          aria-label="Product URL"
           value={data.url}
           onChange={(e) => updateField('url', e.target.value)}
           type="url"
@@ -1070,6 +1074,7 @@ function ProductInfoSection({
       <div className="sm:col-span-2">
         <FieldLabel label="Description" />
         <Textarea
+          aria-label="Description"
           value={data.description}
           onChange={(e) => updateField('description', e.target.value)}
           placeholder="Product description..."
@@ -1079,6 +1084,7 @@ function ProductInfoSection({
       <div className="sm:col-span-2">
         <FieldLabel label="Notes" />
         <Textarea
+          aria-label="Notes"
           value={data.notes}
           onChange={(e) => updateField('notes', e.target.value)}
           placeholder="Personal notes..."
@@ -1112,6 +1118,7 @@ function ProductInfoSection({
             <div>
               <FieldLabel label="Model" />
               <Input
+                aria-label="Model"
                 value={data.model}
                 onChange={(e) => updateField('model', e.target.value)}
                 placeholder="e.g. RTX 5070 Ti"
@@ -1120,6 +1127,7 @@ function ProductInfoSection({
             <div>
               <FieldLabel label="Sub Category" />
               <Input
+                aria-label="Sub category"
                 value={data.subCategory}
                 onChange={(e) => updateField('subCategory', e.target.value)}
                 placeholder="e.g. High-End"
@@ -1128,6 +1136,7 @@ function ProductInfoSection({
             <div>
               <FieldLabel label="SKU" />
               <Input
+                aria-label="SKU"
                 value={data.sku}
                 onChange={(e) => updateField('sku', e.target.value)}
                 placeholder="Retailer SKU"
@@ -1137,6 +1146,7 @@ function ProductInfoSection({
             <div>
               <FieldLabel label="UPC" />
               <Input
+                aria-label="UPC"
                 value={data.upc}
                 onChange={(e) => updateField('upc', e.target.value)}
                 placeholder="UPC barcode"
@@ -1146,6 +1156,7 @@ function ProductInfoSection({
             <div>
               <FieldLabel label="ASIN" />
               <Input
+                aria-label="ASIN"
                 value={data.asin}
                 onChange={(e) => updateField('asin', e.target.value)}
                 placeholder="Amazon ASIN"
@@ -1155,6 +1166,7 @@ function ProductInfoSection({
             <div>
               <FieldLabel label="MPN" />
               <Input
+                aria-label="MPN"
                 value={data.mpn}
                 onChange={(e) => updateField('mpn', e.target.value)}
                 placeholder="Manufacturer Part #"
@@ -1164,6 +1176,7 @@ function ProductInfoSection({
             <div className="sm:col-span-2">
               <FieldLabel label="Store URL" />
               <Input
+                aria-label="Store URL"
                 value={data.storeUrl}
                 onChange={(e) => updateField('storeUrl', e.target.value)}
                 type="url"
@@ -1173,6 +1186,7 @@ function ProductInfoSection({
             <div className="sm:col-span-2">
               <FieldLabel label="Tags" />
               <Input
+                aria-label="Tags"
                 value={data.tags}
                 onChange={(e) => updateField('tags', e.target.value)}
                 placeholder="Comma-separated tags"
@@ -1283,6 +1297,7 @@ function PricingSection({ data, updateField }: { data: ProductEditorData; update
         <div>
           <FieldLabel label="Current Price" />
           <Input
+            aria-label="Current price"
             value={data.currentPrice}
             onChange={(e) => handlePriceChange('currentPrice', e.target.value)}
             type="number"
@@ -1298,6 +1313,7 @@ function PricingSection({ data, updateField }: { data: ProductEditorData; update
         <div>
           <FieldLabel label="Original Price (MSRP)" />
           <Input
+            aria-label="Original price (MSRP)"
             value={data.originalPrice}
             onChange={(e) => handlePriceChange('originalPrice', e.target.value)}
             type="number"
@@ -1309,6 +1325,7 @@ function PricingSection({ data, updateField }: { data: ProductEditorData; update
         <div>
           <FieldLabel label="Discount %" />
           <Input
+            aria-label="Discount percent"
             value={data.discountPercent}
             onChange={(e) => handlePriceChange('discountPercent', e.target.value)}
             type="number"
@@ -1320,6 +1337,7 @@ function PricingSection({ data, updateField }: { data: ProductEditorData; update
         <div>
           <FieldLabel label="Deal Amount ($)" />
           <Input
+            aria-label="Deal amount"
             value={data.dealAmount}
             onChange={(e) => handlePriceChange('dealAmount', e.target.value)}
             type="number"
@@ -1331,6 +1349,7 @@ function PricingSection({ data, updateField }: { data: ProductEditorData; update
         <div>
           <FieldLabel label="Shipping" />
           <Input
+            aria-label="Shipping"
             value={data.shippingCost}
             onChange={(e) => handleCostChange('shippingCost', e.target.value)}
             type="number"
@@ -1342,6 +1361,7 @@ function PricingSection({ data, updateField }: { data: ProductEditorData; update
         <div>
           <FieldLabel label="Tax" />
           <Input
+            aria-label="Tax"
             value={data.tax}
             onChange={(e) => handleCostChange('tax', e.target.value)}
             type="number"
@@ -1353,6 +1373,7 @@ function PricingSection({ data, updateField }: { data: ProductEditorData; update
         <div>
           <FieldLabel label="Coupon" />
           <Input
+            aria-label="Coupon"
             value={data.coupon}
             onChange={(e) => updateField('coupon', e.target.value)}
             placeholder="Coupon description"
@@ -1361,6 +1382,7 @@ function PricingSection({ data, updateField }: { data: ProductEditorData; update
         <div>
           <FieldLabel label="Promo Code" />
           <Input
+            aria-label="Promo code"
             value={data.promoCode}
             onChange={(e) => updateField('promoCode', e.target.value)}
             placeholder="SAVE20"
@@ -1487,6 +1509,7 @@ function SellersSection({
         >
           <div className="flex items-center gap-2">
             <Input
+              aria-label="Store name"
               value={seller.name}
               onChange={(e) => updateSeller(seller.id, 'name', e.target.value)}
               placeholder="Store name"
@@ -1522,6 +1545,7 @@ function SellersSection({
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
             <Input
+              aria-label="Price"
               value={seller.price}
               onChange={(e) => updateSeller(seller.id, 'price', e.target.value)}
               placeholder="Price"
@@ -1529,6 +1553,7 @@ function SellersSection({
               step="0.01"
             />
             <Input
+              aria-label="Shipping"
               value={seller.shipping}
               onChange={(e) => updateSeller(seller.id, 'shipping', e.target.value)}
               placeholder="Shipping"
@@ -1536,6 +1561,7 @@ function SellersSection({
               step="0.01"
             />
             <Input
+              aria-label="Tax"
               value={seller.tax}
               onChange={(e) => updateSeller(seller.id, 'tax', e.target.value)}
               placeholder="Tax"
@@ -1543,17 +1569,20 @@ function SellersSection({
               step="0.01"
             />
             <Input
+              aria-label="Coupon"
               value={seller.coupon}
               onChange={(e) => updateSeller(seller.id, 'coupon', e.target.value)}
               placeholder="Coupon"
             />
             <Input
+              aria-label="Promo code"
               value={seller.promoCode}
               onChange={(e) => updateSeller(seller.id, 'promoCode', e.target.value)}
               placeholder="Promo code"
               className="font-mono"
             />
             <Select
+              aria-label="Availability"
               value={seller.availability}
               onChange={(e) => updateSeller(seller.id, 'availability', e.target.value)}
             >
@@ -1565,17 +1594,20 @@ function SellersSection({
             </Select>
           </div>
           <Input
+            aria-label="Product URL at this store"
             value={seller.url}
             onChange={(e) => updateSeller(seller.id, 'url', e.target.value)}
             placeholder="Product URL at this store"
           />
           <div className="grid gap-2 sm:grid-cols-2">
             <Input
+              aria-label="Store logo URL"
               value={seller.logo}
               onChange={(e) => updateSeller(seller.id, 'logo', e.target.value)}
               placeholder="Store logo URL (optional)"
             />
             <Input
+              aria-label="Last checked"
               value={seller.lastChecked}
               onChange={(e) => updateSeller(seller.id, 'lastChecked', e.target.value)}
               type="date"
@@ -1583,6 +1615,7 @@ function SellersSection({
             />
           </div>
           <Textarea
+            aria-label="Seller notes"
             value={seller.notes}
             onChange={(e) => updateSeller(seller.id, 'notes', e.target.value)}
             placeholder="Seller notes..."
@@ -1735,6 +1768,7 @@ function ImagesSection({
         <p className="text-muted-foreground text-sm">Drag and drop an image URL here</p>
         <div className="flex w-full max-w-sm gap-2">
           <Input
+            aria-label="Image URL"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
             placeholder="Paste image URL"
@@ -1791,7 +1825,11 @@ function WishlistSection({
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
         <FieldLabel label="Priority" />
-        <Select value={data.priority} onChange={(e) => updateField('priority', e.target.value)}>
+        <Select
+          aria-label="Priority"
+          value={data.priority}
+          onChange={(e) => updateField('priority', e.target.value)}
+        >
           <option value="LOW">Low</option>
           <option value="MEDIUM">Medium</option>
           <option value="HIGH">High</option>
@@ -1801,6 +1839,7 @@ function WishlistSection({
       <div>
         <FieldLabel label="Quantity" />
         <Input
+          aria-label="Quantity"
           value={data.quantity}
           onChange={(e) => updateField('quantity', e.target.value)}
           type="number"
@@ -1811,6 +1850,7 @@ function WishlistSection({
       <div>
         <FieldLabel label="Desired Price" />
         <Input
+          aria-label="Desired price"
           value={data.desiredPrice}
           onChange={(e) => updateField('desiredPrice', e.target.value)}
           type="number"
@@ -1822,6 +1862,7 @@ function WishlistSection({
       <div>
         <FieldLabel label="Purchase Status" />
         <Select
+          aria-label="Purchase status"
           value={data.purchaseStatus}
           onChange={(e) => updateField('purchaseStatus', e.target.value)}
         >
@@ -1835,6 +1876,7 @@ function WishlistSection({
       <div>
         <FieldLabel label="Need By Date" />
         <Input
+          aria-label="Need by date"
           value={data.needByDate}
           onChange={(e) => updateField('needByDate', e.target.value)}
           type="date"
@@ -1843,6 +1885,7 @@ function WishlistSection({
       <div>
         <FieldLabel label="Folder" />
         <Input
+          aria-label="Folder"
           value={data.folder}
           onChange={(e) => updateField('folder', e.target.value)}
           placeholder="e.g. PC Build"
@@ -1851,6 +1894,7 @@ function WishlistSection({
       <div>
         <FieldLabel label="Sub Folder" />
         <Input
+          aria-label="Sub folder"
           value={data.subFolder}
           onChange={(e) => updateField('subFolder', e.target.value)}
           placeholder="e.g. Components"
@@ -1859,6 +1903,7 @@ function WishlistSection({
       <div>
         <FieldLabel label="Category" />
         <Input
+          aria-label="Category"
           value={data.wishlistCategory}
           onChange={(e) => {
             updateField('wishlistCategory', e.target.value);
@@ -1870,6 +1915,7 @@ function WishlistSection({
       <div className="sm:col-span-2">
         <FieldLabel label="Custom Labels" />
         <Input
+          aria-label="Custom labels"
           value={data.customLabels}
           onChange={(e) => updateField('customLabels', e.target.value)}
           placeholder="Comma-separated labels"
@@ -1878,6 +1924,7 @@ function WishlistSection({
       <div className="sm:col-span-2">
         <FieldLabel label="Wishlist Notes" />
         <Textarea
+          aria-label="Wishlist notes"
           value={data.wishlistNotes}
           onChange={(e) => updateField('wishlistNotes', e.target.value)}
           placeholder="Why you want this, alternatives..."
@@ -1923,6 +1970,7 @@ function AIMetadataSection({
         <div>
           <FieldLabel label="AI Confidence" />
           <Input
+            aria-label="AI confidence"
             value={isLoading ? '' : data.aiConfidence}
             readOnly
             placeholder="—"
@@ -1932,6 +1980,7 @@ function AIMetadataSection({
         <div>
           <FieldLabel label="Generated Tags" />
           <Input
+            aria-label="Generated tags"
             value={data.aiTags}
             onChange={(e) => updateField('aiTags', e.target.value)}
             placeholder="AI-generated tags"
@@ -1941,6 +1990,7 @@ function AIMetadataSection({
           <FieldLabel label="Suggested Category" />
           <div className="flex gap-2">
             <Input
+              aria-label="Suggested category"
               value={data.aiSuggestedCategory}
               readOnly
               placeholder="—"
@@ -1963,6 +2013,7 @@ function AIMetadataSection({
           <FieldLabel label="Suggested Name" />
           <div className="flex gap-2">
             <Input
+              aria-label="Suggested name"
               value={data.aiSuggestedName}
               readOnly
               placeholder="—"
@@ -2033,18 +2084,21 @@ function SpecsSection({
           {data.specs.map((spec) => (
             <div key={spec.id} className="grid grid-cols-[1fr_1fr_80px_32px] items-center gap-2">
               <Input
+                aria-label="Specification name"
                 value={spec.key}
                 onChange={(e) => updateSpec(spec.id, 'key', e.target.value)}
                 placeholder="e.g. VRAM"
                 className="text-sm"
               />
               <Input
+                aria-label="Specification value"
                 value={spec.value}
                 onChange={(e) => updateSpec(spec.id, 'value', e.target.value)}
                 placeholder="e.g. 16"
                 className="text-sm"
               />
               <Input
+                aria-label="Specification unit"
                 value={spec.unit}
                 onChange={(e) => updateSpec(spec.id, 'unit', e.target.value)}
                 placeholder="GB"
@@ -2124,10 +2178,10 @@ function HistorySection({ data }: { data: ProductEditorData }) {
 
 function FieldLabel({ label, required }: { label: string; required?: boolean }) {
   return (
-    <label className="text-foreground mb-1.5 block text-sm font-medium">
+    <span className="text-foreground mb-1.5 block text-sm font-medium">
       {label}
       {required && <span className="text-danger ml-0.5">*</span>}
-    </label>
+    </span>
   );
 }
 

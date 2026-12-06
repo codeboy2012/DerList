@@ -187,7 +187,7 @@ export function CollectionDefaultsForm({ initialDefaults }: CollectionDefaultsFo
           </GlassButton>
         </form>
         <p className="text-muted-foreground text-xs">
-          Resets to manual order, all items, and the list layout.
+          Resets to manual order, all items, and the category layout.
         </p>
       </div>
     </div>

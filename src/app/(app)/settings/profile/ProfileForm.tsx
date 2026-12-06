@@ -42,7 +42,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
 
       {/* Avatar Upload */}
       <div>
-        <label className="text-foreground mb-2 block text-sm font-medium">Profile Picture</label>
+        <p className="text-foreground mb-2 block text-sm font-medium">Profile Picture</p>
         <ImageUpload
           value={avatarUrl}
           onChange={setAvatarUrl}
@@ -79,8 +79,10 @@ export function ProfileForm({ user }: ProfileFormProps) {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label className="text-foreground text-sm font-medium">Email</label>
-        <Input value={user.email} disabled className="opacity-60" />
+        <label htmlFor="prof-email" className="text-foreground text-sm font-medium">
+          Email
+        </label>
+        <Input id="prof-email" value={user.email} disabled className="opacity-60" />
         <p className="text-muted-foreground text-xs">Email cannot be changed.</p>
       </div>
 

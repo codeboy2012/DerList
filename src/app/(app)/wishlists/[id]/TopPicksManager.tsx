@@ -6,9 +6,10 @@
  * Users click items from their wishlist to assign them to positions 1-3.
  * Clicking an occupied slot replaces the item.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Sparkles, Star, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { sanitizeTopPicks } from '@/lib/wishlists/top-picks';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
@@ -41,19 +42,19 @@ export function TopPicksManager({ wishlistId, items, initialPicks }: TopPicksMan
   const [picks, setPicks] = useState<(TopPick | null)[]>([null, null, null]);
   const [isSaving, setIsSaving] = useState(false);
   const toast = useToast();
+  const itemIds = useMemo(() => new Set(items.map((item) => item.id)), [items]);
 
-  // Initialize from props when modal opens
+  // Initialize from props when modal opens. Picks that no longer resolve to an
+  // item in this collection are dropped instead of becoming invisible slots.
   useEffect(() => {
     if (!open) return;
     const slots: (TopPick | null)[] = [null, null, null];
-    for (const pick of initialPicks) {
-      if (pick.position >= 1 && pick.position <= 3) {
-        slots[pick.position - 1] = pick;
-      }
+    for (const pick of sanitizeTopPicks(initialPicks, itemIds)) {
+      slots[pick.position - 1] = pick;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPicks(slots);
-  }, [open, initialPicks]);
+  }, [open, initialPicks, itemIds]);
 
   const getItemById = (id: string) => items.find((i) => i.id === id);
 
@@ -93,9 +94,10 @@ export function TopPicksManager({ wishlistId, items, initialPicks }: TopPicksMan
 
   const handleSave = useCallback(async () => {
     setIsSaving(true);
-    const topPicks = picks
-      .filter((p): p is TopPick => p !== null)
-      .map((p, i) => ({ position: i + 1, itemId: p.itemId }));
+    const topPicks = sanitizeTopPicks(
+      picks.filter((p): p is TopPick => p !== null),
+      itemIds
+    );
 
     try {
       const res = await fetch(`/api/wishlists/${wishlistId}/top-picks`, {
@@ -117,7 +119,7 @@ export function TopPicksManager({ wishlistId, items, initialPicks }: TopPicksMan
     } finally {
       setIsSaving(false);
     }
-  }, [picks, wishlistId, toast]);
+  }, [picks, wishlistId, toast, itemIds]);
 
   // Items not currently picked (items are already pre-filtered to unpurchased)
   const availableItems = items.filter((i) => !isItemPicked(i.id));

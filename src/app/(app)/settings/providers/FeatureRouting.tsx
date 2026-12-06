@@ -158,8 +158,11 @@ export function FeatureRouting({ routing, providers }: FeatureRoutingProps) {
           const available = getProvidersForCategory(feature.category);
           return (
             <div key={feature.id} className="space-y-1.5">
-              <label className="text-sm font-medium">{feature.label}</label>
+              <label htmlFor={`feature-${feature.id}`} className="text-sm font-medium">
+                {feature.label}
+              </label>
               <Select
+                id={`feature-${feature.id}`}
                 value={values[feature.id] || ''}
                 onChange={(e) => setValues((prev) => ({ ...prev, [feature.id]: e.target.value }))}
               >

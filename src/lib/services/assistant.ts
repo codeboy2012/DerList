@@ -460,7 +460,9 @@ export class AssistantService {
     if (providerConfigId) {
       const config = await ProviderRepository.findById(providerConfigId, userId);
       if (config && config.enabled && config.lastStatus !== 'UNHEALTHY') {
-        const provider = await this.providers.getProviderById(config.id, userId);
+        const provider = await this.providers.getProviderById(config.id, userId, {
+          feature: 'aiChat',
+        });
         if (provider && 'chat' in provider) {
           return { provider: provider as AIProvider, model };
         }

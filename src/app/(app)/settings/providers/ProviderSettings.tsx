@@ -906,6 +906,7 @@ function BraveEditModal({
             type="password"
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
+            aria-label="Search API key"
             placeholder={hasApiKey ? 'Leave blank to keep the saved key' : 'BSA...'}
             autoComplete="new-password"
             spellCheck={false}
@@ -932,6 +933,7 @@ function BraveEditModal({
           <Input
             type="password"
             value={adminKey}
+            aria-label="Admin API key"
             onChange={(event) => {
               setAdminKey(event.target.value);
               if (event.target.value.trim()) setClearAdminKey(false);
@@ -1235,7 +1237,7 @@ function AddProviderCard({
 
                 return (
                   <div key={field.name} className="space-y-3 sm:col-span-2">
-                    <label className="text-sm font-medium">AI Model</label>
+                    <p className="text-sm font-medium">AI Model</p>
                     <div className="space-y-2">
                       <label
                         className={cn(
@@ -1277,6 +1279,7 @@ function AddProviderCard({
                           <span className="text-sm font-medium">Manual</span>
                           <Input
                             type="text"
+                            aria-label="Manual AI model"
                             value={manualModel}
                             onChange={(e) => setManualModel(e.target.value)}
                             placeholder={examples[0]}
@@ -1298,11 +1301,15 @@ function AddProviderCard({
 
               return (
                 <div key={field.name} className="space-y-2">
-                  <label className="flex items-center gap-2 text-sm font-medium">
+                  <label
+                    htmlFor={`provider-field-${provider.id}-${field.name}`}
+                    className="flex items-center gap-2 text-sm font-medium"
+                  >
                     <Key className="text-muted-foreground h-3.5 w-3.5" />
                     {field.label}
                   </label>
                   <Input
+                    id={`provider-field-${provider.id}-${field.name}`}
                     type={field.type === 'password' ? 'password' : 'text'}
                     value={config[field.name] ?? ''}
                     onChange={(e) =>

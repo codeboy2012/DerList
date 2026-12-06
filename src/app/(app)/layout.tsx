@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="bg-background flex min-h-svh flex-col">
       <AppNav user={user} />
-      <main className="mx-auto flex w-full max-w-[1680px] flex-1 flex-col px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12 2xl:px-10">
+      <main className="animate-page-enter mx-auto flex w-full max-w-[1680px] flex-1 flex-col px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12 2xl:px-10">
         {children}
       </main>
       <BottomTabBar variant="app" />

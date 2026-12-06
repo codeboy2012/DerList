@@ -390,8 +390,11 @@ function FolderSuggestionCard({
       {/* Rename input (only shown when creating) */}
       {choice === 'create' && (
         <div>
-          <label className="mb-1.5 block text-sm font-medium">Folder name</label>
+          <label htmlFor="import-folder-name" className="mb-1.5 block text-sm font-medium">
+            Folder name
+          </label>
           <Input
+            id="import-folder-name"
             value={folderName}
             onChange={(e) => setFolderName(e.target.value)}
             placeholder="Enter folder name"

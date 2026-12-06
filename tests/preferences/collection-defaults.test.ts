@@ -11,6 +11,12 @@ import {
 } from '@/lib/preferences/collection-defaults';
 
 describe('collection defaults', () => {
+  it('uses categories as the signed-in default view', () => {
+    expect(DEFAULT_COLLECTION_DEFAULTS.view).toBe('category');
+    expect(normalizeCollectionView(undefined)).toBe('category');
+    expect(normalizeCollectionView('not-a-view')).toBe('category');
+  });
+
   it('falls back to DerList defaults for missing or invalid values', () => {
     expect(normalizeCollectionSort(undefined)).toBe(DEFAULT_COLLECTION_DEFAULTS.sort);
     expect(normalizeCollectionSort('not-a-sort')).toBe(DEFAULT_COLLECTION_DEFAULTS.sort);
