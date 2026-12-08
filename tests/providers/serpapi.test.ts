@@ -21,6 +21,32 @@ function provider() {
   return createSerpApiProvider({ apiKey: 'test-key' })!;
 }
 
+describe('SerpAPI Google Shopping search', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('searches Google Shopping in Ohio with an English/US locale', async () => {
+    const calls = mockDetailResponse({ shopping_results: [] });
+
+    await provider().searchProducts('sony wh-1000xm5');
+
+    const request = new URL(calls[0]);
+    expect(request.searchParams.get('engine')).toBe('google_shopping');
+    expect(request.searchParams.get('location')).toBe('Ohio, United States');
+    expect(request.searchParams.get('hl')).toBe('en');
+    expect(request.searchParams.get('gl')).toBe('us');
+  });
+
+  it('does not turn organic web pages into products', async () => {
+    mockDetailResponse({
+      organic_results: [{ title: 'A review', link: 'https://example.com/review' }],
+    });
+
+    await expect(provider().searchProducts('sony wh-1000xm5')).resolves.toEqual([]);
+  });
+});
+
 describe('SerpAPI product detail', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

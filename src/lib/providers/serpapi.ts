@@ -19,6 +19,13 @@ import type { SearchOptions, SearchProvider, SearchResult } from './types';
 const SERPAPI_BASE_URL = 'https://serpapi.com/search.json';
 const REQUEST_TIMEOUT_MS = 30_000;
 
+/** DerList is a product catalogue: always search Google Shopping, never organic web. */
+const DEFAULT_ENGINE = 'google_shopping';
+/** Device location for localized prices and availability. */
+const DEFAULT_LOCATION = 'Ohio, United States';
+const DEFAULT_LANGUAGE = 'en';
+const DEFAULT_COUNTRY = 'us';
+
 interface SerpApiConfig {
   apiKey: string;
   /** Search engine: google_shopping, walmart, etc. */
@@ -48,10 +55,12 @@ export class SerpApiProvider implements SearchProvider {
 
   constructor(config: SerpApiConfig) {
     this.apiKey = config.apiKey;
-    this.engine = config.engine ?? 'google_shopping';
-    this.location = config.location;
-    this.language = config.language ?? 'en';
-    this.country = config.country;
+    // The catalogue only offers Google Shopping, so a stale saved engine value
+    // must not turn organic web pages into "products".
+    this.engine = DEFAULT_ENGINE;
+    this.location = config.location?.trim() || DEFAULT_LOCATION;
+    this.language = config.language?.trim() || DEFAULT_LANGUAGE;
+    this.country = config.country?.trim() || DEFAULT_COUNTRY;
   }
 
   isAvailable(): boolean {
@@ -105,11 +114,9 @@ export class SerpApiProvider implements SearchProvider {
     }
 
     const data = await this.request(params);
-    const rows = Array.isArray(data.shopping_results)
-      ? data.shopping_results
-      : Array.isArray(data.organic_results)
-        ? data.organic_results
-        : [];
+    // Google Shopping only. Organic pages are not products and would break the
+    // product-only result list, so they are never used as a fallback.
+    const rows = Array.isArray(data.shopping_results) ? data.shopping_results : [];
 
     return rows
       .map((row) => normalizeShoppingProduct(row))

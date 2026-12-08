@@ -5,15 +5,21 @@ import { getProviderManager } from '@/lib/providers';
 import type { BraveSearchProvider } from '@/lib/providers/search/brave';
 import type { SerpApiProvider } from '@/lib/providers/serpapi';
 import type { SearchProvider } from '@/lib/providers/types';
-import { getSearchOSEndpoint, isSearchOSConfigured, parseSearchOSSearchData } from '@/lib/searchos';
+import {
+  applySearchOSLocale,
+  getSearchOSEndpoint,
+  isSearchOSConfigured,
+  parseSearchOSSearchData,
+} from '@/lib/searchos';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 /**
  * GET /api/products/lookup?q=<query>
  *
- * 1. SearchOS discovers candidate product pages for the query.
- * 2. SerpAPI Google Shopping resolves the catalogue matches, including the
- *    product ids used by /api/products/detail for sellers and price history.
+ * 1. SerpAPI Google Shopping is the primary query, returning the catalogue
+ *    matches and the product ids used by /api/products/detail.
+ * 2. SearchOS (or Brave) web discovery runs only when Google Shopping returns
+ *    no products, so a normal search never waits on results it will discard.
  *
  * The browser never sees the SearchOS gateway URL/key or the SerpAPI key.
  */
@@ -62,10 +68,6 @@ export async function GET(request: Request) {
   const serpapi = searchProviders.find((provider) => provider.id === 'serpapi') as
     SerpApiProvider | undefined;
 
-  // SearchOS is the discovery layer. A failure there must not hide the SerpAPI
-  // catalogue matches, so each source is allowed to fail independently.
-  const web = await searchWeb(user.id, query, searchProviders);
-
   let products: LookupProduct[] = [];
   let productsError: string | null = null;
   if (serpapi) {
@@ -80,6 +82,13 @@ export async function GET(request: Request) {
       productsError = 'SerpAPI could not complete that product search. Try again shortly.';
     }
   }
+
+  // Google Shopping is the primary source. Only spend a SearchOS/Brave request
+  // when it produced no products; otherwise the web results would be discarded.
+  const web: { results: LookupWebResult[]; providers: string[]; error?: string } =
+    products.length === 0
+      ? await searchWeb(user.id, query, searchProviders)
+      : { results: [], providers: [] };
 
   if (products.length === 0 && web.results.length === 0) {
     const message =
@@ -142,6 +151,7 @@ async function searchWeb(
         target.searchParams.set('q', query);
         target.searchParams.set('sources', 'web');
         target.searchParams.set('num_results', String(MAX_WEB_RESULTS));
+        applySearchOSLocale(target.searchParams);
 
         const headers: Record<string, string> = { Accept: 'application/json' };
         const apiKey = process.env.SEARCHOS_API_KEY?.trim();

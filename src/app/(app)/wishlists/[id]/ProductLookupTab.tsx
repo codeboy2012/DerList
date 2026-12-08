@@ -3,10 +3,11 @@
 /**
  * Product Lookup — SearchOS discovery plus SerpAPI catalogue data.
  *
- * SearchOS finds the product on the live web. SerpAPI's Google Shopping search
- * resolves the catalogue match, and the selected product is expanded with its
- * gallery, every seller and Google's price history when available. The normal
- * ProductEditor review is still the only way an item is saved.
+ * SerpAPI's Google Shopping search resolves the catalogue match first, and the
+ * selected product is expanded with its gallery, every seller and Google's
+ * price history when available. SearchOS web discovery is only a fallback when
+ * Google Shopping returns no products. The normal ProductEditor review is still
+ * the only way an item is saved.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -259,8 +260,11 @@ export function ProductLookupTab({
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setActiveSuggestion((current) => (current - 1 + suggestions.length) % suggestions.length);
-    } else if (event.key === 'Enter') {
-      const suggestion = suggestions[activeSuggestion] ?? suggestions[0];
+    } else if (event.key === 'Enter' && activeSuggestion >= 0) {
+      // Only an explicitly highlighted suggestion replaces the typed query.
+      // Plain Enter submits exactly what the user typed instead of silently
+      // searching the first suggestion that happened to appear.
+      const suggestion = suggestions[activeSuggestion];
       if (suggestion) {
         event.preventDefault();
         applySuggestion(suggestion);
@@ -576,8 +580,8 @@ export function ProductLookupTab({
         </div>
       )}
 
-      {webResults.length > 0 && (
-        <details className="border-border rounded-lg border" open={products.length === 0}>
+      {webResults.length > 0 && products.length === 0 && (
+        <details className="border-border rounded-lg border" open>
           <summary className="text-foreground cursor-pointer px-3 py-2.5 text-sm font-medium">
             Web results from {searchosConfigured ? 'SearchOS' : 'web search'} ({webResults.length})
           </summary>

@@ -49,7 +49,7 @@ export const SEARCH_PROVIDERS: CatalogEntry[] = [
         options: ['google_shopping'],
       },
       { key: 'country', label: 'Country', type: 'text', placeholder: 'us' },
-      { key: 'location', label: 'Location', type: 'text', placeholder: 'United States' },
+      { key: 'location', label: 'Location', type: 'text', placeholder: 'Ohio, United States' },
       { key: 'language', label: 'Language', type: 'text', placeholder: 'en' },
     ],
     recommended: true,

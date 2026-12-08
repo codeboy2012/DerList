@@ -7,6 +7,9 @@
  * read-only result data it needs to review and add a product.
  */
 
+/** US English locale for every SearchOS search (the app prices and copy are US). */
+export const SEARCHOS_SEARCH_LOCALE = { language: 'en', country: 'us' } as const;
+
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:']);
 const MAX_TITLE_LENGTH = 300;
 const MAX_SNIPPET_LENGTH = 800;
@@ -48,6 +51,16 @@ export function getSearchOSGatewayUrl(): string | null {
 
 export function isSearchOSConfigured(): boolean {
   return getSearchOSGatewayUrl() !== null;
+}
+
+/**
+ * SearchOS has no device-location parameter (only country), so the US locale is
+ * the closest localization it can take. The Ohio location is applied to the
+ * SerpAPI Google Shopping requests that supply the product results.
+ */
+export function applySearchOSLocale(params: URLSearchParams): void {
+  params.set('language', SEARCHOS_SEARCH_LOCALE.language);
+  params.set('country', SEARCHOS_SEARCH_LOCALE.country);
 }
 
 /** A gateway endpoint such as /v1/search, or null when unconfigured. */
