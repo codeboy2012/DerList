@@ -15,6 +15,32 @@
       "//encrypted-tbn0.gstatic.com/images?q=tbn:headphones-front"
     ],
     "reviews_images": ["https://images.example.com/reviews/headphones-1.jpg"],
+    "ratings": [
+      { "stars": 4, "amount": 180 },
+      { "stars": 5, "amount": 1200 },
+      { "stars": 1, "amount": 52 }
+    ],
+    "user_reviews": [
+      {
+        "title": "Excellent sound",
+        "text": "Clean bass and clear calls.",
+        "user_name": "Alex",
+        "source": "bestbuy.com",
+        "rating": 5,
+        "date": "2 months ago",
+        "link": "https://www.bestbuy.com/review/1",
+        "icon": "//lh3.googleusercontent.com/avatar-1",
+        "images": ["//images.example.com/reviews/headphones-2.jpg"]
+      },
+      {
+        "title": "Comfortable",
+        "text": "Light enough for all-day wear.",
+        "user_name": "Sam",
+        "source": "amazon.com",
+        "rating": 4,
+        "date": "4 months ago"
+      }
+    ],
     "variants": [
       {
         "title": "Color",
@@ -34,6 +60,8 @@
         "title": "Sony WH-1000XM5 Wireless Headphones",
         "price": "$328.00",
         "extracted_price": 328,
+        "old_price": "$399.99",
+        "extracted_old_price": 399.99,
         "currency": "USD",
         "shipping": "Free shipping",
         "total": "$328.00",
@@ -62,6 +90,17 @@
         "total": "$399.99",
         "details_and_offers": ["Sold out"],
         "logo": "//logo.clearbit.com/walmart.com"
+      },
+      {
+        "name": "eBay - crutchfield_electronics",
+        "link": "https://www.ebay.com/itm/123456789",
+        "title": "Sony WH-1000XM5 (open box)",
+        "price": "$199.00",
+        "extracted_price": 199,
+        "currency": "USD",
+        "shipping": "Free shipping",
+        "details_and_offers": ["Open box"],
+        "logo": "//logo.clearbit.com/ebay.com"
       }
     ],
     "price_insights": {
@@ -93,6 +132,7 @@
       { "name": "Battery life", "value": "Up to 30 hours" }
     ],
     "about_the_product": {
+      "description": "Industry-leading noise cancellation with two processors and eight microphones.",
       "features": [
         { "title": "Noise cancellation", "value": "Industry-leading noise cancellation" },
         { "title": "Connectivity", "value": "Bluetooth 5.2" }

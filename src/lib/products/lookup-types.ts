@@ -56,11 +56,29 @@ export interface ProductSeller {
   link: string | null;
   title: string | null;
   price: number | null;
+  originalPrice: number | null;
   currency: string;
   shipping: string | null;
   total: number | null;
   availability: string | null;
   logo: string | null;
+}
+
+export interface ProductReview {
+  title: string | null;
+  text: string | null;
+  author: string | null;
+  source: string | null;
+  rating: number | null;
+  date: string | null;
+  link: string | null;
+  avatar: string | null;
+  images: string[];
+}
+
+export interface ProductRatingBreakdown {
+  stars: number;
+  count: number;
 }
 
 export interface ProductPricePoint {
@@ -82,6 +100,8 @@ export interface ProductDetail {
   currency: string;
   images: string[];
   sellers: ProductSeller[];
+  reviews: ProductReview[];
+  ratings: ProductRatingBreakdown[];
   priceHistory: ProductPricePoint[];
   priceHistoryAvailable: boolean;
   attributes: Array<{ name: string; value: string }>;

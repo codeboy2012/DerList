@@ -18,7 +18,9 @@ import {
   CheckCircle2,
   ExternalLink,
   History,
+  List,
   Loader2,
+  MessageSquareText,
   Package,
   Search,
   Star,
@@ -120,10 +122,12 @@ export function ProductLookupTab({
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState(0);
+  const [selectedSellerIndex, setSelectedSellerIndex] = useState(-1);
 
   const [review, setReview] = useState<{
     product: LookupProduct;
     detail: ProductDetail | null;
+    sellerIndex: number | null;
   } | null>(null);
 
   // Query suggestions are best-effort and never block the search itself.
@@ -208,9 +212,10 @@ export function ProductLookupTab({
     setDetail(null);
     setDetailError(null);
     setActiveImage(0);
+    setSelectedSellerIndex(-1);
 
     if (!product.productId && !product.pageToken) {
-      setReview({ product, detail: null });
+      setReview({ product, detail: null, sellerIndex: null });
       return;
     }
 
@@ -227,6 +232,7 @@ export function ProductLookupTab({
         return;
       }
       setDetail(data.detail);
+      setSelectedSellerIndex(cheapestSellerIndex(data.detail.sellers));
     } catch {
       setDetailError('Could not load sellers and price history for this product.');
     } finally {
@@ -277,7 +283,11 @@ export function ProductLookupTab({
     const { product, detail: full } = review;
     const sellers = full?.sellers ?? [];
     const cheapestIndex = cheapestSellerIndex(sellers);
-    const cheapest = cheapestIndex >= 0 ? sellers[cheapestIndex] : null;
+    const preferredIndex =
+      review.sellerIndex != null && review.sellerIndex >= 0 && review.sellerIndex < sellers.length
+        ? review.sellerIndex
+        : cheapestIndex;
+    const preferred = preferredIndex >= 0 ? sellers[preferredIndex] : null;
 
     const metadata: Record<string, unknown> = {
       provider: 'SerpAPI',
@@ -291,7 +301,7 @@ export function ProductLookupTab({
         price: seller.price != null ? String(seller.price) : '',
         shipping: seller.shipping ?? '',
         availability: seller.availability ?? 'Unknown',
-        isPreferred: index === cheapestIndex,
+        isPreferred: index === preferredIndex,
         isVerified: true,
         notes: seller.title ?? '',
       })),
@@ -308,13 +318,13 @@ export function ProductLookupTab({
     return {
       title: full?.title ?? product.title,
       description: full?.description ?? product.snippet ?? undefined,
-      url: full?.url ?? product.url ?? undefined,
+      url: preferred?.link ?? full?.url ?? product.url ?? undefined,
       image: full?.images?.[0] ?? product.image ?? undefined,
       brand: full?.brand ?? undefined,
-      retailer: cheapest?.name ?? product.retailer ?? undefined,
-      currentPrice: full?.price ?? product.price ?? undefined,
+      retailer: preferred?.name ?? product.retailer ?? undefined,
+      currentPrice: preferred?.price ?? full?.price ?? product.price ?? undefined,
       originalPrice: product.oldPrice ?? undefined,
-      currency: full?.currency ?? product.currency ?? 'USD',
+      currency: preferred?.currency ?? full?.currency ?? product.currency ?? 'USD',
       metadata,
     };
   }, [review]);
@@ -365,8 +375,16 @@ export function ProductLookupTab({
         error={detailError}
         activeImage={activeImage}
         onActiveImage={setActiveImage}
+        selectedSellerIndex={selectedSellerIndex}
+        onSelectSeller={setSelectedSellerIndex}
         onBack={() => setSelected(null)}
-        onReview={() => setReview({ product: selected, detail })}
+        onReview={() =>
+          setReview({
+            product: selected,
+            detail,
+            sellerIndex: selectedSellerIndex >= 0 ? selectedSellerIndex : null,
+          })
+        }
       />
     );
   }
@@ -635,6 +653,7 @@ export function ProductLookupTab({
                             tag: null,
                           },
                           detail: null,
+                          sellerIndex: null,
                         })
                       }
                     >
@@ -672,7 +691,9 @@ function ProductDetailView({
   loading,
   error,
   activeImage,
+  selectedSellerIndex,
   onActiveImage,
+  onSelectSeller,
   onBack,
   onReview,
 }: {
@@ -681,7 +702,9 @@ function ProductDetailView({
   loading: boolean;
   error: string | null;
   activeImage: number;
+  selectedSellerIndex: number;
   onActiveImage: (index: number) => void;
+  onSelectSeller: (index: number) => void;
   onBack: () => void;
   onReview: () => void;
 }) {
@@ -693,8 +716,11 @@ function ProductDetailView({
   );
   const sellers = detail?.sellers ?? [];
   const bestSellerIndex = cheapestSellerIndex(sellers);
-  const price = detail?.price ?? product.price;
-  const currency = detail?.currency ?? product.currency;
+  const selectedSeller = selectedSellerIndex >= 0 ? (sellers[selectedSellerIndex] ?? null) : null;
+  const price = selectedSeller?.price ?? detail?.price ?? product.price;
+  const originalPrice = selectedSeller?.originalPrice ?? product.oldPrice;
+  const currency = selectedSeller?.currency ?? detail?.currency ?? product.currency;
+  const productUrl = selectedSeller?.link ?? detail?.url ?? product.url;
 
   return (
     <div className="space-y-5">
@@ -724,7 +750,7 @@ function ProductDetailView({
           </div>
           {images.length > 1 && (
             <div className="grid grid-cols-4 gap-1.5">
-              {images.slice(0, 8).map((entry, index) => (
+              {images.map((entry, index) => (
                 <button
                   key={`${entry}-${index}`}
                   type="button"
@@ -747,7 +773,11 @@ function ProductDetailView({
             {detail?.title ?? product.title}
           </h2>
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            {detail?.brand && <span>{detail.brand}</span>}
+            {detail?.brand && (
+              <span>
+                Brand: <span className="text-foreground">{detail.brand}</span>
+              </span>
+            )}
             {rating && (
               <span className="flex items-center gap-0.5">
                 <Star className="h-3 w-3 fill-current" />
@@ -759,22 +789,43 @@ function ProductDetailView({
           </div>
 
           {price != null && (
-            <p className="text-foreground text-lg font-semibold">{money(price, currency)}</p>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <span className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
+                Current price
+              </span>
+              <p className="text-foreground text-lg font-semibold">{money(price, currency)}</p>
+              {originalPrice != null && originalPrice > price && (
+                <span className="text-muted-foreground text-[11px]">
+                  was <span className="line-through">{money(originalPrice, currency)}</span>
+                </span>
+              )}
+            </div>
           )}
 
           {detail?.description && (
-            <p className="text-muted-foreground text-xs leading-relaxed">{detail.description}</p>
+            <div className="space-y-1">
+              <h3 className="text-foreground text-xs font-medium">Description</h3>
+              <p className="text-muted-foreground text-xs leading-relaxed whitespace-pre-line">
+                {detail.description}
+              </p>
+            </div>
           )}
 
           {detail?.attributes && detail.attributes.length > 0 && (
-            <dl className="grid gap-1 pt-1 text-xs sm:grid-cols-2">
-              {detail.attributes.slice(0, 12).map((attribute) => (
-                <div key={attribute.name} className="flex min-w-0 gap-1.5">
-                  <dt className="text-muted-foreground shrink-0">{attribute.name}:</dt>
-                  <dd className="text-foreground truncate">{attribute.value}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="space-y-1 pt-1">
+              <h3 className="text-foreground flex items-center gap-1.5 text-xs font-medium">
+                <List className="text-muted-foreground h-3.5 w-3.5" aria-hidden />
+                Specifications ({detail.attributes.length})
+              </h3>
+              <dl className="grid gap-1 text-xs sm:grid-cols-2">
+                {detail.attributes.map((attribute) => (
+                  <div key={attribute.name} className="flex min-w-0 gap-1.5">
+                    <dt className="text-muted-foreground shrink-0">{attribute.name}:</dt>
+                    <dd className="text-foreground break-words">{attribute.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
 
           <div className="flex flex-wrap gap-2 pt-1">
@@ -782,9 +833,9 @@ function ProductDetailView({
               <CheckCircle2 className="h-3.5 w-3.5" />
               Review &amp; add
             </Button>
-            {(detail?.url ?? product.url) && (
+            {productUrl && (
               <Button asChild variant="ghost" size="sm">
-                <a href={(detail?.url ?? product.url)!} target="_blank" rel="noreferrer">
+                <a href={productUrl} target="_blank" rel="noreferrer">
                   Open product page
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -816,6 +867,10 @@ function ProductDetailView({
             <Store className="text-muted-foreground h-4 w-4" />
             All sellers ({sellers.length})
           </h4>
+          <p className="text-muted-foreground text-[11px]">
+            Stores are sorted by lowest price. The lowest-priced real store is selected by default;
+            marketplace sellers are excluded.
+          </p>
           <div className="border-border overflow-hidden rounded-lg border">
             <div className="text-muted-foreground bg-surface/60 hidden grid-cols-[1fr_6rem_7rem_1fr_2rem] gap-2 px-3 py-2 text-[10px] font-medium tracking-wide uppercase sm:grid">
               <span>Seller</span>
@@ -828,9 +883,20 @@ function ProductDetailView({
               {sellers.map((seller, index) => (
                 <div
                   key={`${seller.name}-${index}`}
-                  className="grid grid-cols-1 items-center gap-x-2 gap-y-1 px-3 py-2.5 text-xs sm:grid-cols-[1fr_6rem_7rem_1fr_2rem]"
+                  className={cn(
+                    'grid grid-cols-1 items-center gap-x-2 gap-y-1 px-3 py-2.5 text-xs sm:grid-cols-[1fr_6rem_7rem_1fr_2rem]',
+                    index === selectedSellerIndex && 'bg-accent/5'
+                  )}
                 >
-                  <div className="flex min-w-0 items-center gap-2">
+                  <label className="flex min-w-0 cursor-pointer items-center gap-2">
+                    <input
+                      type="radio"
+                      name="selected-seller"
+                      checked={index === selectedSellerIndex}
+                      onChange={() => onSelectSeller(index)}
+                      className="h-3.5 w-3.5 shrink-0"
+                      aria-label={`Choose ${seller.name}${seller.price != null ? ` at ${money(seller.price, seller.currency)}` : ''}`}
+                    />
                     {seller.logo ? (
                       <img src={seller.logo} alt="" className="h-5 w-5 shrink-0 rounded" />
                     ) : (
@@ -844,12 +910,21 @@ function ProductDetailView({
                     </div>
                     {index === bestSellerIndex && (
                       <Badge variant="success" className="shrink-0">
-                        Best
+                        Lowest
                       </Badge>
                     )}
-                  </div>
-                  <span className="text-foreground font-medium">
-                    {money(seller.price ?? seller.total, seller.currency)}
+                  </label>
+                  <span className="flex flex-col">
+                    <span className="text-foreground font-medium">
+                      {money(seller.price ?? seller.total, seller.currency)}
+                    </span>
+                    {seller.originalPrice != null &&
+                      seller.price != null &&
+                      seller.originalPrice > seller.price && (
+                        <span className="text-muted-foreground text-[10px] line-through">
+                          {money(seller.originalPrice, seller.currency)}
+                        </span>
+                      )}
                   </span>
                   <span className="text-muted-foreground">{seller.shipping || '—'}</span>
                   <span className="text-muted-foreground">{seller.availability || '—'}</span>
@@ -872,6 +947,106 @@ function ProductDetailView({
           </div>
         </section>
       )}
+
+      {!loading &&
+        detail &&
+        (detail.rating != null || detail.reviews.length > 0 || detail.ratings.length > 0) && (
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-foreground flex items-center gap-1.5 text-sm font-medium">
+                <MessageSquareText className="text-muted-foreground h-4 w-4" />
+                Reviews
+              </h4>
+              {detail.reviewCount != null && (
+                <span className="text-muted-foreground text-[11px]">
+                  {detail.reviewCount.toLocaleString()} total
+                </span>
+              )}
+            </div>
+
+            <div className="border-border bg-surface/40 grid gap-4 rounded-lg border p-3 sm:grid-cols-[12rem_1fr]">
+              <div className="space-y-2">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-foreground text-2xl font-bold">
+                    {detail.rating != null ? detail.rating.toFixed(1) : '—'}
+                  </span>
+                  <span className="text-muted-foreground text-xs">out of 5</span>
+                </div>
+                {detail.rating != null && <Stars rating={detail.rating} />}
+                <RatingsBreakdown ratings={detail.ratings} />
+                {detail.reviews.length > 0 && detail.reviewCount != null && (
+                  <p className="text-muted-foreground text-[10px]">
+                    Showing {detail.reviews.length} of {detail.reviewCount.toLocaleString()}{' '}
+                    reviews.
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                {detail.reviews.length === 0 ? (
+                  <p className="text-muted-foreground text-xs">
+                    No review text was published for this product.
+                  </p>
+                ) : (
+                  detail.reviews.map((review, index) => (
+                    <article
+                      key={`${review.author ?? 'review'}-${index}`}
+                      className="border-border bg-background/60 rounded-lg border p-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-foreground text-xs font-medium">
+                            {review.title || 'Customer review'}
+                          </p>
+                          <p className="text-muted-foreground mt-0.5 text-[10px]">
+                            {[review.author, review.source, review.date]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        </div>
+                        {review.rating != null && (
+                          <span className="flex shrink-0 items-center gap-1 text-[10px] text-amber-400">
+                            {review.rating.toFixed(0)}
+                            <Star className="h-3 w-3 fill-current" aria-hidden />
+                          </span>
+                        )}
+                      </div>
+                      {review.text && (
+                        <p className="text-muted-foreground mt-2 text-xs leading-relaxed whitespace-pre-line">
+                          {review.text}
+                        </p>
+                      )}
+                      {review.images.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {review.images.map((image, imageIndex) => (
+                            <img
+                              key={`${image}-${imageIndex}`}
+                              src={image}
+                              alt="Review photo"
+                              className="border-border h-14 w-14 rounded border object-cover"
+                              loading="lazy"
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {review.link && (
+                        <a
+                          href={review.link}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow"
+                          className="text-accent mt-2 inline-flex items-center gap-1 text-[10px] hover:underline"
+                        >
+                          Read full review
+                          <ExternalLink className="h-3 w-3" aria-hidden />
+                        </a>
+                      )}
+                    </article>
+                  ))
+                )}
+              </div>
+            </div>
+          </section>
+        )}
 
       {!loading && (
         <section className="space-y-2">
@@ -917,6 +1092,49 @@ function ProductDetailView({
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+function Stars({ rating }: { rating: number }) {
+  const filled = Math.round(rating);
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`${rating} out of 5 stars`}>
+      {Array.from({ length: 5 }, (_, index) => (
+        <Star
+          key={index}
+          className={cn(
+            'h-3 w-3',
+            index < filled ? 'fill-current text-amber-400' : 'text-muted-foreground/30'
+          )}
+          aria-hidden
+        />
+      ))}
+    </span>
+  );
+}
+
+function RatingsBreakdown({ ratings }: { ratings: ProductDetail['ratings'] }) {
+  const total = ratings.reduce((sum, rating) => sum + rating.count, 0);
+  if (ratings.length === 0 || total === 0) return null;
+
+  return (
+    <div className="space-y-1" aria-label="Rating breakdown">
+      {ratings.map(({ stars, count }) => (
+        <div key={stars} className="flex items-center gap-1.5 text-[10px]">
+          <span className="text-muted-foreground w-2 text-right tabular-nums">{stars}</span>
+          <Star className="h-2.5 w-2.5 fill-current text-amber-400" aria-hidden />
+          <div className="bg-background h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
+            <div
+              className="h-full rounded-full bg-amber-400/80"
+              style={{ width: `${Math.round((count / total) * 100)}%` }}
+            />
+          </div>
+          <span className="text-muted-foreground w-9 text-right tabular-nums">
+            {count.toLocaleString()}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

@@ -8,8 +8,9 @@ import { checkRateLimit } from '@/lib/security/rate-limit';
 /**
  * GET /api/products/detail?productId=<id>&pageToken=<token>
  *
- * SerpAPI Google Product detail: gallery images, every seller with its price,
- * and Google's price history when available. The SerpAPI key stays server-side.
+ * SerpAPI product detail: Google Immersive Product supplies the richer
+ * gallery, variants and paginated seller list, while Google Product supplies
+ * Google's price history when available. The SerpAPI key stays server-side.
  */
 export async function GET(request: Request) {
   const user = await getCurrentUser();
