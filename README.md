@@ -172,8 +172,8 @@ data.
 - Paste copied product text or a shopping list, review the detected products, and save the ones
   you want.
 - Add a product manually when a page cannot be read or you already know the details.
-- SearchOS discovers product pages, then SerpAPI pulls the product's gallery, every seller, and
-  Google's price history when available.
+- SerpAPI searches Google Shopping and pulls the product's gallery, every seller, and Google's
+  price history when available.
 - Import a product URL directly, or add it manually.
 - Prefer Crawl4AI (self-hosted or Cloud) for product-page reads when `CRAWL4AI_URL` is
   configured.
@@ -295,9 +295,14 @@ short list you want to see first.
 
 ### Open the original listing
 
-DerList is not a store. Product rows provide **Visit Store**, and the product detail page provides
-a **View on …** link to the original source URL. Category metadata can also carry an external link,
-such as a build list. These links open in a new tab; there is no cart or checkout inside DerList.
+DerList is not a store. Product rows provide a **Product Page** link to the product's DerList page, and
+the product detail page provides a **View on …** link to the original source URL. Category metadata
+can also carry an external link, such as a build list. These links open in a new tab; there is no cart
+or checkout inside DerList.
+
+Products saved before the richer product lookup existed can be updated from the full product editor
+with **Fetch All Info**. It re-reads the gallery, description, sellers, specifications and price
+history from SerpAPI, then leaves the changes in the form for review before saving.
 
 ### Take your data with you
 
@@ -416,28 +421,6 @@ can change `IMAGE_REMOVAL_MODEL`, but check the licence of any replacement model
 default; turn it off there to keep that account's originals. If the service is unavailable or
 exceeds `IMAGE_REMOVAL_TIMEOUT_MS`, DerList keeps the original image; it does not fail the
 product save.
-
-### Optional SearchOS web search
-
-The **Add Products → SearchOS** tab searches the live web through a self-hosted
-[SearchOS](https://github.com/Mr-DS-ML-85/SearchOS-UI) gateway. It is separate from
-the shopping provider and from Crawl4AI. SearchOS-UI provides the search page, live
-suggestions, result metadata and server-side gateway proxy; DerList adds its own
-product review so nothing is saved without confirmation.
-
-Run the SearchOS gateway and UI from the SearchOS-UI project, then add the gateway
-values to `.env` and restart DerList:
-
-```env
-SEARCHOS_URL=http://127.0.0.1:8000
-SEARCHOS_API_KEY=<your SearchOS gateway key>
-```
-
-If the gateway does not require a key, leave `SEARCHOS_API_KEY` empty. DerList keeps
-the key on the server, forwards only read-only search parameters, and shows a setup
-card in the tab until `SEARCHOS_URL` is configured. Choose a result, review it in
-ProductEditor, then add it. If SearchOS is unreachable, the other Add Products methods
-keep working.
 
 ### Optional Crawl4AI crawling
 
@@ -565,8 +548,6 @@ image does not contain `.env` files.
 | `CRAWL4AI_URL`                              | No              | Crawl4AI base URL: `http://crawl4ai:11235` for the bundled profile, or `https://api.crawl4ai.com` for Cloud. Empty uses direct page fetches. |
 | `CRAWL4AI_API_KEY`                          | No              | Crawl4AI API token/key for the configured self-hosted server or Cloud.                                                                       |
 | `CRAWL4AI_TIMEOUT_MS`                       | No              | Per-page Crawl4AI timeout. Defaults to `45000`.                                                                                              |
-| `SEARCHOS_URL`                              | No              | Self-hosted SearchOS gateway URL for the Add Products → SearchOS tab. Empty shows its setup card.                                            |
-| `SEARCHOS_API_KEY`                          | No              | SearchOS gateway API key. Kept server-side; leave empty if the gateway does not require one.                                                 |
 | `WORKER_POLL_INTERVAL_MS`                   | No              | Worker queue poll interval. Defaults to `5000`.                                                                                              |
 | `WORKER_SCHEDULE_INTERVAL_MS`               | No              | Worker refresh schedule. Defaults to `900000`.                                                                                               |
 | `WORKER_BATCH_SIZE`                         | No              | Worker batch size. Defaults to `10`.                                                                                                         |
@@ -915,8 +896,8 @@ Caddy (optional) ──► Next.js app ──► Prisma ──► PostgreSQL 16
 | Tests           | Vitest and Playwright                                              |
 | Delivery        | GitHub Actions, GHCR, CodeQL, Dependabot                           |
 
-DerList stores user data in PostgreSQL and persistent files in the uploads volume. SearchOS and
-SerpAPI are optional lookup integrations; the core collection workflows do not require either.
+DerList stores user data in PostgreSQL and persistent files in the uploads volume. SerpAPI and
+Brave are optional lookup integrations; the core collection workflows do not require either.
 
 ## Credits
 

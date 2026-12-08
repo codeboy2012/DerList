@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
@@ -9,7 +10,6 @@ import {
   ChevronRight,
   Circle,
   Copy,
-  ExternalLink,
   Package,
   Pencil,
   Target,
@@ -26,6 +26,7 @@ import { updateStarPriorityAction } from './priority-action';
 
 export interface WishlistItemData {
   id: string;
+  productId: string | null;
   title: string;
   description: string | null;
   url: string | null;
@@ -272,17 +273,17 @@ export function ItemRow({
                 </Button>
               </form>
 
-              {/* Visit store */}
-              {item.url && (
+              {/* DerList product page */}
+              {item.productId && (
                 <Button
                   asChild
                   variant="ghost"
                   size="sm"
                   className="h-7 gap-1.5 rounded-lg text-[11px]"
                 >
-                  <a href={item.url} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="h-3 w-3" /> Visit Store
-                  </a>
+                  <Link href={`/products/${item.productId}`}>
+                    <Package className="h-3 w-3" /> Product Page
+                  </Link>
                 </Button>
               )}
 

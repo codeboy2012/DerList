@@ -5,12 +5,6 @@ import { getProviderManager } from '@/lib/providers';
 import type { BraveSearchProvider } from '@/lib/providers/search/brave';
 import type { SerpApiProvider } from '@/lib/providers/serpapi';
 import type { SearchProvider } from '@/lib/providers/types';
-import {
-  applySearchOSLocale,
-  getSearchOSEndpoint,
-  isSearchOSConfigured,
-  parseSearchOSSearchData,
-} from '@/lib/searchos';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
 /**
@@ -18,10 +12,10 @@ import { checkRateLimit } from '@/lib/security/rate-limit';
  *
  * 1. SerpAPI Google Shopping is the primary query, returning the catalogue
  *    matches and the product ids used by /api/products/detail.
- * 2. SearchOS (or Brave) web discovery runs only when Google Shopping returns
- *    no products, so a normal search never waits on results it will discard.
+ * 2. Brave web discovery runs only when Google Shopping returns no products,
+ *    so a normal search never waits on results it will discard.
  *
- * The browser never sees the SearchOS gateway URL/key or the SerpAPI key.
+ * The browser never sees the SerpAPI or Brave keys.
  */
 
 const MAX_PRODUCTS = 12;
@@ -83,11 +77,11 @@ export async function GET(request: Request) {
     }
   }
 
-  // Google Shopping is the primary source. Only spend a SearchOS/Brave request
-  // when it produced no products; otherwise the web results would be discarded.
+  // Google Shopping is the primary source. Only spend a Brave request when it
+  // produced no products; otherwise the web results would be discarded.
   const web: { results: LookupWebResult[]; providers: string[]; error?: string } =
     products.length === 0
-      ? await searchWeb(user.id, query, searchProviders)
+      ? await searchWeb(query, searchProviders)
       : { results: [], providers: [] };
 
   if (products.length === 0 && web.results.length === 0) {
@@ -109,7 +103,6 @@ export async function GET(request: Request) {
         total: 0,
         tookMs: Date.now() - started,
         serpapiConfigured: Boolean(serpapi),
-        searchosConfigured: isSearchOSConfigured(),
       } satisfies LookupResponse,
       { status: serpapi ? 200 : 503, headers: { 'Cache-Control': 'private, no-store' } }
     );
@@ -127,7 +120,6 @@ export async function GET(request: Request) {
       total: products.length + web.results.length,
       tookMs: Date.now() - started,
       serpapiConfigured: Boolean(serpapi),
-      searchosConfigured: isSearchOSConfigured(),
       ...(productsError ? { warning: productsError } : {}),
     } satisfies LookupResponse,
     { headers: { 'Cache-Control': 'private, no-store' } }
@@ -135,62 +127,13 @@ export async function GET(request: Request) {
 }
 
 /**
- * Web discovery through SearchOS. When SearchOS is not configured, Brave (or
- * another configured search provider) supplies the same read-only page list.
+ * Web discovery through Brave. Other search providers remain available for
+ * catalogue data, but only Brave supplies the read-only page list here.
  */
 async function searchWeb(
-  userId: string,
   query: string,
   searchProviders: SearchProvider[]
 ): Promise<{ results: LookupWebResult[]; providers: string[]; error?: string }> {
-  if (isSearchOSConfigured()) {
-    const endpoint = getSearchOSEndpoint('/v1/search');
-    if (endpoint) {
-      try {
-        const target = new URL(endpoint);
-        target.searchParams.set('q', query);
-        target.searchParams.set('sources', 'web');
-        target.searchParams.set('num_results', String(MAX_WEB_RESULTS));
-        applySearchOSLocale(target.searchParams);
-
-        const headers: Record<string, string> = { Accept: 'application/json' };
-        const apiKey = process.env.SEARCHOS_API_KEY?.trim();
-        if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-
-        const response = await fetch(target, {
-          headers,
-          signal: AbortSignal.timeout(20_000),
-        });
-        if (!response.ok) {
-          return {
-            results: [],
-            providers: [],
-            error: 'SearchOS could not complete that search. SerpAPI results are still shown.',
-          };
-        }
-
-        const payload = (await response.json().catch(() => null)) as unknown;
-        const data = parseSearchOSSearchData(payload, query);
-        return {
-          results: data.results.slice(0, MAX_WEB_RESULTS).map((result) => ({
-            title: result.title,
-            url: result.url,
-            domain: result.domain,
-            snippet: result.snippet,
-            score: result.score,
-          })),
-          providers: ['searchos', ...data.providers],
-        };
-      } catch {
-        return {
-          results: [],
-          providers: [],
-          error: 'Could not reach SearchOS. SerpAPI results are still shown.',
-        };
-      }
-    }
-  }
-
   const provider = searchProviders.find(
     (entry): entry is BraveSearchProvider => entry.id === 'brave'
   );

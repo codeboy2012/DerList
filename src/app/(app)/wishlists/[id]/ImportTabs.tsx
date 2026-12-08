@@ -3,9 +3,9 @@
 /**
  * ImportTabs — the three ways to add a product.
  *
- * Product Lookup (SearchOS + SerpAPI), Product URL (direct page import) and
- * Manual Entry. Panels stay mounted while hidden so switching methods does not
- * discard partially entered URLs or manual form fields.
+ * Product Lookup (SerpAPI), Product URL (direct page import) and Manual Entry.
+ * Panels stay mounted while hidden so switching methods does not discard
+ * partially entered URLs or manual form fields.
  */
 import { useRef, useState } from 'react';
 import { Link2, PencilLine, Search } from 'lucide-react';
@@ -27,7 +27,7 @@ const tabs: Array<{
     id: 'lookup',
     label: 'Product Lookup',
     description:
-      'Search the web with SearchOS, then pull the product data, images, every seller and price history with SerpAPI.',
+      'Search Google Shopping with SerpAPI for product data, images, every seller and price history.',
     icon: <Search className="h-3.5 w-3.5" aria-hidden />,
   },
   {

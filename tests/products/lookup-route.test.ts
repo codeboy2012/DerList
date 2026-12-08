@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCurrentUser } from '@/lib/auth';
 import { getProviderManager } from '@/lib/providers';
 import { GET } from '@/app/api/products/lookup/route';
@@ -32,73 +32,75 @@ function shoppingProduct() {
   };
 }
 
-function mockSearchProducts(searchProducts: ReturnType<typeof vi.fn>) {
+function mockProviders({
+  searchProducts = vi.fn().mockResolvedValue([]),
+  webSearch = vi.fn().mockResolvedValue([]),
+}: {
+  searchProducts?: ReturnType<typeof vi.fn>;
+  webSearch?: ReturnType<typeof vi.fn>;
+} = {}) {
   vi.mocked(getProviderManager).mockReturnValue({
-    getSearchProviders: vi.fn().mockResolvedValue([{ id: 'serpapi', searchProducts }]),
+    getSearchProviders: vi.fn().mockResolvedValue([
+      { id: 'serpapi', searchProducts },
+      { id: 'brave', webSearch },
+    ]),
   } as never);
+  return { searchProducts, webSearch };
 }
 
 describe('GET /api/products/lookup source order', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getCurrentUser).mockResolvedValue({ id: 'user-1' } as never);
-    process.env.SEARCHOS_URL = 'http://searchos.test:8000';
-    process.env.SEARCHOS_API_KEY = 'searchos-key';
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    delete process.env.SEARCHOS_URL;
-    delete process.env.SEARCHOS_API_KEY;
-  });
-
-  it('queries Google Shopping first and skips SearchOS when products exist', async () => {
-    const searchProducts = vi.fn().mockResolvedValue([shoppingProduct()]);
-    mockSearchProducts(searchProducts);
-    const fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+  it('queries Google Shopping first and skips web discovery when products exist', async () => {
+    const { searchProducts, webSearch } = mockProviders({
+      searchProducts: vi.fn().mockResolvedValue([shoppingProduct()]),
+    });
 
     const response = await GET(request('sony wh-1000xm5'));
     const body = await response.json();
 
     expect(searchProducts).toHaveBeenCalledWith('sony wh-1000xm5', { maxResults: 12 });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(webSearch).not.toHaveBeenCalled();
     expect(body.products).toHaveLength(1);
     expect(body.webResults).toEqual([]);
     expect(body.providers).toEqual(['serpapi']);
   });
 
-  it('falls back to SearchOS only when Google Shopping returns no products', async () => {
-    const searchProducts = vi.fn().mockResolvedValue([]);
-    mockSearchProducts(searchProducts);
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
-      expect(url.pathname).toBe('/v1/search');
-      expect(url.searchParams.get('language')).toBe('en');
-      expect(url.searchParams.get('country')).toBe('us');
-      return new Response(
-        JSON.stringify({
-          query: 'sony wh-1000xm5',
-          results: [
-            {
-              title: 'Sony WH-1000XM5 product page',
-              url: 'https://shop.example.com/sony',
-              domain: 'shop.example.com',
-            },
-          ],
-          providers: ['web'],
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } }
-      );
+  it('falls back to Brave only when Google Shopping returns no products', async () => {
+    const { searchProducts, webSearch } = mockProviders({
+      searchProducts: vi.fn().mockResolvedValue([]),
+      webSearch: vi.fn().mockResolvedValue([
+        {
+          title: 'Sony WH-1000XM5 product page',
+          url: 'https://shop.example.com/sony',
+          description: 'Product page',
+        },
+      ]),
     });
-    vi.stubGlobal('fetch', fetchMock);
 
     const response = await GET(request('sony wh-1000xm5'));
     const body = await response.json();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(searchProducts).toHaveBeenCalledTimes(1);
+    expect(webSearch).toHaveBeenCalledWith('sony wh-1000xm5', { count: 12 });
     expect(body.products).toEqual([]);
     expect(body.webResults).toHaveLength(1);
-    expect(body.providers).toEqual(['searchos', 'web', 'serpapi']);
+    expect(body.providers).toEqual(['brave', 'serpapi']);
+  });
+
+  it('returns no results when neither SerpAPI nor Brave finds anything', async () => {
+    const { searchProducts, webSearch } = mockProviders();
+
+    const response = await GET(request('sony wh-1000xm5'));
+    const body = await response.json();
+
+    expect(searchProducts).toHaveBeenCalledTimes(1);
+    expect(webSearch).toHaveBeenCalledTimes(1);
+    expect(body.success).toBe(false);
+    expect(body.webResults).toEqual([]);
+    expect(body.products).toEqual([]);
   });
 });

@@ -51,7 +51,7 @@ const connectionSettings = [
   {
     href: '/settings/providers',
     title: 'API Providers',
-    description: 'SerpAPI product data, SearchOS web search and image services.',
+    description: 'SerpAPI product data, Brave web search and image services.',
     icon: Settings,
   },
 ];

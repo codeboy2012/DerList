@@ -5,6 +5,7 @@ import { ItemRow } from './ItemRow';
 
 interface CategoryItem {
   id: string;
+  productId: string | null;
   title: string;
   description: string | null;
   url: string | null;

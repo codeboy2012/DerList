@@ -61,7 +61,7 @@ export const SEARCH_PROVIDERS: CatalogEntry[] = [
     name: 'Brave Search',
     category: 'search',
     description:
-      'Optional web-search source and fallback when SearchOS is unavailable. Suggestions appear as you type.',
+      'Optional web-search source for discovery and query suggestions. Suggestions appear as you type.',
     website: 'https://brave.com/search/api',
     apiKeyUrl: 'https://api.search.brave.com/app/keys',
     requiredConfig: [{ key: 'apiKey', label: 'API Key', type: 'password', placeholder: 'BSA...' }],

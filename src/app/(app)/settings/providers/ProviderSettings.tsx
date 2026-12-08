@@ -826,7 +826,7 @@ function BraveEditModal({
             <div>
               <p className="text-sm font-medium">Search API key</p>
               <p className="text-muted-foreground text-xs">
-                Used for web discovery when SearchOS is unavailable.
+                Used for web discovery and query suggestions.
               </p>
             </div>
             <Badge variant={hasApiKey ? 'success' : 'secondary'} className="gap-1 text-xs">

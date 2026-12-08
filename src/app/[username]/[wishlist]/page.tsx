@@ -172,17 +172,13 @@ export default async function PublicWishlistPage({ params, searchParams }: PageP
               ) : (
                 <span className="text-muted-foreground text-xs">No price listed</span>
               )}
-              {item.url && (
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="text-accent inline-flex items-center gap-1 text-xs font-medium hover:underline"
-                >
-                  View product
-                  <ArrowUpRight className="h-3 w-3" aria-hidden />
-                </a>
-              )}
+              <Link
+                href={itemPath}
+                className="text-accent inline-flex items-center gap-1 text-xs font-medium hover:underline"
+              >
+                Product Page
+                <ArrowUpRight className="h-3 w-3" aria-hidden />
+              </Link>
             </div>
           </div>
         </article>

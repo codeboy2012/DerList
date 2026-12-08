@@ -1,8 +1,8 @@
 /**
  * Product lookup types shared by the server routes and the client tab.
  *
- * SearchOS discovers candidate product pages; SerpAPI supplies the catalogue
- * data (gallery, sellers, and price history) for the selected product.
+ * SerpAPI supplies the catalogue matches and product data (gallery, sellers,
+ * and price history) for the selected product.
  */
 
 export interface ExistingImportItem {
@@ -44,7 +44,6 @@ export interface LookupResponse {
   total?: number;
   tookMs?: number | null;
   serpapiConfigured?: boolean;
-  searchosConfigured?: boolean;
   warning?: string;
   error?: string;
   code?:
@@ -113,4 +112,57 @@ export interface ProductDetailResponse {
   detail?: ProductDetail;
   error?: string;
   code?: 'serpapi_required' | 'invalid_request';
+}
+
+export interface ProductEnrichmentSeller {
+  id: string;
+  name: string;
+  logo: string;
+  price: string;
+  shipping: string;
+  tax: string;
+  coupon: string;
+  promoCode: string;
+  url: string;
+  availability: string;
+  notes: string;
+  lastChecked: string;
+  isPreferred: boolean;
+  isVerified: boolean;
+}
+
+export interface ProductEnrichmentSpec {
+  id: string;
+  key: string;
+  value: string;
+  unit: string;
+}
+
+/** A reviewable draft returned by the full product editor's Fetch All Info action. */
+export interface ProductEnrichment {
+  title: string;
+  description: string | null;
+  brand: string | null;
+  url: string | null;
+  image: string | null;
+  retailer: string | null;
+  currentPrice: string | null;
+  originalPrice: string | null;
+  currency: string;
+  images: string[];
+  sellers: ProductEnrichmentSeller[];
+  specs: ProductEnrichmentSpec[];
+  priceHistory: ProductPricePoint[];
+  rating: number | null;
+  reviewCount: number | null;
+  priceRange: string | null;
+  serpapiProductId: string | null;
+  serpapiPageToken: string | null;
+}
+
+export interface ProductEnrichmentResponse {
+  success: boolean;
+  enrichment?: ProductEnrichment;
+  error?: string;
+  code?: 'serpapi_required' | 'no_results';
 }

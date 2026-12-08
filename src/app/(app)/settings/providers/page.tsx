@@ -2,7 +2,7 @@
  * Product Lookup Providers
  *
  * SerpAPI supplies product data, every seller and price history. Brave is an
- * optional web-search fallback when SearchOS is unavailable.
+ * optional web-search fallback for discovery and suggestions.
  */
 
 import { redirect } from 'next/navigation';
@@ -93,8 +93,8 @@ export default async function ProvidersPage() {
       <div>
         <h1 className="text-2xl font-semibold">Product Lookup Providers</h1>
         <p className="text-muted-foreground mt-1">
-          Connect SerpAPI to pull product data, images, every seller and price history. SearchOS is
-          configured by the instance operator through <code>SEARCHOS_URL</code>.
+          Connect SerpAPI to pull product data, images, every seller and price history. Brave Search
+          is an optional web-search fallback for discovery and suggestions.
         </p>
       </div>
 

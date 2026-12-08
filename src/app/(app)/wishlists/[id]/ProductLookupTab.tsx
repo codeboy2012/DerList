@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Product Lookup — SearchOS discovery plus SerpAPI catalogue data.
+ * Product Lookup — SerpAPI Google Shopping and product detail data.
  *
- * SerpAPI's Google Shopping search resolves the catalogue match first, and the
- * selected product is expanded with its gallery, every seller and Google's
- * price history when available. SearchOS web discovery is only a fallback when
- * Google Shopping returns no products. The normal ProductEditor review is still
- * the only way an item is saved.
+ * Google Shopping resolves the catalogue match first, and the selected product
+ * is expanded with its gallery, every seller and Google's price history when
+ * available. Brave web discovery is only a fallback when Google Shopping
+ * returns no products. The normal ProductEditor review is still the only way an
+ * item is saved.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -112,7 +112,6 @@ export function ProductLookupTab({
   const [providers, setProviders] = useState<string[]>([]);
   const [tookMs, setTookMs] = useState<number | null>(null);
   const [serpapiConfigured, setSerpapiConfigured] = useState(true);
-  const [searchosConfigured, setSearchosConfigured] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
@@ -138,7 +137,7 @@ export function ProductLookupTab({
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`/api/searchos/suggest?q=${encodeURIComponent(trimmed)}`, {
+        const response = await fetch(`/api/search/suggest?q=${encodeURIComponent(trimmed)}`, {
           signal: controller.signal,
         });
         const data = (await response.json().catch(() => null)) as {
@@ -191,7 +190,6 @@ export function ProductLookupTab({
       setProviders(data.providers ?? []);
       setTookMs(data.tookMs ?? null);
       setSerpapiConfigured(data.serpapiConfigured ?? false);
-      setSearchosConfigured(data.searchosConfigured ?? false);
 
       if (!data.success) {
         setError(data.error || 'Product lookup failed. Try again.');
@@ -292,6 +290,7 @@ export function ProductLookupTab({
     const metadata: Record<string, unknown> = {
       provider: 'SerpAPI',
       serpapiProductId: full?.productId ?? product.productId,
+      serpapiPageToken: full?.pageToken ?? product.pageToken,
       images: full?.images?.length ? full.images : product.images,
       primaryImageIndex: 0,
       sellers: sellers.map((seller, index) => ({
@@ -463,8 +462,8 @@ export function ProductLookupTab({
           </Button>
         </div>
         <p className="text-muted-foreground text-xs">
-          SearchOS finds the product, then SerpAPI pulls its details, images, every seller and price
-          history.
+          SerpAPI searches Google Shopping, then pulls the product&apos;s details, images, every
+          seller and price history.
         </p>
       </form>
 
@@ -477,8 +476,8 @@ export function ProductLookupTab({
                 Connect SerpAPI to pull product data
               </p>
               <p className="text-muted-foreground mt-1 text-xs">
-                SearchOS can still find product pages, but SerpAPI supplies images, all sellers and
-                price history.
+                SerpAPI is required to search Google Shopping and pull images, all sellers and price
+                history.
               </p>
               <Button asChild variant="secondary" size="sm" className="mt-2">
                 <Link href="/settings/providers">Open provider settings</Link>
@@ -516,16 +515,9 @@ export function ProductLookupTab({
             </p>
             {providers.slice(0, 4).map((provider) => (
               <Badge key={provider} variant="secondary">
-                {provider === 'searchos'
-                  ? 'SearchOS'
-                  : provider === 'serpapi'
-                    ? 'SerpAPI'
-                    : provider === 'brave'
-                      ? 'Brave'
-                      : provider}
+                {provider === 'serpapi' ? 'SerpAPI' : provider === 'brave' ? 'Brave' : provider}
               </Badge>
             ))}
-            {searchosConfigured && <Badge variant="success">SearchOS live</Badge>}
           </div>
 
           <div className="max-h-[30rem] space-y-2 overflow-y-auto pr-1">
@@ -601,7 +593,8 @@ export function ProductLookupTab({
       {webResults.length > 0 && products.length === 0 && (
         <details className="border-border rounded-lg border" open>
           <summary className="text-foreground cursor-pointer px-3 py-2.5 text-sm font-medium">
-            Web results from {searchosConfigured ? 'SearchOS' : 'web search'} ({webResults.length})
+            {providers.includes('brave') ? 'Brave web results' : 'Web results'} ({webResults.length}
+            )
           </summary>
           <div className="border-border divide-border divide-y border-t">
             {webResults.map((result) => {

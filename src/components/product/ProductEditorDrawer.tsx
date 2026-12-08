@@ -19,12 +19,17 @@ import {
   Loader2,
   MoreHorizontal,
   Plus,
+  RefreshCw,
   Save,
   Trash2,
   X,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
-import type { ProductPricePoint } from '@/lib/products/lookup-types';
+import type {
+  ProductEnrichment,
+  ProductEnrichmentResponse,
+  ProductPricePoint,
+} from '@/lib/products/lookup-types';
 import { readSpecEntries } from '@/lib/products/specs';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -111,6 +116,12 @@ export interface ProductEditorData {
   lastSynced: string;
   provider: string;
   extractionConfidence: string;
+  currency: string;
+  rating: number | null;
+  reviewCount: number | null;
+  priceRange: string;
+  serpapiProductId: string;
+  serpapiPageToken: string;
 }
 
 export interface ProductEditorDrawerProps {
@@ -211,6 +222,12 @@ function buildInitialData(item: ProductEditorDrawerProps['item']): ProductEditor
     lastSynced: '',
     provider: '',
     extractionConfidence: '',
+    currency: item.currency || 'USD',
+    rating: null,
+    reviewCount: null,
+    priceRange: '',
+    serpapiProductId: '',
+    serpapiPageToken: '',
   };
 }
 
@@ -286,6 +303,52 @@ function mergeMetadata(base: ProductEditorData, meta: Record<string, unknown>): 
     lastSynced: (meta.lastSynced as string) || base.lastSynced,
     provider: (meta.provider as string) || base.provider,
     extractionConfidence: (meta.extractionConfidence as string) || base.extractionConfidence,
+    currency: typeof meta.currency === 'string' && meta.currency ? meta.currency : base.currency,
+    rating: typeof meta.rating === 'number' ? meta.rating : base.rating,
+    reviewCount: typeof meta.reviewCount === 'number' ? meta.reviewCount : base.reviewCount,
+    priceRange: (meta.priceRange as string) || base.priceRange,
+    serpapiProductId: (meta.serpapiProductId as string) || base.serpapiProductId,
+    serpapiPageToken: (meta.serpapiPageToken as string) || base.serpapiPageToken,
+  };
+}
+
+/** Merge a fetched SerpAPI draft without touching personal wishlist fields. */
+function applyEnrichment(
+  base: ProductEditorData,
+  enrichment: ProductEnrichment
+): ProductEditorData {
+  const previousPrimary = base.images[base.primaryImageIndex] ?? base.images[0] ?? null;
+  const keepUploadedPrimary = Boolean(previousPrimary?.startsWith('/uploads/'));
+  const fetchedImages = enrichment.images.filter(Boolean);
+  const images = keepUploadedPrimary
+    ? [previousPrimary!, ...fetchedImages.filter((image) => image !== previousPrimary)]
+    : fetchedImages.length > 0
+      ? fetchedImages
+      : base.images;
+  const fetchedTitle = enrichment.title.trim();
+
+  return {
+    ...base,
+    title: fetchedTitle && fetchedTitle !== 'Product details' ? fetchedTitle : base.title,
+    description: enrichment.description ?? base.description,
+    brand: enrichment.brand ?? base.brand,
+    url: enrichment.url ?? base.url,
+    currency: enrichment.currency || base.currency,
+    currentPrice: enrichment.currentPrice ?? base.currentPrice,
+    originalPrice: enrichment.originalPrice ?? base.originalPrice,
+    images,
+    primaryImageIndex: 0,
+    sellers: enrichment.sellers.length > 0 ? enrichment.sellers : base.sellers,
+    specs: enrichment.specs.length > 0 ? enrichment.specs : base.specs,
+    priceHistory: enrichment.priceHistory.length > 0 ? enrichment.priceHistory : base.priceHistory,
+    rating: enrichment.rating ?? base.rating,
+    reviewCount: enrichment.reviewCount ?? base.reviewCount,
+    priceRange: enrichment.priceRange ?? base.priceRange,
+    serpapiProductId: enrichment.serpapiProductId ?? base.serpapiProductId,
+    serpapiPageToken: enrichment.serpapiPageToken ?? base.serpapiPageToken,
+    provider: 'SerpAPI',
+    importedFrom: base.importedFrom || 'SerpAPI',
+    lastSynced: new Date().toISOString(),
   };
 }
 
@@ -305,6 +368,7 @@ export function ProductEditorDrawer({
   const [data, setData] = useState<ProductEditorData>(() => buildInitialData(item));
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const [isLoading, setIsLoading] = useState(false);
+  const [isEnriching, setIsEnriching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -392,6 +456,47 @@ export function ProductEditorDrawer({
     return window.confirm('You have unsaved changes. Discard them?');
   }, [isDirty]);
 
+  // ─── Fetch all product details from SerpAPI ───
+  const handleFetchAllInfo = useCallback(async () => {
+    if (isEnriching) return;
+    if (
+      isDirty &&
+      !window.confirm('Fetching new details will replace unsaved product changes. Continue?')
+    ) {
+      return;
+    }
+
+    setIsEnriching(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/wishlists/items/${item.id}/enrich`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(90_000),
+      });
+      const result = (await res.json().catch(() => null)) as ProductEnrichmentResponse | null;
+
+      if (!res.ok || !result?.success || !result.enrichment) {
+        setError(result?.error || 'Could not fetch product details. Try again shortly.');
+        return;
+      }
+
+      setData((current) => applyEnrichment(current, result.enrichment!));
+      setSaveStatus('unsaved');
+      setSections((current) => ({
+        ...current,
+        sellers: true,
+        images: true,
+        specs: true,
+        priceHistory: true,
+      }));
+      toast.success('Product details fetched. Review the changes, then save.');
+    } catch {
+      setError('Could not reach SerpAPI. Check your connection and try again.');
+    } finally {
+      setIsEnriching(false);
+    }
+  }, [isDirty, isEnriching, item.id, toast]);
+
   // ─── Save (persists everything) ───
   const handleSave = useCallback(
     async (closeAfter = false) => {
@@ -438,6 +543,12 @@ export function ProductEditorDrawer({
         lastSynced: data.lastSynced,
         provider: data.provider,
         extractionConfidence: data.extractionConfidence,
+        currency: data.currency,
+        rating: data.rating,
+        reviewCount: data.reviewCount,
+        priceRange: data.priceRange,
+        serpapiProductId: data.serpapiProductId,
+        serpapiPageToken: data.serpapiPageToken,
       };
 
       // Determine retailer from preferred seller
@@ -458,7 +569,7 @@ export function ProductEditorDrawer({
         currentPrice: data.currentPrice || undefined,
         originalPrice: data.originalPrice || undefined,
         dealInfo: data.dealAmount || undefined,
-        currency: 'USD',
+        currency: data.currency || 'USD',
         priority: data.priority,
         quantity: parseInt(data.quantity) || 1,
         purchased: data.purchaseStatus === 'PURCHASED',
@@ -575,6 +686,8 @@ export function ProductEditorDrawer({
       footer={
         <DrawerFooter
           saveStatus={saveStatus}
+          isEnriching={isEnriching}
+          onFetchAll={() => void handleFetchAllInfo()}
           onSave={() => startSave(false)}
           onSaveClose={() => startSave(true)}
           onCancel={() => {
@@ -1944,27 +2057,48 @@ function FieldLabel({ label, required }: { label: string; required?: boolean }) 
 
 function DrawerFooter({
   saveStatus,
+  isEnriching,
+  onFetchAll,
   onSave,
   onSaveClose,
   onCancel,
   onDelete,
 }: {
   saveStatus: SaveStatus;
+  isEnriching: boolean;
+  onFetchAll: () => void;
   onSave: () => void;
   onSaveClose: () => void;
   onCancel: () => void;
   onDelete: () => void;
 }) {
   const isSaving = saveStatus === 'saving';
+  const busy = isSaving || isEnriching;
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="danger" size="sm" onClick={onDelete} className="gap-1.5">
           <Trash2 className="h-3.5 w-3.5" /> Delete
         </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={onFetchAll}
+          disabled={busy}
+          className="gap-1.5"
+          title="Fetch gallery, description, sellers, specifications and price history from SerpAPI"
+        >
+          {isEnriching ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <RefreshCw className="h-3.5 w-3.5" />
+          )}
+          {isEnriching ? 'Fetching…' : 'Fetch All Info'}
+        </Button>
       </div>
       <div className="flex items-center gap-2">
-        <Button type="button" variant="ghost" size="md" onClick={onCancel}>
+        <Button type="button" variant="ghost" size="md" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
         <Button
@@ -1972,7 +2106,7 @@ function DrawerFooter({
           variant="secondary"
           size="md"
           onClick={onSave}
-          disabled={isSaving}
+          disabled={busy}
           className="gap-2"
         >
           {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -1983,7 +2117,7 @@ function DrawerFooter({
           variant="primary"
           size="md"
           onClick={onSaveClose}
-          disabled={isSaving}
+          disabled={busy}
           className="gap-2"
         >
           {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

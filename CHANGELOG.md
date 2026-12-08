@@ -21,10 +21,6 @@ and this project follows [Semantic Versioning](https://semver.org/).
   owning public wishlist, so there is no global product page.
 - Account invitations with a read-only shared wishlist view, pending-invite management, and
   owner revocation.
-- Add Products → SearchOS: live web search and suggestions through a self-hosted
-  SearchOS gateway, with read-only results and the normal ProductEditor review before
-  saving. Configured with `SEARCHOS_URL` and `SEARCHOS_API_KEY`; the key stays
-  server-side and the rest of the import methods keep working when SearchOS is unset.
 - Settings → Collections: browser-scoped defaults for collection sort, purchase filter, and
   list/category view. Explicit controls on a collection override the defaults.
 - Settings → Product images: optional automatic background removal through a self-hosted rembg
@@ -34,14 +30,21 @@ and this project follows [Semantic Versioning](https://semver.org/).
   volume, and DerList requests the permissively licensed `u2net` model by default
   (`IMAGE_REMOVAL_MODEL`) instead of rembg's non-commercial default.
 - Migration `20261130120000_add_image_preferences`.
+- Full product editor: **Fetch All Info** re-resolves a saved product through SerpAPI and fills
+  its gallery, description, sellers, specifications, price history and original price, including
+  products saved before the richer lookup existed.
 - Focused image-preference tests covering defaults, primary-image-only mode, model selection,
   the rembg request, and the missing-service fallback.
 
 ### Changed
 
-- Product lookup now uses SearchOS for discovery and SerpAPI for product data, gallery images,
-  every seller, and Google price history when available. Add Products contains only Product
-  Lookup, Product URL, and Manual import.
+- Product lookup now uses SerpAPI for Google Shopping matches, gallery images, every seller, and
+  Google price history when available. Brave remains an optional web-search fallback for
+  discovery and suggestions. Add Products contains only Product Lookup, Product URL, and Manual
+  import.
+- Product rows now link to the product's DerList page with **Product Page**; public wishlist
+  cards link to the public DerList product page.
+- Removed the SearchOS integration and its `SEARCHOS_URL` and `SEARCHOS_API_KEY` configuration.
 - Removed the AI assistant, autofill, organizer, research, enrichment, identification, and AI
   provider integrations from the app, routes, settings, and provider UI.
 - Background removal is on by default for every existing and new account. It remains available

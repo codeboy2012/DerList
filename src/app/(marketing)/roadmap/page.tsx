@@ -51,7 +51,7 @@ const phases = [
       'Public registration and username-or-email sign-in',
       'Private collections (CRUD, archive, categories, bulk actions)',
       'Smart product import (JSON-LD, OpenGraph, meta)',
-      'Product lookup with SearchOS and SerpAPI',
+      'Product lookup with SerpAPI',
       'Price history data model (worker available)',
       'Background job queue and scheduler',
       'Admin panel and audit logging',

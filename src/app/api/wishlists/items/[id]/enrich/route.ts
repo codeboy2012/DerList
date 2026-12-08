@@ -1,0 +1,179 @@
+import { NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
+import {
+  buildProductEnrichment,
+  pickBestProduct,
+  type EnrichmentTarget,
+} from '@/lib/products/enrichment';
+import type { ProductDetail, ProductEnrichmentResponse } from '@/lib/products/lookup-types';
+import { getProviderManager } from '@/lib/providers';
+import type { SerpApiProvider } from '@/lib/providers/serpapi';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+
+/**
+ * POST /api/wishlists/items/[id]/enrich
+ *
+ * Fetch the rich SerpAPI product data for a saved item. Products created before
+ * Product Lookup stored a SerpAPI product id are resolved by title first. The
+ * response is a draft only: the editor merges it into its form so the user can
+ * review the changes before saving.
+ */
+export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const item = await prisma.wishlistItem.findFirst({
+    where: { id, wishlist: { ownerId: user.id } },
+    select: {
+      id: true,
+      title: true,
+      brand: true,
+      url: true,
+      archived: true,
+      metadata: true,
+      product: { select: { title: true, brand: true, canonicalUrl: true } },
+    },
+  });
+  if (!item) {
+    return NextResponse.json(
+      { success: false, error: 'Product not found.' } satisfies ProductEnrichmentResponse,
+      { status: 404 }
+    );
+  }
+  if (item.archived) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Restore this archived product before fetching its details.',
+      } satisfies ProductEnrichmentResponse,
+      { status: 409 }
+    );
+  }
+
+  const rate = checkRateLimit(`item-enrich:${user.id}`, 10, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Too many product detail requests. Try again shortly.',
+      } satisfies ProductEnrichmentResponse,
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+    );
+  }
+
+  let serpapi: SerpApiProvider | undefined;
+  try {
+    const providers = await getProviderManager().getSearchProviders(user.id);
+    serpapi = providers.find((provider) => provider.id === 'serpapi') as
+      SerpApiProvider | undefined;
+  } catch {
+    serpapi = undefined;
+  }
+
+  if (!serpapi) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'serpapi_required',
+        error: 'Connect SerpAPI in Settings → Providers to fetch product details.',
+      } satisfies ProductEnrichmentResponse,
+      { status: 503 }
+    );
+  }
+
+  const metadata = parseMetadataRecord(item.metadata);
+  let productId = storedString(metadata.serpapiProductId, 512);
+  let pageToken = storedString(metadata.serpapiPageToken, 4096);
+  let detail: ProductDetail | null = null;
+
+  if (productId || pageToken) {
+    try {
+      detail = await serpapi.getProductDetail({ productId, pageToken });
+    } catch (error) {
+      console.warn(
+        '[products/enrich] Stored SerpAPI product could not be refreshed:',
+        error instanceof Error ? error.message : 'unknown error'
+      );
+    }
+  }
+
+  if (!detail) {
+    const target: EnrichmentTarget = {
+      title: item.title,
+      brand: item.brand ?? item.product?.brand ?? null,
+      url: item.url ?? item.product?.canonicalUrl ?? null,
+    };
+    const query = searchQuery(target.title, target.brand);
+
+    try {
+      const candidates = await serpapi.searchProducts(query, { maxResults: 10 });
+      const match = pickBestProduct(candidates, target);
+      if (!match || (!match.productId && !match.pageToken)) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: 'no_results',
+            error: 'No matching Google Shopping product was found. Check the product name and URL.',
+          } satisfies ProductEnrichmentResponse,
+          { status: 422 }
+        );
+      }
+
+      productId = match.productId ?? productId;
+      pageToken = match.pageToken ?? pageToken;
+      detail = await serpapi.getProductDetail({ productId, pageToken });
+    } catch (error) {
+      console.warn(
+        '[products/enrich] SerpAPI lookup failed:',
+        error instanceof Error ? error.message : 'unknown error'
+      );
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'SerpAPI could not fetch this product. Try again shortly.',
+        } satisfies ProductEnrichmentResponse,
+        { status: 502 }
+      );
+    }
+  }
+
+  const enrichment = buildProductEnrichment(detail, {
+    productId: detail.productId ?? productId,
+    pageToken: detail.pageToken ?? pageToken,
+  });
+
+  return NextResponse.json({ success: true, enrichment } satisfies ProductEnrichmentResponse, {
+    headers: { 'Cache-Control': 'private, no-store' },
+  });
+}
+
+function parseMetadataRecord(raw: string | null): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function storedString(value: unknown, maxLength: number): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= maxLength ? trimmed : null;
+}
+
+function searchQuery(title: string, brand: string | null): string {
+  const cleanTitle = title.trim();
+  const cleanBrand = brand?.trim();
+  if (!cleanBrand || cleanTitle.toLowerCase().includes(cleanBrand.toLowerCase())) {
+    return cleanTitle;
+  }
+  return `${cleanBrand} ${cleanTitle}`.trim();
+}

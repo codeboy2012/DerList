@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getProviderManager } from '@/lib/providers';
-import { GET } from '@/app/api/searchos/suggest/route';
+import { GET } from '@/app/api/search/suggest/route';
 
 vi.mock('@/lib/auth', () => ({
   getCurrentUser: async () => ({ id: 'user-1' }),
@@ -15,22 +15,15 @@ vi.mock('@/lib/providers', () => ({
 }));
 
 function request(query: string) {
-  return new Request(`http://derlist.test/api/searchos/suggest?q=${encodeURIComponent(query)}`);
+  return new Request(`http://derlist.test/api/search/suggest?q=${encodeURIComponent(query)}`);
 }
 
-describe('GET /api/searchos/suggest', () => {
+describe('GET /api/search/suggest', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.SEARCHOS_URL;
-    delete process.env.SEARCHOS_API_KEY;
   });
 
-  afterEach(() => {
-    delete process.env.SEARCHOS_URL;
-    delete process.env.SEARCHOS_API_KEY;
-  });
-
-  it('falls back to Brave suggestions without SearchOS', async () => {
+  it('returns Brave suggestions when Brave is configured with SerpAPI', async () => {
     const suggestions = vi
       .fn()
       .mockResolvedValue([
@@ -39,7 +32,9 @@ describe('GET /api/searchos/suggest', () => {
         { query: '  keychron q1 pro  ' },
       ]);
     vi.mocked(getProviderManager).mockReturnValue({
-      getSearchProvider: vi.fn().mockResolvedValue({ id: 'brave', suggestions }),
+      getSearchProviders: vi
+        .fn()
+        .mockResolvedValue([{ id: 'serpapi' }, { id: 'brave', suggestions }]),
     } as never);
 
     const response = await GET(request('keychron'));
@@ -53,9 +48,9 @@ describe('GET /api/searchos/suggest', () => {
     });
   });
 
-  it('returns an empty list when no fallback provider is configured', async () => {
+  it('returns an empty list when no Brave provider is configured', async () => {
     vi.mocked(getProviderManager).mockReturnValue({
-      getSearchProvider: vi.fn().mockResolvedValue(null),
+      getSearchProviders: vi.fn().mockResolvedValue([{ id: 'serpapi' }]),
     } as never);
 
     const response = await GET(request('keychron'));
@@ -67,10 +62,12 @@ describe('GET /api/searchos/suggest', () => {
 
   it('fails silently when the Brave suggestion request errors', async () => {
     vi.mocked(getProviderManager).mockReturnValue({
-      getSearchProvider: vi.fn().mockResolvedValue({
-        id: 'brave',
-        suggestions: vi.fn().mockRejectedValue(new Error('Brave unavailable')),
-      }),
+      getSearchProviders: vi.fn().mockResolvedValue([
+        {
+          id: 'brave',
+          suggestions: vi.fn().mockRejectedValue(new Error('Brave unavailable')),
+        },
+      ]),
     } as never);
 
     const response = await GET(request('keychron'));
