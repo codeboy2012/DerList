@@ -23,8 +23,6 @@ import {
   readCollectionDefaults,
 } from '@/lib/preferences/collection-defaults';
 import { prisma } from '@/lib/prisma';
-import { getProviderManager } from '@/lib/providers';
-import { isSearchOSConfigured } from '@/lib/searchos';
 import { wishlistMetadataTitle } from '@/lib/wishlists/metadata';
 import { sanitizeTopPicks } from '@/lib/wishlists/top-picks';
 import { Badge } from '@/components/ui/Badge';
@@ -32,7 +30,6 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { toggleArchiveAction } from '../actions';
 import { AddItemPanel } from './AddItemPanel';
-import { AIOrganizer } from './AIOrganizer';
 import { CopyToClipboard } from './CopyToClipboard';
 import { CopyWishlistButton } from './CopyWishlistButton';
 import { DeleteWishlistButton } from './DeleteWishlistButton';
@@ -67,7 +64,6 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
   const { id } = await params;
   const sp = await searchParams;
   const showAddForm = sp.add === 'true';
-  const hasWebSearch = isSearchOSConfigured() || (await getProviderManager().hasSearch(user.id));
 
   // Explicit query parameters win; otherwise use the browser-scoped defaults
   // chosen in Settings → Collections. Invalid values fall back safely.
@@ -212,7 +208,6 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
             {formatDate(wishlist.updatedAt)}
           </span>
           <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
-            <AIOrganizer wishlistId={id} itemCount={serializedItems.length} />
             <TopPicksManager
               wishlistId={id}
               items={allUnpurchased.map((i) => ({
@@ -427,12 +422,10 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
         <AddItemPanel
           wishlistId={id}
           wishlistTitle={wishlist.title}
-          categories={wishlist.categories.map((category) => category.name)}
           existingItems={serializedItems.map((item) => ({
             title: item.title,
             url: item.url,
           }))}
-          searchOSConfigured={hasWebSearch}
         />
       )}
 

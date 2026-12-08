@@ -2,22 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  LayoutDashboard,
-  LogOut,
-  Mail,
-  ScrollText,
-  Settings,
-  ShieldCheck,
-  Users,
-} from 'lucide-react';
+import { LayoutDashboard, LogOut, Mail, ScrollText, ShieldCheck, Users } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { logoutAction } from '../(auth)/actions';
 
 const navItems = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/users', label: 'Users', icon: Users },
-  { href: '/admin/providers', label: 'API Providers', icon: Settings },
   { href: '/admin/waitlist', label: 'Waitlist', icon: Mail },
   { href: '/admin/invitations', label: 'Invitations', icon: ShieldCheck },
   { href: '/admin/audit', label: 'Audit Log', icon: ScrollText },
@@ -47,7 +38,7 @@ export function AdminNav() {
                   'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                   'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
                   isActive
-                    ? 'bg-accent/10 text-accent'
+                    ? 'bg-accent/10 text-accent-text'
                     : 'text-muted-foreground hover:bg-surface hover:text-foreground'
                 )}
                 aria-current={isActive ? 'page' : undefined}

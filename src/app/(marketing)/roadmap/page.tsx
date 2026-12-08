@@ -51,7 +51,7 @@ const phases = [
       'Public registration and username-or-email sign-in',
       'Private collections (CRUD, archive, categories, bulk actions)',
       'Smart product import (JSON-LD, OpenGraph, meta)',
-      'AI assistant and provider routing',
+      'Product lookup with SearchOS and SerpAPI',
       'Price history data model (worker available)',
       'Background job queue and scheduler',
       'Admin panel and audit logging',
@@ -67,7 +67,7 @@ const phases = [
     iconColor: 'text-accent',
     items: [
       'Next tagged release and migration notes',
-      'Import reliability, duplicate detection, and re-identification',
+      'Import reliability and duplicate detection',
       'Accessibility and mobile polish',
       'Background-removal deployment guidance',
       'More end-to-end coverage for public lists',

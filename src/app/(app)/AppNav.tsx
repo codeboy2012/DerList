@@ -7,7 +7,6 @@ import { cn } from '@/utils/cn';
 import { Avatar } from '@/components/ui/Avatar';
 import { Logo } from '@/components/ui/Logo';
 import { APP_TABS } from '@/components/layout/BottomTabBar';
-import { AiLogsDropdown } from '@/components/ai/AiLogsDropdown';
 import { logoutAction } from '../(auth)/actions';
 
 interface AppNavProps {
@@ -48,7 +47,7 @@ export function AppNav({ user }: AppNavProps) {
                   className={cn(
                     'focus-visible:ring-accent/40 inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2',
                     active
-                      ? 'bg-accent/10 text-accent ring-accent/20 ring-1'
+                      ? 'bg-accent/10 text-accent-text ring-accent/20 ring-1'
                       : 'text-muted-foreground hover:bg-surface hover:text-foreground'
                   )}
                 >
@@ -63,8 +62,6 @@ export function AppNav({ user }: AppNavProps) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          <AiLogsDropdown />
-
           {isAdmin && (
             <Link
               href="/admin"

@@ -20,6 +20,7 @@ export function OAuthButtons({ githubEnabled, googleEnabled, mode = 'login' }: O
   return (
     <div className="flex flex-col gap-3">
       {githubEnabled && (
+        // eslint-disable-next-line @next/next/no-html-link-for-pages -- OAuth initiation is a Route Handler, not a page; Link would prefetch it and create state early.
         <a
           href="/auth/github"
           className="border-border bg-card text-foreground hover:bg-surface focus-visible:ring-ring focus-visible:ring-offset-background inline-flex h-11 w-full items-center justify-center gap-3 rounded-lg border text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
@@ -29,6 +30,7 @@ export function OAuthButtons({ githubEnabled, googleEnabled, mode = 'login' }: O
         </a>
       )}
       {googleEnabled && (
+        // eslint-disable-next-line @next/next/no-html-link-for-pages -- OAuth initiation is a Route Handler, not a page; Link would prefetch it and create state early.
         <a
           href="/auth/google"
           className="border-border bg-card text-foreground hover:bg-surface focus-visible:ring-ring focus-visible:ring-offset-background inline-flex h-11 w-full items-center justify-center gap-3 rounded-lg border text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"

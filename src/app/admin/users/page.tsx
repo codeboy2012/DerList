@@ -1,16 +1,14 @@
 import type { Metadata } from 'next';
-
 import Link from 'next/link';
-
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Plus, Search, Users } from 'lucide-react';
 import { requireAdmin } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
+import { firstSearchParam, type SearchParam } from '@/lib/search-params';
 import { siteConfig } from '@/lib/site-config';
-import { Plus, Search, Users } from 'lucide-react';
-
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { UserActions } from './UserActions';
 
 export const metadata: Metadata = {
@@ -20,16 +18,21 @@ export const metadata: Metadata = {
 const PAGE_SIZE = 20;
 
 interface PageProps {
-  searchParams: Promise<{ q?: string; page?: string; action?: string; sort?: string }>;
+  searchParams: Promise<{
+    q?: SearchParam;
+    page?: SearchParam;
+    action?: SearchParam;
+    sort?: SearchParam;
+  }>;
 }
 
 export default async function AdminUsersPage({ searchParams }: PageProps) {
   const actor = await requireAdmin();
   const params = await searchParams;
-  const query = params.q?.trim() ?? '';
-  const page = Math.max(1, parseInt(params.page ?? '1', 10));
-  const showCreate = params.action === 'create';
-  const sort = params.sort ?? 'newest';
+  const query = (firstSearchParam(params.q) ?? '').trim();
+  const page = Math.max(1, parseInt(firstSearchParam(params.page) ?? '1', 10));
+  const showCreate = firstSearchParam(params.action) === 'create';
+  const sort = firstSearchParam(params.sort) ?? 'newest';
 
   const where = query
     ? {
@@ -78,10 +81,10 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <Users className="h-5 w-5 text-accent" aria-hidden />
+          <Users className="text-accent h-5 w-5" aria-hidden />
           <div>
-            <h1 className="text-xl font-semibold text-foreground">Users</h1>
-            <p className="text-xs text-muted-foreground">{total} total</p>
+            <h1 className="text-foreground text-xl font-semibold">Users</h1>
+            <p className="text-muted-foreground text-xs">{total} total</p>
           </div>
         </div>
         <Button asChild size="sm">
@@ -100,13 +103,16 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
         <form action="/admin/users" method="get" className="flex flex-1 gap-2">
           {sort !== 'newest' && <input type="hidden" name="sort" value={sort} />}
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Search
+              className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+              aria-hidden
+            />
             <input
               name="q"
               type="search"
               defaultValue={query}
               placeholder="Search users by name, email, or username..."
-              className="flex h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="border-border bg-surface text-foreground placeholder:text-muted focus-visible:ring-ring focus-visible:ring-offset-background flex h-10 w-full rounded-lg border py-2 pr-3 pl-9 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               aria-label="Search users"
             />
           </div>
@@ -117,12 +123,32 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
 
         {/* Sort */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">Sort:</span>
-          <div className="flex gap-1 rounded-lg border border-border bg-surface p-1">
-            <SortLink href={`/admin/users?sort=newest`} label="Newest" active={sort === 'newest'} query={query} />
-            <SortLink href={`/admin/users?sort=oldest`} label="Oldest" active={sort === 'oldest'} query={query} />
-            <SortLink href={`/admin/users?sort=username`} label="Username" active={sort === 'username'} query={query} />
-            <SortLink href={`/admin/users?sort=role`} label="Role" active={sort === 'role'} query={query} />
+          <span className="text-muted-foreground text-xs">Sort:</span>
+          <div className="border-border bg-surface flex gap-1 rounded-lg border p-1">
+            <SortLink
+              href={`/admin/users?sort=newest`}
+              label="Newest"
+              active={sort === 'newest'}
+              query={query}
+            />
+            <SortLink
+              href={`/admin/users?sort=oldest`}
+              label="Oldest"
+              active={sort === 'oldest'}
+              query={query}
+            />
+            <SortLink
+              href={`/admin/users?sort=username`}
+              label="Username"
+              active={sort === 'username'}
+              query={query}
+            />
+            <SortLink
+              href={`/admin/users?sort=role`}
+              label="Role"
+              active={sort === 'role'}
+              query={query}
+            />
           </div>
         </div>
       </div>
@@ -133,19 +159,27 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border text-left">
-                  <th className="px-4 py-3 font-medium text-muted-foreground">User</th>
-                  <th className="hidden px-4 py-3 font-medium text-muted-foreground md:table-cell">Role</th>
-                  <th className="hidden px-4 py-3 font-medium text-muted-foreground lg:table-cell">Joined</th>
-                  <th className="hidden px-4 py-3 font-medium text-muted-foreground lg:table-cell">Last Login</th>
-                  <th className="px-4 py-3 font-medium text-muted-foreground">Status</th>
-                  <th className="px-4 py-3 text-right font-medium text-muted-foreground">Actions</th>
+                <tr className="border-border border-b text-left">
+                  <th className="text-muted-foreground px-4 py-3 font-medium">User</th>
+                  <th className="text-muted-foreground hidden px-4 py-3 font-medium md:table-cell">
+                    Role
+                  </th>
+                  <th className="text-muted-foreground hidden px-4 py-3 font-medium lg:table-cell">
+                    Joined
+                  </th>
+                  <th className="text-muted-foreground hidden px-4 py-3 font-medium lg:table-cell">
+                    Last Login
+                  </th>
+                  <th className="text-muted-foreground px-4 py-3 font-medium">Status</th>
+                  <th className="text-muted-foreground px-4 py-3 text-right font-medium">
+                    Actions
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-border divide-y">
                 {users.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                    <td colSpan={6} className="text-muted-foreground px-4 py-8 text-center">
                       {query ? 'No users match your search.' : 'No users yet.'}
                     </td>
                   </tr>
@@ -154,17 +188,17 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
                     <tr key={user.id} className="hover:bg-surface/50 transition-colors">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-medium text-accent">
+                          <span className="bg-accent/10 text-accent flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-medium">
                             {user.displayName.charAt(0).toUpperCase()}
                           </span>
                           <div className="flex flex-col overflow-hidden">
-                            <span className="truncate font-medium text-foreground">
+                            <span className="text-foreground truncate font-medium">
                               {user.displayName}
                             </span>
-                            <span className="truncate text-xs text-muted-foreground">
+                            <span className="text-muted-foreground truncate text-xs">
                               {user.email}
                             </span>
-                            <span className="truncate text-xs text-muted-foreground md:hidden">
+                            <span className="text-muted-foreground truncate text-xs md:hidden">
                               @{user.username}
                             </span>
                           </div>
@@ -174,12 +208,12 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
                         <RoleBadge role={user.role} />
                       </td>
                       <td className="hidden px-4 py-3 lg:table-cell">
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-muted-foreground text-xs">
                           {formatDate(user.createdAt)}
                         </span>
                       </td>
                       <td className="hidden px-4 py-3 lg:table-cell">
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-muted-foreground text-xs">
                           {user.lastLoginAt ? formatDate(user.lastLoginAt) : 'Never'}
                         </span>
                       </td>
@@ -205,7 +239,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Page {page} of {totalPages}
           </p>
           <div className="flex gap-2">
@@ -276,9 +310,7 @@ function SortLink({
     <Link
       href={url}
       className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-        active
-          ? 'bg-card text-foreground shadow-sm'
-          : 'text-muted-foreground hover:text-foreground'
+        active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
       }`}
     >
       {label}

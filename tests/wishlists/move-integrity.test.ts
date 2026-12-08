@@ -40,7 +40,6 @@ describe.skipIf(!hasDatabase)('collection move and category integrity', () => {
   let itemActions: typeof import('@/app/(app)/wishlists/[id]/item-actions');
   let bulkActions: typeof import('@/app/(app)/wishlists/[id]/bulk-actions');
   let itemRoute: typeof import('@/app/api/wishlists/items/[id]/route');
-  let organizeRoute: typeof import('@/app/api/wishlists/organize/route');
 
   let userA: { id: string };
   let userB: { id: string };
@@ -56,7 +55,6 @@ describe.skipIf(!hasDatabase)('collection move and category integrity', () => {
     itemActions = await import('@/app/(app)/wishlists/[id]/item-actions');
     bulkActions = await import('@/app/(app)/wishlists/[id]/bulk-actions');
     itemRoute = await import('@/app/api/wishlists/items/[id]/route');
-    organizeRoute = await import('@/app/api/wishlists/organize/route');
 
     userA = await prisma.user.create({
       data: {
@@ -296,28 +294,6 @@ describe.skipIf(!hasDatabase)('collection move and category integrity', () => {
     expect(stored.wishlistCategoryId).toBeNull();
   });
 
-  it('keeps the category relation in sync through the assistant', async () => {
-    const item = await createItem({ category: null });
-    const assistantTools = await import('@/lib/services/assistant-tools');
-
-    const result = await assistantTools.executeTool(
-      userA.id,
-      {
-        tool: 'update_wishlist_item',
-        args: { itemId: item.id, changes: { category: 'Assistant category' } },
-      },
-      { 'wishlist.update': true, 'wishlist.remove': false, 'wishlist.clear': false }
-    );
-
-    expect(result.success).toBe(true);
-    const category = await prisma.wishlistCategory.findFirstOrThrow({
-      where: { wishlistId: source.id, name: 'Assistant category' },
-    });
-    const stored = await prisma.wishlistItem.findUniqueOrThrow({ where: { id: item.id } });
-    expect(stored.category).toBe('Assistant category');
-    expect(stored.wishlistCategoryId).toBe(category.id);
-  });
-
   it('keeps the category relation in sync through the product API', async () => {
     const item = await createItem({ category: null });
 
@@ -350,33 +326,6 @@ describe.skipIf(!hasDatabase)('collection move and category integrity', () => {
     stored = await prisma.wishlistItem.findUniqueOrThrow({ where: { id: item.id } });
     expect(stored.category).toBeNull();
     expect(stored.wishlistCategoryId).toBeNull();
-  });
-
-  it('creates and links a category from the AI organizer', async () => {
-    const first = await createItem({ title: 'Organizer one', category: null, position: 0 });
-    await createItem({ title: 'Organizer two', category: null, position: 1 });
-
-    const response = await organizeRoute.POST(
-      new Request('http://localhost/api/wishlists/organize', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          wishlistId: source.id,
-          mode: 'apply',
-          changes: [{ index: 0, action: 'categorize', category: 'Networking' }],
-        }),
-      })
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ success: true, applied: 1 });
-
-    const category = await prisma.wishlistCategory.findFirstOrThrow({
-      where: { wishlistId: source.id, name: 'Networking' },
-    });
-    const stored = await prisma.wishlistItem.findUniqueOrThrow({ where: { id: first.id } });
-    expect(stored.category).toBe('Networking');
-    expect(stored.wishlistCategoryId).toBe(category.id);
   });
 
   it('remaps the category when the product details dialog moves an item', async () => {
@@ -441,52 +390,5 @@ describe.skipIf(!hasDatabase)('collection move and category integrity', () => {
 
     const stored = await prisma.wishlistItem.findUniqueOrThrow({ where: { id: item.id } });
     expect(stored.wishlistId).toBe(source.id);
-  });
-
-  it('clears the parent relation for composite subfolder labels', async () => {
-    const parentCategory = await prisma.wishlistCategory.create({
-      data: { wishlistId: source.id, name: 'Audio' },
-      select: { id: true },
-    });
-    const subfolderItem = await createItem({
-      title: 'Subfolder item',
-      category: 'Audio',
-      wishlistCategoryId: parentCategory.id,
-    });
-    const parentItem = await createItem({
-      title: 'Parent item',
-      category: 'Audio',
-      wishlistCategoryId: parentCategory.id,
-      position: 1,
-    });
-
-    const { FolderSuggestionService } = await import('@/lib/services/folder-suggestion');
-    const service = new FolderSuggestionService({} as never);
-    await service.applyFolder(
-      {
-        wishlistId: source.id,
-        itemIds: [subfolderItem.id, parentItem.id],
-        folderName: 'Audio',
-        subfolders: [{ name: 'Headphones', itemIds: [subfolderItem.id] }],
-      },
-      userA.id
-    );
-
-    const subStored = await prisma.wishlistItem.findUniqueOrThrow({
-      where: { id: subfolderItem.id },
-    });
-    expect(subStored.category).toBe('Audio > Headphones');
-    // The composite label has no category record of its own; the relation must
-    // not keep pointing at the parent folder.
-    expect(subStored.wishlistCategoryId).toBeNull();
-
-    const parentStored = await prisma.wishlistItem.findUniqueOrThrow({
-      where: { id: parentItem.id },
-    });
-    expect(parentStored.category).toBe('Audio');
-    const storedParent = await prisma.wishlistCategory.findFirstOrThrow({
-      where: { wishlistId: source.id, name: 'Audio' },
-    });
-    expect(parentStored.wishlistCategoryId).toBe(storedParent.id);
   });
 });

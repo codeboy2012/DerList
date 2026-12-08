@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
-
 import Link from 'next/link';
-
-import { Button } from '@/components/ui/Button';
-import { prisma } from '@/lib/prisma';
-import { siteConfig } from '@/lib/site-config';
 import { Download, Mail, Search } from 'lucide-react';
-
+import { prisma } from '@/lib/prisma';
+import { firstSearchParam, type SearchParam } from '@/lib/search-params';
+import { siteConfig } from '@/lib/site-config';
+import { Button } from '@/components/ui/Button';
 import { WaitlistTable } from './WaitlistTable';
 
 export const metadata: Metadata = {
@@ -16,14 +14,14 @@ export const metadata: Metadata = {
 const PAGE_SIZE = 20;
 
 interface PageProps {
-  searchParams: Promise<{ q?: string; page?: string; filter?: string }>;
+  searchParams: Promise<{ q?: SearchParam; page?: SearchParam; filter?: SearchParam }>;
 }
 
 export default async function AdminWaitlistPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const query = params.q?.trim() ?? '';
-  const page = Math.max(1, parseInt(params.page ?? '1', 10));
-  const filter = params.filter ?? 'all';
+  const query = (firstSearchParam(params.q) ?? '').trim();
+  const page = Math.max(1, parseInt(firstSearchParam(params.page) ?? '1', 10));
+  const filter = firstSearchParam(params.filter) ?? 'all';
 
   // Build where clause
   const searchFilter = query
@@ -71,10 +69,10 @@ export default async function AdminWaitlistPage({ searchParams }: PageProps) {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <Mail className="h-5 w-5 text-accent" aria-hidden />
+          <Mail className="text-accent h-5 w-5" aria-hidden />
           <div>
-            <h1 className="text-xl font-semibold text-foreground">Waitlist</h1>
-            <p className="text-xs text-muted-foreground">{total} entries</p>
+            <h1 className="text-foreground text-xl font-semibold">Waitlist</h1>
+            <p className="text-muted-foreground text-xs">{total} entries</p>
           </div>
         </div>
         <Button asChild size="sm" variant="secondary">
@@ -90,13 +88,16 @@ export default async function AdminWaitlistPage({ searchParams }: PageProps) {
         <form action="/admin/waitlist" method="get" className="flex flex-1 gap-2">
           {filter !== 'all' && <input type="hidden" name="filter" value={filter} />}
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Search
+              className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+              aria-hidden
+            />
             <input
               name="q"
               type="search"
               defaultValue={query}
               placeholder="Search by name, email, or interest..."
-              className="flex h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="border-border bg-surface text-foreground placeholder:text-muted focus-visible:ring-ring focus-visible:ring-offset-background flex h-10 w-full rounded-lg border py-2 pr-3 pl-9 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               aria-label="Search waitlist"
             />
           </div>
@@ -106,10 +107,20 @@ export default async function AdminWaitlistPage({ searchParams }: PageProps) {
         </form>
 
         {/* Filter tabs */}
-        <div className="flex gap-1 rounded-lg border border-border bg-surface p-1">
+        <div className="border-border bg-surface flex gap-1 rounded-lg border p-1">
           <FilterLink href="/admin/waitlist" label="All" active={filter === 'all'} query={query} />
-          <FilterLink href="/admin/waitlist?filter=pending" label="Pending" active={filter === 'pending'} query={query} />
-          <FilterLink href="/admin/waitlist?filter=approved" label="Approved" active={filter === 'approved'} query={query} />
+          <FilterLink
+            href="/admin/waitlist?filter=pending"
+            label="Pending"
+            active={filter === 'pending'}
+            query={query}
+          />
+          <FilterLink
+            href="/admin/waitlist?filter=approved"
+            label="Approved"
+            active={filter === 'approved'}
+            query={query}
+          />
         </div>
       </div>
 
@@ -119,7 +130,7 @@ export default async function AdminWaitlistPage({ searchParams }: PageProps) {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Page {page} of {totalPages}
           </p>
           <div className="flex gap-2">
@@ -155,14 +166,14 @@ function FilterLink({
   active: boolean;
   query: string;
 }) {
-  const url = query ? `${href}${href.includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}` : href;
+  const url = query
+    ? `${href}${href.includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}`
+    : href;
   return (
     <Link
       href={url}
       className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-        active
-          ? 'bg-card text-foreground shadow-sm'
-          : 'text-muted-foreground hover:text-foreground'
+        active ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
       }`}
     >
       {label}

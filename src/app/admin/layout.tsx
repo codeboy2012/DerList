@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { requireAdmin } from '@/lib/auth';
 import { siteConfig } from '@/lib/site-config';
 import { Container } from '@/components/ui/Container';
-import { AiLogsDropdown } from '@/components/ai/AiLogsDropdown';
 import { AdminNav } from './AdminNav';
 
 // All admin pages require database access — prevent static generation at build time
@@ -29,12 +28,11 @@ export default async function AdminLayout({ children }: AdminLayoutProps) {
         <Container className="flex h-14 items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="text-foreground text-sm font-semibold">{siteConfig.name}</span>
-            <span className="bg-accent/10 text-accent rounded-md px-2 py-0.5 text-[10px] font-medium tracking-wider uppercase">
+            <span className="bg-accent/10 text-accent-text rounded-md px-2 py-0.5 text-[10px] font-medium tracking-wider uppercase">
               Admin
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <AiLogsDropdown />
             <span className="text-muted-foreground text-xs">{user.displayName}</span>
             <span className="bg-surface text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium">
               {user.role}

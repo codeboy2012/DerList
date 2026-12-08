@@ -56,22 +56,16 @@
           <tr><th>Service</th><th>Responsibility</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>ProductService</code></td><td>Product identification, enrichment, CRUD</td></tr>
           <tr><td><code>WishlistService</code></td><td>Wishlist and item management and copying</td></tr>
-          <tr><td><code>AssistantService</code></td><td>Shopping assistant conversations and recommendations</td></tr>
-          <tr><td><code>EnrichmentService</code></td><td>AI-powered product data enrichment pipeline</td></tr>
           <tr><td><code>ProviderSettingsService</code></td><td>Provider configuration CRUD, encryption/decryption</td></tr>
-          <tr><td><code>FolderSuggestionService</code></td><td>AI-based category and folder suggestions</td></tr>
         </tbody>
       </table>
 
       <h2>Provider System</h2>
-      <p>The provider system uses a <code>ProviderManager</code> that handles automatic failover between configured providers.</p>
-      <h3>Provider Interfaces</h3>
+      <p>The provider system uses a <code>ProviderManager</code> that resolves the configured product search providers.</p>
+      <h3>Provider Interface</h3>
       <ul>
-        <li><code>AIProvider</code> — Text generation, product parsing, chat (OpenRouter, OpenAI)</li>
-        <li><code>SearchProvider</code> — Product search and identification (SerpAPI)</li>
-        <li><code>PriceProvider</code> — Price tracking and history (Keepa)</li>
+        <li><code>SearchProvider</code> — Product search (SerpAPI, with Brave as an optional web fallback)</li>
       </ul>
       <h3>Failover Logic</h3>
       <ol>

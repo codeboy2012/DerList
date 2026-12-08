@@ -34,7 +34,6 @@ function formData(values: Record<string, string>): FormData {
 describe.skipIf(!hasDatabase)('product write integrity', () => {
   let prisma: typeof import('@/lib/prisma').prisma;
   let productActions: typeof import('@/app/(app)/wishlists/[id]/product-actions');
-  let assistantTools: typeof import('@/lib/services/assistant-tools');
 
   let userA: { id: string };
   let userB: { id: string };
@@ -49,7 +48,6 @@ describe.skipIf(!hasDatabase)('product write integrity', () => {
   beforeAll(async () => {
     ({ prisma } = await import('@/lib/prisma'));
     productActions = await import('@/app/(app)/wishlists/[id]/product-actions');
-    assistantTools = await import('@/lib/services/assistant-tools');
 
     userA = await prisma.user.create({
       data: {
@@ -405,108 +403,5 @@ describe.skipIf(!hasDatabase)('product write integrity', () => {
     });
     expect(itemA.title).toBe('A entry');
     expect(itemA.productId).toBe(foreign.id);
-  });
-
-  // ── Assistant clear: collection scope ──
-
-  async function seedItems(wishlistId: string, count: number, archived = false) {
-    for (let index = 0; index < count; index++) {
-      await prisma.wishlistItem.create({
-        data: {
-          wishlistId,
-          title: `Seed ${index}`,
-          position: index,
-          archived,
-          archivedAt: archived ? new Date() : null,
-        },
-      });
-    }
-  }
-
-  it('clears only the requested collection and keeps archived items', async () => {
-    await seedItems(collectionA.id, 2);
-    await seedItems(collectionA.id, 1, true);
-    await seedItems(collectionB.id, 1);
-
-    const result = await assistantTools.executeTool(
-      userA.id,
-      { tool: 'clear_wishlist', args: { wishlistId: collectionA.id } },
-      { 'wishlist.clear': true }
-    );
-
-    expect(result.success).toBe(true);
-    expect(result.data).toMatchObject({
-      removed: 2,
-      archivedPreserved: true,
-      wishlistId: collectionA.id,
-    });
-
-    expect(
-      await prisma.wishlistItem.count({ where: { wishlistId: collectionA.id, archived: false } })
-    ).toBe(0);
-    expect(
-      await prisma.wishlistItem.count({ where: { wishlistId: collectionA.id, archived: true } })
-    ).toBe(1);
-    expect(await prisma.wishlistItem.count({ where: { wishlistId: collectionB.id } })).toBe(1);
-  });
-
-  it('refuses to guess when several collections exist and no id is given', async () => {
-    await seedItems(collectionA.id, 1);
-    await seedItems(collectionB.id, 1);
-
-    const result = await assistantTools.executeTool(
-      userA.id,
-      { tool: 'clear_wishlist', args: {} },
-      { 'wishlist.clear': true }
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('Which collection');
-    expect(await prisma.wishlistItem.count({ where: { wishlistId: collectionA.id } })).toBe(1);
-    expect(await prisma.wishlistItem.count({ where: { wishlistId: collectionB.id } })).toBe(1);
-  });
-
-  it("rejects another account's collection", async () => {
-    await seedItems(collectionB.id, 1);
-
-    const result = await assistantTools.executeTool(
-      userA.id,
-      { tool: 'clear_wishlist', args: { wishlistId: collectionB.id } },
-      { 'wishlist.clear': true }
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('Collection not found.');
-    expect(await prisma.wishlistItem.count({ where: { wishlistId: collectionB.id } })).toBe(1);
-  });
-
-  it('clears the only collection when no id is given', async () => {
-    const userC = await prisma.user.create({
-      data: {
-        email: `write-c-${suffix}@example.test`,
-        username: `write-c-${suffix}`,
-        displayName: 'Write C',
-        passwordHash: 'not-a-real-hash',
-        role: 'USER',
-      },
-      select: { id: true },
-    });
-    const collectionC = await prisma.wishlist.create({
-      data: { ownerId: userC.id, title: 'Only collection', slug: `write-c-${suffix}` },
-      select: { id: true },
-    });
-    await seedItems(collectionC.id, 1);
-
-    const result = await assistantTools.executeTool(
-      userC.id,
-      { tool: 'clear_wishlist', args: {} },
-      { 'wishlist.clear': true }
-    );
-
-    expect(result.success).toBe(true);
-    expect(result.data).toMatchObject({ removed: 1, wishlistId: collectionC.id });
-    expect(await prisma.wishlistItem.count({ where: { wishlistId: collectionC.id } })).toBe(0);
-
-    await prisma.user.delete({ where: { id: userC.id } });
   });
 });

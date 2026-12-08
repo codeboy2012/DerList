@@ -111,11 +111,7 @@ export async function setProviderGlobalEnabled(providerId: string, enabled: bool
       required: entry.requiredConfig,
       optional: entry.optionalConfig ?? [],
     }),
-    features: toJson(
-      Object.entries(entry.capabilities ?? {})
-        .filter(([, supported]) => supported)
-        .map(([feature]) => feature)
-    ),
+    features: toJson(['product-search']),
     pricing: toJson({
       free: Boolean(entry.free),
       freeTier: entry.freeTier ?? null,
@@ -140,17 +136,8 @@ export async function setProviderGlobalEnabled(providerId: string, enabled: bool
   });
 }
 
-function providerCategory(entry: CatalogEntry): ProviderCategory {
-  switch (entry.category) {
-    case 'ai':
-      return 'AI';
-    case 'search':
-      return 'SHOPPING_SEARCH';
-    case 'price':
-      return 'PRICE';
-    default:
-      throw new Error(`Catalog category "${entry.category}" has no registry category.`);
-  }
+function providerCategory(_entry: CatalogEntry): ProviderCategory {
+  return 'SHOPPING_SEARCH';
 }
 
 /** Prisma accepts JSON values only; drop undefined optional fields. */

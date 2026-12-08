@@ -58,7 +58,7 @@ const phases = [
       'Native desktop apps (Windows, macOS, Linux)',
       'Android & iOS apps',
       'Offline mode',
-      'AI shopping assistant',
+      'Product price tracking',
       'More store integrations',
     ],
   },

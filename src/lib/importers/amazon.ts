@@ -2,15 +2,14 @@
  * Amazon URL Importer
  *
  * Specialized handler for Amazon product URLs.
- * Extracts ASIN from URL, then uses a multi-step fallback pipeline:
+ * Extracts ASIN from URL, then reads the product page directly:
  *
  * 1. Direct page extraction (JSON-LD, HTML parsing)
- * 2. ASIN-based search fallback (if extraction fails or produces garbage)
- * 3. Returns a minimal draft with ASIN for downstream AI identification
+ * 2. Returns a draft with the canonical URL and ASIN when extraction fails,
+ *    so the user can still review or add the product manually.
  *
- * This importer is resilient to Amazon HTML changes because it does NOT
- * depend solely on scraping — it treats the ASIN as the authoritative
- * product identifier and falls back to search when scraping fails.
+ * The ASIN remains the authoritative product identifier and is preserved even
+ * when Amazon's HTML changes.
  */
 
 import { importProductFromUrl } from '@/lib/products';
@@ -22,7 +21,8 @@ import type { DetectResult, Importer, ImportResult } from './types';
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Matches any Amazon domain (including country-specific TLDs) */
-const AMAZON_PATTERN = /^https?:\/\/(www\.|smile\.|m\.)?amazon\.(com|co\.uk|ca|de|fr|it|es|co\.jp|com\.au|in|com\.br|nl|se|pl|sg|com\.mx|ae|sa|eg|com\.tr)/i;
+const AMAZON_PATTERN =
+  /^https?:\/\/(www\.|smile\.|m\.)?amazon\.(com|co\.uk|ca|de|fr|it|es|co\.jp|com\.au|in|com\.br|nl|se|pl|sg|com\.mx|ae|sa|eg|com\.tr)/i;
 
 /** Extracts ASIN from Amazon URL paths */
 const ASIN_PATTERNS: RegExp[] = [
@@ -70,13 +70,31 @@ function normalizeAmazonUrl(url: string, asin: string): string {
  * Detect the Amazon domain's country from the URL for search targeting.
  */
 function detectAmazonCountry(url: string): string {
-  const match = url.match(/amazon\.(com|co\.uk|ca|de|fr|it|es|co\.jp|com\.au|in|com\.br|nl|se|pl|sg|com\.mx|ae|sa|eg|com\.tr)/i);
+  const match = url.match(
+    /amazon\.(com|co\.uk|ca|de|fr|it|es|co\.jp|com\.au|in|com\.br|nl|se|pl|sg|com\.mx|ae|sa|eg|com\.tr)/i
+  );
   if (!match) return 'us';
   const tldMap: Record<string, string> = {
-    'com': 'us', 'co.uk': 'uk', 'ca': 'ca', 'de': 'de', 'fr': 'fr',
-    'it': 'it', 'es': 'es', 'co.jp': 'jp', 'com.au': 'au', 'in': 'in',
-    'com.br': 'br', 'nl': 'nl', 'se': 'se', 'pl': 'pl', 'sg': 'sg',
-    'com.mx': 'mx', 'ae': 'ae', 'sa': 'sa', 'eg': 'eg', 'com.tr': 'tr',
+    com: 'us',
+    'co.uk': 'uk',
+    ca: 'ca',
+    de: 'de',
+    fr: 'fr',
+    it: 'it',
+    es: 'es',
+    'co.jp': 'jp',
+    'com.au': 'au',
+    in: 'in',
+    'com.br': 'br',
+    nl: 'nl',
+    se: 'se',
+    pl: 'pl',
+    sg: 'sg',
+    'com.mx': 'mx',
+    ae: 'ae',
+    sa: 'sa',
+    eg: 'eg',
+    'com.tr': 'tr',
   };
   return tldMap[match[1].toLowerCase()] ?? 'us';
 }
@@ -110,31 +128,36 @@ export const AmazonImporter: Importer = {
 
     if (directResult) {
       // Validate the extraction result
-      const validation = validateProduct({
-        title: directResult.title,
-        price: directResult.currentPrice,
-        brand: directResult.brand,
-        image: directResult.image,
-        retailer: 'Amazon',
-      }, directResult.confidence ?? 80);
+      const validation = validateProduct(
+        {
+          title: directResult.title,
+          price: directResult.currentPrice,
+          brand: directResult.brand,
+          image: directResult.image,
+          retailer: 'Amazon',
+        },
+        directResult.confidence ?? 80
+      );
 
       if (validation.isAcceptable && validation.overallConfidence >= 50) {
         // Direct extraction succeeded with valid data
         return {
-          drafts: [{
-            title: directResult.title,
-            description: directResult.description ?? undefined,
-            url: canonicalUrl,
-            image: directResult.image ?? undefined,
-            brand: directResult.brand ?? undefined,
-            retailer: 'Amazon',
-            currentPrice: directResult.currentPrice ?? undefined,
-            currency: directResult.currency ?? 'USD',
-            sku: directResult.sku ?? undefined,
-            asin: asin ?? undefined,
-            source: 'import',
-            confidence: validation.overallConfidence,
-          }],
+          drafts: [
+            {
+              title: directResult.title,
+              description: directResult.description ?? undefined,
+              url: canonicalUrl,
+              image: directResult.image ?? undefined,
+              brand: directResult.brand ?? undefined,
+              retailer: 'Amazon',
+              currentPrice: directResult.currentPrice ?? undefined,
+              currency: directResult.currency ?? 'USD',
+              sku: directResult.sku ?? undefined,
+              asin: asin ?? undefined,
+              source: 'import',
+              confidence: validation.overallConfidence,
+            },
+          ],
           isBatch: false,
         };
       }
@@ -142,47 +165,48 @@ export const AmazonImporter: Importer = {
       // Direct extraction produced garbage — fall through to search
     }
 
-    // ── Step 2: ASIN search fallback ──
-    // If we have an ASIN but direct extraction failed or produced garbage,
-    // return a draft that signals the pipeline to use search/AI identification.
+    // ── Step 2: Keep the ASIN when extraction fails ──
+    // The URL import route asks the user to review or add the product manually
+    // when there is no readable title; there is no identification fallback.
     if (asin) {
       return {
-        drafts: [{
-          title: '', // Empty title signals that identification is needed
-          url: canonicalUrl,
-          asin,
-          retailer: 'Amazon',
-          source: 'import',
-          confidence: 20, // Low confidence — needs further identification
-          // Store metadata for the pipeline to use in search/AI fallback
-          _meta: {
-            needsIdentification: true,
+        drafts: [
+          {
+            title: '',
+            url: canonicalUrl,
             asin,
-            amazonCountry: country,
-            directExtractionFailed: true,
-            failureReason: directResult
-              ? 'Extraction produced invalid data (generic title or suspect price)'
-              : 'Could not extract product data from page',
-          },
-        } as any], // eslint-disable-line @typescript-eslint/no-explicit-any
+            retailer: 'Amazon',
+            source: 'import',
+            confidence: 20,
+            _meta: {
+              asin,
+              amazonCountry: country,
+              directExtractionFailed: true,
+              failureReason: directResult
+                ? 'Extraction produced invalid data (generic title or suspect price)'
+                : 'Could not extract product data from page',
+            },
+          } as any,
+        ], // eslint-disable-line @typescript-eslint/no-explicit-any
         isBatch: false,
       };
     }
 
     // ── Step 3: No ASIN, no valid extraction — return empty ──
     return {
-      drafts: [{
-        title: '',
-        url: canonicalUrl,
-        retailer: 'Amazon',
-        source: 'import',
-        confidence: 10,
-        _meta: {
-          needsIdentification: true,
-          directExtractionFailed: true,
-          failureReason: 'No ASIN found and page extraction failed',
-        },
-      } as any], // eslint-disable-line @typescript-eslint/no-explicit-any
+      drafts: [
+        {
+          title: '',
+          url: canonicalUrl,
+          retailer: 'Amazon',
+          source: 'import',
+          confidence: 10,
+          _meta: {
+            directExtractionFailed: true,
+            failureReason: 'No ASIN found and page extraction failed',
+          },
+        } as any,
+      ], // eslint-disable-line @typescript-eslint/no-explicit-any
       isBatch: false,
     };
   },
@@ -205,7 +229,7 @@ interface DirectExtractionResult {
 
 async function tryDirectExtraction(
   url: string,
-  asin: string | null,
+  asin: string | null
 ): Promise<DirectExtractionResult | null> {
   try {
     const result = await importProductFromUrl(url);

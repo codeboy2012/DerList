@@ -70,13 +70,10 @@ beforeEach(() => {
       locationIds: [],
     }),
     imageSearch: vi.fn().mockResolvedValue([]),
-    answers: vi.fn().mockResolvedValue({ answer: 'A keyboard.' }),
-    llmContext: vi.fn().mockResolvedValue({ grounding: { generic: [] } }),
     suggestions: vi.fn().mockResolvedValue([{ query: 'keychron q1' }]),
     spellCheck: vi.fn().mockResolvedValue({ corrected: 'keyboard' }),
     richSearchForQuery: vi.fn().mockResolvedValue([]),
     localPois: vi.fn().mockResolvedValue([{ id: 'loc-1', name: 'Keyboard Cafe' }]),
-    poiDescriptions: vi.fn().mockResolvedValue({ 'loc-1': 'A cafe with keyboards.' }),
     usage: vi.fn().mockResolvedValue({ data: [], total: 0 }),
   };
   vi.mocked(createBraveSearchProvider).mockReturnValue(brave as never);
@@ -151,32 +148,7 @@ describe('POST /api/providers/brave/query', () => {
     });
   });
 
-  it('clamps LLM context options to Brave-safe values', async () => {
-    const response = await POST(
-      request({
-        mode: 'context',
-        query: 'mechanical keyboards',
-        options: {
-          maximumNumberOfUrls: 999,
-          maximumNumberOfTokens: 1000,
-          maximumNumberOfTokensPerUrl: 99999,
-          contextThresholdMode: 'balanced',
-        },
-      })
-    );
-
-    expect(response.status).toBe(200);
-    expect(brave.llmContext).toHaveBeenCalledWith('mechanical keyboards', {
-      maximumNumberOfUrls: 50,
-      maximumNumberOfTokens: 1024,
-      maximumNumberOfTokensPerUrl: 8192,
-      contextThresholdMode: 'balanced',
-      country: undefined,
-      enableSourceMetadata: true,
-    });
-  });
-
-  it('combines local POIs with generated descriptions', async () => {
+  it('combines local POIs with web results', async () => {
     brave.webSearchDetailed.mockResolvedValueOnce({
       query: 'cafe',
       results: [],
@@ -189,10 +161,7 @@ describe('POST /api/providers/brave/query', () => {
 
     expect(response.status).toBe(200);
     expect(brave.localPois).toHaveBeenCalledWith(['loc-1'], { units: 'metric' });
-    expect(body.data.results[0]).toMatchObject({
-      id: 'loc-1',
-      descriptionGenerated: 'A cafe with keyboards.',
-    });
+    expect(body.data.results[0]).toMatchObject({ id: 'loc-1' });
   });
 
   it('passes usage dates and clamps the reporting limit', async () => {
@@ -219,11 +188,11 @@ describe('POST /api/providers/brave/query', () => {
   });
 
   it('surfaces Brave rate limits as 429 without exposing credentials', async () => {
-    brave.answers.mockRejectedValueOnce(
+    brave.webSearchDetailed.mockRejectedValueOnce(
       new Error('Brave Search API error (429): too many requests')
     );
 
-    const response = await POST(request({ mode: 'answers', query: 'keyboard' }));
+    const response = await POST(request({ mode: 'web', query: 'keyboard' }));
     const body = await response.json();
 
     expect(response.status).toBe(429);

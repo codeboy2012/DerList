@@ -10,22 +10,18 @@ import { useState } from 'react';
 import {
   AlertCircle,
   BarChart3,
-  Bot,
   ExternalLink,
   ImageIcon,
   Lightbulb,
   Loader2,
   MapPin,
   Search,
-  Sparkles,
   SpellCheck,
   Zap,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import type {
-  BraveAnswer,
   BraveImageResult,
-  BraveLlmContext,
   BraveLocalPoi,
   BraveRichResult,
   BraveSpellCheckResult,
@@ -38,16 +34,7 @@ import { Button } from '@/components/ui/Button';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Input } from '@/components/ui/Input';
 
-type BraveMode =
-  | 'web'
-  | 'images'
-  | 'answers'
-  | 'context'
-  | 'suggestions'
-  | 'spellcheck'
-  | 'rich'
-  | 'local'
-  | 'usage';
+type BraveMode = 'web' | 'images' | 'suggestions' | 'spellcheck' | 'rich' | 'local' | 'usage';
 
 const MODES: Array<{ id: BraveMode; label: string; icon: typeof Search; hint: string }> = [
   {
@@ -57,13 +44,6 @@ const MODES: Array<{ id: BraveMode; label: string; icon: typeof Search; hint: st
     hint: 'Ranked web results with optional extra snippets.',
   },
   { id: 'images', label: 'Images', icon: ImageIcon, hint: 'Image results and thumbnails.' },
-  { id: 'answers', label: 'Answers', icon: Bot, hint: 'A web-grounded answer with sources.' },
-  {
-    id: 'context',
-    label: 'LLM Context',
-    icon: Sparkles,
-    hint: 'Extracted page content ready to ground an AI prompt.',
-  },
   {
     id: 'suggestions',
     label: 'Suggestions',
@@ -120,9 +100,7 @@ export function BraveSearchPanel({ className }: BraveSearchPanelProps) {
           }
         : mode === 'web'
           ? { count: 10, extraSnippets: true }
-          : mode === 'context'
-            ? { maximumNumberOfUrls: 10, maximumNumberOfTokens: 8192 }
-            : {};
+          : {};
 
     try {
       const response = await fetch('/api/providers/brave/query', {
@@ -158,12 +136,8 @@ export function BraveSearchPanel({ className }: BraveSearchPanelProps) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-semibold">Brave Search API</h3>
-              <Badge variant="accent" className="gap-1 text-[10px]">
-                <Sparkles className="h-3 w-3" />
-                Recommended
-              </Badge>
               <Badge variant="secondary" className="text-[10px]">
-                Default
+                Optional fallback
               </Badge>
             </div>
             <p className="text-muted-foreground mt-1 text-sm">
@@ -302,8 +276,6 @@ function BraveResult({ mode, data }: { mode: BraveMode; data: unknown }) {
     return <WebResults data={web} />;
   }
   if (mode === 'images') return <ImageResults results={data as BraveImageResult[]} />;
-  if (mode === 'answers') return <AnswerResult answer={data as BraveAnswer} />;
-  if (mode === 'context') return <ContextResults data={data as BraveLlmContext} />;
   if (mode === 'suggestions') return <Suggestions results={data as BraveSuggestion[]} />;
   if (mode === 'spellcheck') return <SpellCheckResult result={data as BraveSpellCheckResult} />;
   if (mode === 'rich') {
@@ -395,100 +367,6 @@ function ImageResults({ results }: { results: BraveImageResult[] }) {
   );
 }
 
-function AnswerResult({ answer }: { answer: BraveAnswer }) {
-  return (
-    <div className="space-y-3">
-      <div className="border-border bg-surface/50 rounded-lg border p-3">
-        <p className="text-foreground text-sm leading-relaxed whitespace-pre-wrap">
-          {answer.content || 'Brave returned an empty answer.'}
-        </p>
-        <p className="text-muted-foreground mt-2 text-[11px]">Model: {answer.model}</p>
-      </div>
-      {answer.citations.length > 0 && (
-        <div>
-          <p className="text-muted-foreground text-xs font-medium">Citations</p>
-          <ul className="mt-1 space-y-1">
-            {answer.citations.map((citation) => (
-              <li key={citation} className="text-xs">
-                <a
-                  href={citation}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-accent hover:underline"
-                >
-                  {citation}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {answer.sources.length > 0 && (
-        <div>
-          <p className="text-muted-foreground text-xs font-medium">Sources</p>
-          <ul className="mt-1 space-y-1">
-            {answer.sources.map((source, index) => (
-              <li key={`${source.url ?? source.title ?? 'source'}-${index}`} className="text-xs">
-                {source.url ? (
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-accent hover:underline"
-                  >
-                    {source.title || source.url}
-                  </a>
-                ) : (
-                  source.title
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ContextResults({ data }: { data: BraveLlmContext }) {
-  const items = data.generic ?? [];
-  if (!items.length) return <Empty>No LLM context was returned.</Empty>;
-  return (
-    <div className="max-h-96 space-y-2 overflow-y-auto pr-1">
-      {items.map((item, index) => (
-        <div
-          key={`${item.url ?? item.title ?? 'context'}-${index}`}
-          className="border-border bg-card rounded-lg border p-3"
-        >
-          <p className="text-foreground text-sm font-medium">
-            {item.title || item.url || 'Context source'}
-          </p>
-          {item.url && (
-            <a
-              href={item.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-muted-foreground hover:text-accent truncate text-xs hover:underline"
-            >
-              {item.url}
-            </a>
-          )}
-          <div className="mt-2 space-y-1">
-            {item.snippets.slice(0, 3).map((snippet, snippetIndex) => (
-              <p
-                key={`${index}-${snippetIndex}`}
-                className="text-muted-foreground line-clamp-2 text-xs"
-              >
-                {snippet}
-              </p>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function Suggestions({ results }: { results: BraveSuggestion[] }) {
   if (!results.length) return <Empty>No suggestions.</Empty>;
   return (
@@ -552,7 +430,7 @@ function LocalResults({ results, message }: { results: BraveLocalPoi[]; message:
                 href={poi.url}
                 target="_blank"
                 rel="noreferrer"
-                className="text-muted-foreground hover:text-accent"
+                className="text-muted-foreground hover:text-accent-text"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -565,14 +443,8 @@ function LocalResults({ results, message }: { results: BraveLocalPoi[]; message:
             {poi.priceRange && <span>{poi.priceRange}</span>}
             {poi.phone && <span>{poi.phone}</span>}
           </div>
-          {poi.descriptionGenerated ? (
-            <p className="text-muted-foreground mt-1 line-clamp-3 text-xs">
-              {poi.descriptionGenerated}
-            </p>
-          ) : (
-            poi.description && (
-              <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">{poi.description}</p>
-            )
+          {poi.description && (
+            <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">{poi.description}</p>
           )}
         </div>
       ))}

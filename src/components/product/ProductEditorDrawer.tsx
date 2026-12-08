@@ -20,11 +20,11 @@ import {
   MoreHorizontal,
   Plus,
   Save,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import type { ProductPricePoint } from '@/lib/products/lookup-types';
 import { readSpecEntries } from '@/lib/products/specs';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -33,7 +33,6 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { useToast } from '@/components/ui/Toast';
-import { EnrichmentProgress } from './EnrichmentProgress';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -62,6 +61,8 @@ export interface SpecField {
   value: string;
   unit: string;
 }
+
+export type PricePoint = ProductPricePoint;
 
 export interface ProductEditorData {
   title: string;
@@ -102,11 +103,8 @@ export interface ProductEditorData {
   subFolder: string;
   wishlistCategory: string;
   customLabels: string;
-  aiConfidence: string;
-  aiTags: string;
-  aiSuggestedCategory: string;
-  aiSuggestedName: string;
   specs: SpecField[];
+  priceHistory: PricePoint[];
   createdAt: string;
   updatedAt: string;
   importedFrom: string;
@@ -205,11 +203,8 @@ function buildInitialData(item: ProductEditorDrawerProps['item']): ProductEditor
     subFolder: '',
     wishlistCategory: item.category || '',
     customLabels: '',
-    aiConfidence: '',
-    aiTags: '',
-    aiSuggestedCategory: '',
-    aiSuggestedName: '',
     specs: [],
+    priceHistory: [],
     createdAt: '',
     updatedAt: '',
     importedFrom: '',
@@ -276,12 +271,17 @@ function mergeMetadata(base: ProductEditorData, meta: Record<string, unknown>): 
     wishlistCategory: base.wishlistCategory, // Always from native DB column, not metadata
     wishlistNotes: (meta.wishlistNotes as string) || base.wishlistNotes,
     customLabels: (meta.customLabels as string) || base.customLabels,
-    aiConfidence: (meta.aiConfidence as string) || base.aiConfidence,
-    aiTags: (meta.aiTags as string) || base.aiTags,
-    aiSuggestedCategory: (meta.aiSuggestedCategory as string) || base.aiSuggestedCategory,
-    aiSuggestedName: (meta.aiSuggestedName as string) || base.aiSuggestedName,
     // `specs` is canonical; legacy imported rows used `specifications`.
     specs: readSpecEntries(meta) as SpecField[],
+    priceHistory: Array.isArray(meta.priceHistory)
+      ? meta.priceHistory.filter(
+          (point): point is PricePoint =>
+            Boolean(point) &&
+            typeof point === 'object' &&
+            typeof (point as PricePoint).date === 'string' &&
+            typeof (point as PricePoint).price === 'number'
+        )
+      : base.priceHistory,
     importedFrom: (meta.importedFrom as string) || base.importedFrom,
     lastSynced: (meta.lastSynced as string) || base.lastSynced,
     provider: (meta.provider as string) || base.provider,
@@ -308,14 +308,13 @@ export function ProductEditorDrawer({
   const [error, setError] = useState<string | null>(null);
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
-  const [enrichOpen, setEnrichOpen] = useState(false);
   const [sections, setSections] = useState<Record<string, boolean>>({
     info: true,
     pricing: true,
+    priceHistory: true,
     sellers: false,
     images: false,
     wishlist: true,
-    ai: false,
     specs: false,
     history: false,
   });
@@ -432,11 +431,9 @@ export function ProductEditorDrawer({
         subFolder: data.subFolder,
         wishlistNotes: data.wishlistNotes,
         customLabels: data.customLabels,
-        aiConfidence: data.aiConfidence,
-        aiTags: data.aiTags,
-        aiSuggestedCategory: data.aiSuggestedCategory,
-        aiSuggestedName: data.aiSuggestedName,
         specs: data.specs,
+        priceHistory: data.priceHistory,
+        priceHistoryAvailable: data.priceHistory.length > 0,
         importedFrom: data.importedFrom,
         lastSynced: data.lastSynced,
         provider: data.provider,
@@ -541,170 +538,6 @@ export function ProductEditorDrawer({
     }
   }, [item.id, toast, onDelete, onClose]);
 
-  // ─── AI Identify ───
-  const handleAiIdentify = async (): Promise<{
-    modelUsed?: string;
-    provider?: string;
-    confidence?: number;
-    specs?: number;
-    images?: number;
-    sellers?: number;
-    tags?: number;
-  } | null> => {
-    if (!data.title.trim()) return null;
-    updateField('aiConfidence', 'loading');
-    try {
-      const res = await fetch('/api/products/enrich', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          product: {
-            title: data.title,
-            brand: data.brand || undefined,
-            category: data.category || undefined,
-            description: data.description || undefined,
-            url: data.url || undefined,
-            retailer: data.sellers.find((s) => s.isPreferred)?.name || undefined,
-            currentPrice: data.currentPrice ? parseFloat(data.currentPrice) : undefined,
-            originalPrice: data.originalPrice ? parseFloat(data.originalPrice) : undefined,
-            image: data.images[0] || undefined,
-            sku: data.sku || undefined,
-            asin: data.asin || undefined,
-            upc: data.upc || undefined,
-            mpn: data.mpn || undefined,
-          },
-        }),
-      });
-      const result = await res.json();
-
-      if (result.success && result.enrichment) {
-        const e = result.enrichment;
-        // Fill empty fields only — never overwrite user data
-        if (e.brand && !data.brand) updateField('brand', e.brand);
-        if (e.model && !data.model) updateField('model', e.model);
-        if (e.category && !data.category) {
-          updateField('category', e.category);
-          updateField('wishlistCategory', e.category);
-        }
-        if (e.subCategory && !data.subCategory) updateField('subCategory', e.subCategory);
-        if (e.description && !data.description) updateField('description', e.description);
-        if (e.sku && !data.sku) updateField('sku', e.sku);
-        if (e.upc && !data.upc) updateField('upc', e.upc);
-        if (e.asin && !data.asin) updateField('asin', e.asin);
-        if (e.mpn && !data.mpn) updateField('mpn', e.mpn);
-        if (e.msrp && !data.originalPrice) updateField('originalPrice', String(e.msrp));
-        if (e.currentPrice && !data.currentPrice)
-          updateField('currentPrice', String(e.currentPrice));
-
-        // Tags: append
-        if (e.tags && e.tags.length > 0) {
-          const existingTags = data.tags
-            ? data.tags.split(',').map((t: string) => t.trim().toLowerCase())
-            : [];
-          const newTags = e.tags.filter((t: string) => !existingTags.includes(t.toLowerCase()));
-          if (newTags.length > 0) {
-            updateField(
-              'tags',
-              data.tags ? `${data.tags}, ${newTags.join(', ')}` : newTags.join(', ')
-            );
-          }
-        }
-
-        // Images: append new ones
-        if (e.images && e.images.length > 0) {
-          const existing = new Set(data.images);
-          const newImages = e.images.filter((img: string) => !existing.has(img));
-          if (newImages.length > 0) {
-            setData((prev) => ({ ...prev, images: [...prev.images, ...newImages] }));
-            setSaveStatus('unsaved');
-          }
-        }
-
-        // Sellers: append new
-        if (e.sellers && e.sellers.length > 0) {
-          const existingNames = new Set(data.sellers.map((s) => s.name.toLowerCase()));
-          const newSellers = e.sellers
-            .filter((s: { name: string }) => s.name && !existingNames.has(s.name.toLowerCase()))
-            .map(
-              (s: {
-                name: string;
-                url?: string;
-                price?: number;
-                shipping?: string;
-                availability?: string;
-              }) => ({
-                id: String(Date.now() + Math.random()),
-                name: s.name,
-                logo: '',
-                price: s.price ? String(s.price) : '',
-                shipping: s.shipping || '',
-                tax: '',
-                coupon: '',
-                promoCode: '',
-                url: s.url || '',
-                availability: s.availability || 'Unknown',
-                notes: '',
-                lastChecked: '',
-                isPreferred: false,
-                isVerified: false,
-              })
-            );
-          if (newSellers.length > 0) {
-            setData((prev) => ({ ...prev, sellers: [...prev.sellers, ...newSellers] }));
-            setSaveStatus('unsaved');
-          }
-        }
-
-        // Specifications: append new
-        if (e.specifications && e.specifications.length > 0) {
-          const existingKeys = new Set(data.specs.map((s) => s.key.toLowerCase()));
-          const newSpecs = e.specifications
-            .filter((s: { key: string }) => s.key && !existingKeys.has(s.key.toLowerCase()))
-            .map((s: { key: string; value: string; unit?: string }) => ({
-              id: String(Date.now() + Math.random()),
-              key: s.key,
-              value: s.value,
-              unit: s.unit || '',
-            }));
-          if (newSpecs.length > 0) {
-            setData((prev) => ({ ...prev, specs: [...prev.specs, ...newSpecs] }));
-            setSaveStatus('unsaved');
-          }
-        }
-
-        // AI metadata
-        updateField('aiConfidence', String(e.confidence || ''));
-        if (e.suggestedTitle) updateField('aiSuggestedName', e.suggestedTitle);
-        if (e.suggestedCategory) updateField('aiSuggestedCategory', e.suggestedCategory);
-        if (e.tags) updateField('aiTags', e.tags.join(', '));
-
-        // Provider switch notification
-        if (result.providerSwitched) {
-          toast.info(`AI switched providers: ${result.switchReason}`);
-        }
-
-        toast.success('AI Autofill complete');
-        return {
-          modelUsed: result.modelUsed || result.enrichment?.modelUsed || undefined,
-          provider: 'OpenRouter',
-          confidence: result.enrichment?.confidence || undefined,
-          specs: result.enrichment?.specifications?.length || undefined,
-          images: result.enrichment?.images?.length || undefined,
-          sellers: result.enrichment?.sellers?.length || undefined,
-          tags: result.enrichment?.tags?.length || undefined,
-        };
-      } else {
-        updateField('aiConfidence', '');
-        toast.error(result.error || 'Could not enrich product');
-        return null;
-      }
-    } catch {
-      updateField('aiConfidence', '');
-      toast.error('AI Autofill failed');
-      return null;
-    }
-  };
-
   // ─── Overflow Menu ───
   const overflowActions = useMemo(
     () => [
@@ -748,8 +581,6 @@ export function ProductEditorDrawer({
             if (handleBeforeClose()) onClose();
           }}
           onDelete={() => setDeleteConfirm(true)}
-          onAiAutofill={() => setEnrichOpen(true)}
-          aiLoading={enrichOpen}
         />
       }
     >
@@ -846,24 +677,21 @@ export function ProductEditorDrawer({
             </CollapsibleSection>
 
             <CollapsibleSection
-              title="AI Metadata"
-              expanded={sections.ai}
-              onToggle={() => toggleSection('ai')}
-            >
-              <AIMetadataSection
-                data={data}
-                updateField={updateField}
-                onIdentify={handleAiIdentify}
-              />
-            </CollapsibleSection>
-
-            <CollapsibleSection
               title="Specifications"
               expanded={sections.specs}
               onToggle={() => toggleSection('specs')}
               badge={data.specs.length > 0 ? String(data.specs.length) : undefined}
             >
               <SpecsSection data={data} setData={setData} setSaveStatus={setSaveStatus} />
+            </CollapsibleSection>
+
+            <CollapsibleSection
+              title="Price History"
+              expanded={sections.priceHistory}
+              onToggle={() => toggleSection('priceHistory')}
+              badge={data.priceHistory.length > 0 ? String(data.priceHistory.length) : undefined}
+            >
+              <PriceHistorySection points={data.priceHistory} currency={item.currency || 'USD'} />
             </CollapsibleSection>
 
             <CollapsibleSection
@@ -904,44 +732,6 @@ export function ProductEditorDrawer({
           </div>
         </div>
       )}
-      {/* Enrichment Progress Panel */}
-      <EnrichmentProgress
-        open={enrichOpen}
-        onClose={() => setEnrichOpen(false)}
-        productTitle={data.title}
-        productData={{
-          title: data.title,
-          brand: data.brand || undefined,
-          category: data.category || undefined,
-          description: data.description || undefined,
-          url: data.url || undefined,
-          retailer: data.sellers.find((s) => s.isPreferred)?.name || undefined,
-          currentPrice: data.currentPrice ? parseFloat(data.currentPrice) : undefined,
-          originalPrice: data.originalPrice ? parseFloat(data.originalPrice) : undefined,
-          image: data.images[0] || undefined,
-          sku: data.sku || undefined,
-          asin: data.asin || undefined,
-          upc: data.upc || undefined,
-          mpn: data.mpn || undefined,
-        }}
-        onComplete={(result) => {
-          // Apply enrichment result to editor state
-          if (result && typeof result === 'object') {
-            const r = result as Record<string, unknown>;
-            if (r.brand && !data.brand) updateField('brand', String(r.brand));
-            if (r.model && !data.model) updateField('model', String(r.model));
-            if (r.category && !data.category) {
-              updateField('category', String(r.category));
-              updateField('wishlistCategory', String(r.category));
-            }
-            if (r.description && !data.description)
-              updateField('description', String(r.description));
-            if (r.tags && Array.isArray(r.tags))
-              updateField('tags', (r.tags as string[]).join(', '));
-            setSaveStatus('unsaved');
-          }
-        }}
-      />
     </Drawer>
   );
 }
@@ -1936,108 +1726,6 @@ function WishlistSection({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AI Metadata Section
-// ─────────────────────────────────────────────────────────────────────────────
-
-function AIMetadataSection({
-  data,
-  updateField,
-  onIdentify,
-}: {
-  data: ProductEditorData;
-  updateField: UpdateFn;
-  onIdentify: () => void;
-}) {
-  const isLoading = data.aiConfidence === 'loading';
-  return (
-    <div className="space-y-4">
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="gap-2"
-        onClick={onIdentify}
-        disabled={isLoading || !data.title.trim()}
-      >
-        {isLoading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <Sparkles className="h-3.5 w-3.5" />
-        )}
-        {isLoading ? 'Identifying...' : 'Run AI Identification'}
-      </Button>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <FieldLabel label="AI Confidence" />
-          <Input
-            aria-label="AI confidence"
-            value={isLoading ? '' : data.aiConfidence}
-            readOnly
-            placeholder="—"
-            className="bg-surface/50"
-          />
-        </div>
-        <div>
-          <FieldLabel label="Generated Tags" />
-          <Input
-            aria-label="Generated tags"
-            value={data.aiTags}
-            onChange={(e) => updateField('aiTags', e.target.value)}
-            placeholder="AI-generated tags"
-          />
-        </div>
-        <div>
-          <FieldLabel label="Suggested Category" />
-          <div className="flex gap-2">
-            <Input
-              aria-label="Suggested category"
-              value={data.aiSuggestedCategory}
-              readOnly
-              placeholder="—"
-              className="bg-surface/50 flex-1"
-            />
-            {data.aiSuggestedCategory && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-accent shrink-0 text-xs"
-                onClick={() => updateField('category', data.aiSuggestedCategory)}
-              >
-                Accept
-              </Button>
-            )}
-          </div>
-        </div>
-        <div>
-          <FieldLabel label="Suggested Name" />
-          <div className="flex gap-2">
-            <Input
-              aria-label="Suggested name"
-              value={data.aiSuggestedName}
-              readOnly
-              placeholder="—"
-              className="bg-surface/50 flex-1"
-            />
-            {data.aiSuggestedName && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="text-accent shrink-0 text-xs"
-                onClick={() => updateField('title', data.aiSuggestedName)}
-              >
-                Accept
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Specifications Section (with units)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -2129,6 +1817,75 @@ function SpecsSection({
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Price History Section
+// ─────────────────────────────────────────────────────────────────────────────
+
+function PriceHistorySection({ points, currency }: { points: PricePoint[]; currency: string }) {
+  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
+  if (sorted.length === 0) {
+    return (
+      <p className="text-muted-foreground text-xs">
+        Google did not publish price history for this product. Current seller prices are shown in
+        the Sellers section.
+      </p>
+    );
+  }
+
+  const prices = sorted.map((point) => point.price);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+
+  return (
+    <div className="space-y-3">
+      <p className="text-muted-foreground text-xs">
+        {sorted.length} recorded price{sorted.length === 1 ? '' : 's'} ·{' '}
+        {formatMoney(min, currency)} – {formatMoney(max, currency)}
+      </p>
+      <div className="border-border max-h-52 overflow-y-auto rounded-lg border">
+        <table className="w-full text-left text-xs">
+          <thead className="text-muted-foreground bg-surface/60 sticky top-0">
+            <tr>
+              <th className="px-3 py-2 font-medium">Date</th>
+              <th className="px-3 py-2 font-medium">Seller</th>
+              <th className="px-3 py-2 text-right font-medium">Price</th>
+            </tr>
+          </thead>
+          <tbody className="divide-border divide-y">
+            {sorted.map((point, index) => (
+              <tr key={`${point.date}-${point.seller ?? ''}-${index}`}>
+                <td className="px-3 py-1.5">{formatDate(point.date)}</td>
+                <td className="text-muted-foreground px-3 py-1.5">{point.seller || '—'}</td>
+                <td className="px-3 py-1.5 text-right font-medium">
+                  {formatMoney(point.price, currency)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function formatMoney(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: currency || 'USD',
+      maximumFractionDigits: 2,
+    }).format(value);
+  } catch {
+    return `${currency || 'USD'} ${value.toFixed(2)}`;
+  }
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // History Section
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -2191,16 +1948,12 @@ function DrawerFooter({
   onSaveClose,
   onCancel,
   onDelete,
-  onAiAutofill,
-  aiLoading,
 }: {
   saveStatus: SaveStatus;
   onSave: () => void;
   onSaveClose: () => void;
   onCancel: () => void;
   onDelete: () => void;
-  onAiAutofill: () => void;
-  aiLoading: boolean;
 }) {
   const isSaving = saveStatus === 'saving';
   return (
@@ -2208,21 +1961,6 @@ function DrawerFooter({
       <div className="flex items-center gap-2">
         <Button type="button" variant="danger" size="sm" onClick={onDelete} className="gap-1.5">
           <Trash2 className="h-3.5 w-3.5" /> Delete
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onAiAutofill}
-          disabled={aiLoading}
-          className="gap-1.5"
-        >
-          {aiLoading ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Sparkles className="h-3.5 w-3.5" />
-          )}
-          AI Autofill
         </Button>
       </div>
       <div className="flex items-center gap-2">

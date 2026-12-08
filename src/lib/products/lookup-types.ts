@@ -1,0 +1,96 @@
+/**
+ * Product lookup types shared by the server routes and the client tab.
+ *
+ * SearchOS discovers candidate product pages; SerpAPI supplies the catalogue
+ * data (gallery, sellers, and price history) for the selected product.
+ */
+
+export interface ExistingImportItem {
+  title: string;
+  url: string | null;
+}
+
+export interface LookupWebResult {
+  title: string;
+  url: string;
+  domain: string;
+  snippet: string | null;
+  score: number | null;
+}
+
+export interface LookupProduct {
+  productId: string | null;
+  pageToken: string | null;
+  title: string;
+  url: string | null;
+  image: string | null;
+  images: string[];
+  price: number | null;
+  oldPrice: number | null;
+  currency: string;
+  retailer: string | null;
+  rating: number | null;
+  reviewCount: number | null;
+  snippet: string | null;
+  tag: string | null;
+}
+
+export interface LookupResponse {
+  success: boolean;
+  query?: string;
+  products?: LookupProduct[];
+  webResults?: LookupWebResult[];
+  providers?: string[];
+  total?: number;
+  tookMs?: number | null;
+  serpapiConfigured?: boolean;
+  searchosConfigured?: boolean;
+  warning?: string;
+  error?: string;
+  code?:
+    'serpapi_required' | 'no_search_provider' | 'not_configured' | 'no_results' | 'gateway_error';
+}
+
+export interface ProductSeller {
+  name: string;
+  link: string | null;
+  title: string | null;
+  price: number | null;
+  currency: string;
+  shipping: string | null;
+  total: number | null;
+  availability: string | null;
+  logo: string | null;
+}
+
+export interface ProductPricePoint {
+  date: string;
+  price: number;
+  seller: string | null;
+}
+
+export interface ProductDetail {
+  productId: string | null;
+  pageToken: string | null;
+  title: string;
+  brand: string | null;
+  description: string | null;
+  rating: number | null;
+  reviewCount: number | null;
+  price: number | null;
+  priceRange: string | null;
+  currency: string;
+  images: string[];
+  sellers: ProductSeller[];
+  priceHistory: ProductPricePoint[];
+  priceHistoryAvailable: boolean;
+  attributes: Array<{ name: string; value: string }>;
+  url: string | null;
+}
+
+export interface ProductDetailResponse {
+  success: boolean;
+  detail?: ProductDetail;
+  error?: string;
+  code?: 'serpapi_required' | 'invalid_request';
+}

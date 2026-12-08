@@ -1,43 +1,44 @@
 'use client';
 
 /**
- * Product Lookup tab — searches the configured external shopping provider and
- * lets the user pick a result into the normal ProductEditor review.
+ * Product Lookup — SearchOS discovery plus SerpAPI catalogue data.
  *
- * This does not search other DerList accounts or the instance-wide product
- * table. Only the provider's public catalogue results are shown.
+ * SearchOS finds the product on the live web. SerpAPI's Google Shopping search
+ * resolves the catalogue match, and the selected product is expanded with its
+ * gallery, every seller and Google's price history when available. The normal
+ * ProductEditor review is still the only way an item is saved.
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { AlertCircle, ArrowLeft, ExternalLink, Loader2, Package, Search, Star } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  ExternalLink,
+  History,
+  Loader2,
+  Package,
+  Search,
+  Star,
+  Store,
+  TrendingDown,
+} from 'lucide-react';
 import { cn } from '@/utils/cn';
+import type {
+  ExistingImportItem,
+  LookupProduct,
+  LookupResponse,
+  LookupWebResult,
+  ProductDetail,
+  ProductDetailResponse,
+  ProductPricePoint,
+  ProductSeller,
+} from '@/lib/products/lookup-types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { ProductEditor } from '@/components/product';
-import type { ExistingImportItem } from '@/components/product/ImportBatchReview';
-
-interface LookupResult {
-  title: string;
-  url: string;
-  price: number | null;
-  currency: string;
-  image: string | null;
-  retailer: string | null;
-  rating: number | null;
-  reviewCount: number | null;
-  snippet: string | null;
-  inStock: boolean | null;
-}
-
-interface LookupResponse {
-  success: boolean;
-  provider?: string;
-  results?: LookupResult[];
-  error?: string;
-  code?: string;
-}
 
 interface ProductLookupTabProps {
   wishlistId: string;
@@ -55,13 +56,40 @@ function normalizeUrl(value: string | null | undefined): string | null {
   }
 }
 
-function isDuplicate(result: LookupResult, existingItems: ExistingImportItem[]): boolean {
-  const resultUrl = normalizeUrl(result.url);
-  const title = result.title.trim().toLowerCase();
+function isDuplicate(
+  product: { title: string; url: string | null },
+  existingItems: ExistingImportItem[]
+): boolean {
+  const productUrl = normalizeUrl(product.url);
+  const title = product.title.trim().toLowerCase();
   return existingItems.some((item) => {
-    if (resultUrl && normalizeUrl(item.url) === resultUrl) return true;
+    if (productUrl && normalizeUrl(item.url) === productUrl) return true;
     return title.length >= 5 && item.title.trim().toLowerCase() === title;
   });
+}
+
+function money(value: number | null | undefined, currency: string): string {
+  if (value == null || !Number.isFinite(value)) return '—';
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: currency || 'USD',
+      maximumFractionDigits: 2,
+    }).format(value);
+  } catch {
+    return `${currency || 'USD'} ${value.toFixed(2)}`;
+  }
+}
+
+function shortDate(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function ratingLabel(rating: number | null, reviews: number | null): string | null {
+  if (rating == null) return null;
+  return reviews != null ? `${rating.toFixed(1)} (${reviews.toLocaleString()})` : rating.toFixed(1);
 }
 
 export function ProductLookupTab({
@@ -70,18 +98,34 @@ export function ProductLookupTab({
   existingItems,
 }: ProductLookupTabProps) {
   const router = useRouter();
+
   const [query, setQuery] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
-  const [results, setResults] = useState<LookupResult[]>([]);
-  const [provider, setProvider] = useState<string | null>(null);
-  const [selected, setSelected] = useState<LookupResult | null>(null);
+
+  const [products, setProducts] = useState<LookupProduct[]>([]);
+  const [webResults, setWebResults] = useState<LookupWebResult[]>([]);
+  const [providers, setProviders] = useState<string[]>([]);
+  const [tookMs, setTookMs] = useState<number | null>(null);
+  const [serpapiConfigured, setSerpapiConfigured] = useState(true);
+  const [searchosConfigured, setSearchosConfigured] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
 
-  // Brave suggestions are best-effort; a failed lookup must not affect search.
+  const [selected, setSelected] = useState<LookupProduct | null>(null);
+  const [detail, setDetail] = useState<ProductDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [activeImage, setActiveImage] = useState(0);
+
+  const [review, setReview] = useState<{
+    product: LookupProduct;
+    detail: ProductDetail | null;
+  } | null>(null);
+
+  // Query suggestions are best-effort and never block the search itself.
   useEffect(() => {
     const trimmed = query.trim();
     if (!suggestionsOpen || trimmed.length < 2) return;
@@ -89,7 +133,7 @@ export function ProductLookupTab({
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(`/api/products/suggest?q=${encodeURIComponent(trimmed)}`, {
+        const response = await fetch(`/api/searchos/suggest?q=${encodeURIComponent(trimmed)}`, {
           signal: controller.signal,
         });
         const data = (await response.json().catch(() => null)) as {
@@ -101,7 +145,7 @@ export function ProductLookupTab({
         setSuggestions(data.suggestions.filter((item): item is string => typeof item === 'string'));
         setActiveSuggestion(-1);
       } catch {
-        // Suggestions are optional; ignore failures.
+        // Suggestions are optional.
       }
     }, 250);
 
@@ -121,31 +165,75 @@ export function ProductLookupTab({
     setActiveSuggestion(-1);
     setIsLoading(true);
     setError(null);
-    setSelected(null);
     setSearched(true);
+    setSelected(null);
+    setDetail(null);
+    setReview(null);
 
     try {
       const response = await fetch(`/api/products/lookup?q=${encodeURIComponent(trimmed)}`);
-      const data = (await response.json()) as LookupResponse;
+      const data = (await response.json().catch(() => null)) as LookupResponse | null;
 
-      if (!response.ok || !data.success) {
-        setResults([]);
-        setProvider(null);
-        setError(data.error || 'Product lookup failed. Try again.');
+      if (!data) {
+        setProducts([]);
+        setWebResults([]);
+        setError('Product lookup could not be read. Try again.');
         return;
       }
 
-      setResults(data.results ?? []);
-      setProvider(data.provider ?? null);
+      setProducts(data.products ?? []);
+      setWebResults(data.webResults ?? []);
+      setProviders(data.providers ?? []);
+      setTookMs(data.tookMs ?? null);
+      setSerpapiConfigured(data.serpapiConfigured ?? false);
+      setSearchosConfigured(data.searchosConfigured ?? false);
+
+      if (!data.success) {
+        setError(data.error || 'Product lookup failed. Try again.');
+      } else if (data.warning) {
+        setError(data.warning);
+      }
     } catch {
-      setResults([]);
-      setError('Product lookup failed. Check your connection and try again.');
+      setProducts([]);
+      setWebResults([]);
+      setError('Product lookup could not be reached. Check your connection and try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleSearch = (event: React.FormEvent) => {
+  const openProduct = async (product: LookupProduct) => {
+    setSelected(product);
+    setDetail(null);
+    setDetailError(null);
+    setActiveImage(0);
+
+    if (!product.productId && !product.pageToken) {
+      setReview({ product, detail: null });
+      return;
+    }
+
+    setDetailLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (product.productId) params.set('productId', product.productId);
+      if (product.pageToken) params.set('pageToken', product.pageToken);
+      const response = await fetch(`/api/products/detail?${params.toString()}`);
+      const data = (await response.json().catch(() => null)) as ProductDetailResponse | null;
+
+      if (!response.ok || !data?.success || !data.detail) {
+        setDetailError(data?.error || 'Could not load sellers and price history for this product.');
+        return;
+      }
+      setDetail(data.detail);
+    } catch {
+      setDetailError('Could not load sellers and price history for this product.');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     void runSearch(query);
   };
@@ -163,7 +251,6 @@ export function ProductLookupTab({
       setSuggestionsOpen(false);
       return;
     }
-
     if (!suggestionsOpen || suggestions.length === 0) return;
 
     if (event.key === 'ArrowDown') {
@@ -181,64 +268,108 @@ export function ProductLookupTab({
     }
   };
 
-  if (selected) {
-    const duplicate = isDuplicate(selected, existingItems);
+  const reviewDraft = useMemo(() => {
+    if (!review) return null;
+    const { product, detail: full } = review;
+    const sellers = full?.sellers ?? [];
+    const cheapestIndex = cheapestSellerIndex(sellers);
+    const cheapest = cheapestIndex >= 0 ? sellers[cheapestIndex] : null;
 
+    const metadata: Record<string, unknown> = {
+      provider: 'SerpAPI',
+      serpapiProductId: full?.productId ?? product.productId,
+      images: full?.images?.length ? full.images : product.images,
+      primaryImageIndex: 0,
+      sellers: sellers.map((seller, index) => ({
+        id: String(index + 1),
+        name: seller.name,
+        url: seller.link ?? '',
+        price: seller.price != null ? String(seller.price) : '',
+        shipping: seller.shipping ?? '',
+        availability: seller.availability ?? 'Unknown',
+        isPreferred: index === cheapestIndex,
+        isVerified: true,
+        notes: seller.title ?? '',
+      })),
+      specs: (full?.attributes ?? []).map((attribute, index) => ({
+        id: String(index + 1),
+        key: attribute.name,
+        value: attribute.value,
+        unit: '',
+      })),
+      priceHistory: full?.priceHistory ?? [],
+      priceHistoryAvailable: full?.priceHistoryAvailable ?? false,
+    };
+
+    return {
+      title: full?.title ?? product.title,
+      description: full?.description ?? product.snippet ?? undefined,
+      url: full?.url ?? product.url ?? undefined,
+      image: full?.images?.[0] ?? product.image ?? undefined,
+      brand: full?.brand ?? undefined,
+      retailer: cheapest?.name ?? product.retailer ?? undefined,
+      currentPrice: full?.price ?? product.price ?? undefined,
+      originalPrice: product.oldPrice ?? undefined,
+      currency: full?.currency ?? product.currency ?? 'USD',
+      metadata,
+    };
+  }, [review]);
+
+  if (review && reviewDraft) {
     return (
       <div className="space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-foreground text-sm font-medium">Review selected product</h3>
             <p className="text-muted-foreground mt-0.5 text-xs">
-              Search result from {selected.retailer || provider || 'the search provider'}. Confirm
-              the match before adding it to {wishlistTitle}.
+              {review.detail?.sellers.length
+                ? `${review.detail.sellers.length} sellers found. `
+                : ''}
+              Confirm the match before adding it to {wishlistTitle}.
             </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setReview(null);
+              setSelected(review.product);
+            }}
+          >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to results
+            Back
           </Button>
         </div>
 
-        <div className="border-border bg-surface/50 flex items-start gap-2 rounded-lg border px-3 py-2.5">
-          <AlertCircle className="text-muted-foreground mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <p className="text-muted-foreground text-xs">
-            Search results are not AI-verified. Review the name, retailer, price, and source URL.
-          </p>
-        </div>
-
-        {duplicate && (
-          <div className="border-warning/30 bg-warning/5 flex items-start gap-2 rounded-lg border px-3 py-2.5">
-            <AlertCircle className="text-warning mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <p className="text-warning text-xs">
-              A product with this title or URL is already in this wishlist.
-            </p>
-          </div>
-        )}
-
         <ProductEditor
-          draft={{
-            title: selected.title,
-            url: selected.url,
-            image: selected.image ?? undefined,
-            brand: undefined,
-            retailer: selected.retailer ?? undefined,
-            currentPrice: selected.price ?? undefined,
-            currency: selected.currency || 'USD',
-            description: selected.snippet ?? undefined,
-          }}
+          draft={reviewDraft}
           wishlistId={wishlistId}
           mode="create"
           onSave={() => router.refresh()}
-          onCancel={() => setSelected(null)}
+          onCancel={() => setReview(null)}
         />
       </div>
     );
   }
 
+  if (selected) {
+    return (
+      <ProductDetailView
+        product={selected}
+        detail={detail}
+        loading={detailLoading}
+        error={detailError}
+        activeImage={activeImage}
+        onActiveImage={setActiveImage}
+        onBack={() => setSelected(null)}
+        onReview={() => setReview({ product: selected, detail })}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <form onSubmit={handleSearch} className="space-y-3">
+      <form onSubmit={handleSubmit} className="space-y-3">
         <label htmlFor="product-lookup-query" className="text-foreground text-sm font-medium">
           Search for a product
         </label>
@@ -258,7 +389,7 @@ export function ProductLookupTab({
                 window.setTimeout(() => setSuggestionsOpen(false), 120);
               }}
               onKeyDown={handleInputKeyDown}
-              placeholder="e.g. Keychron Q1 Pro, RTX 5070 Ti, Sony WH-1000XM6"
+              placeholder="e.g. Sony WH-1000XM6, Keychron Q1 Pro, RTX 5070 Ti"
               autoComplete="off"
               role="combobox"
               aria-autocomplete="list"
@@ -310,10 +441,30 @@ export function ProductLookupTab({
           </Button>
         </div>
         <p className="text-muted-foreground text-xs">
-          Uses your configured shopping search provider. Brave suggestions appear as you type when
-          Brave is connected. It does not search other users&apos; wishlists.
+          SearchOS finds the product, then SerpAPI pulls its details, images, every seller and price
+          history.
         </p>
       </form>
+
+      {!serpapiConfigured && (
+        <div className="border-warning/30 bg-warning/5 rounded-lg border p-3">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="text-warning mt-0.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-warning text-sm font-medium">
+                Connect SerpAPI to pull product data
+              </p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                SearchOS can still find product pages, but SerpAPI supplies images, all sellers and
+                price history.
+              </p>
+              <Button asChild variant="secondary" size="sm" className="mt-2">
+                <Link href="/settings/providers">Open provider settings</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="border-danger/30 bg-danger/5 rounded-lg border p-3">
@@ -321,15 +472,10 @@ export function ProductLookupTab({
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
-          <div className="mt-2 pl-6">
-            <Button asChild variant="link" size="sm" className="h-auto p-0 text-xs">
-              <Link href="/settings/providers">Open provider settings</Link>
-            </Button>
-          </div>
         </div>
       )}
 
-      {!error && searched && !isLoading && results.length === 0 && (
+      {!error && searched && !isLoading && products.length === 0 && webResults.length === 0 && (
         <div className="border-border rounded-lg border border-dashed p-6 text-center">
           <Package className="text-muted-foreground/50 mx-auto h-7 w-7" />
           <p className="text-foreground mt-2 text-sm font-medium">No matching products</p>
@@ -339,33 +485,46 @@ export function ProductLookupTab({
         </div>
       )}
 
-      {results.length > 0 && (
+      {products.length > 0 && (
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center gap-2">
             <p className="text-muted-foreground text-xs">
-              {results.length} result{results.length === 1 ? '' : 's'}
-              {provider ? ` from ${provider}` : ''}
+              {products.length} product{products.length === 1 ? '' : 's'}
+              {tookMs != null ? ` in ${(tookMs / 1000).toFixed(2)}s` : ''}
             </p>
+            {providers.slice(0, 4).map((provider) => (
+              <Badge key={provider} variant="secondary">
+                {provider === 'searchos'
+                  ? 'SearchOS'
+                  : provider === 'serpapi'
+                    ? 'SerpAPI'
+                    : provider === 'brave'
+                      ? 'Brave'
+                      : provider}
+              </Badge>
+            ))}
+            {searchosConfigured && <Badge variant="success">SearchOS live</Badge>}
           </div>
 
-          <div className="max-h-[26rem] space-y-2 overflow-y-auto pr-1">
-            {results.map((result, index) => {
-              const duplicate = isDuplicate(result, existingItems);
+          <div className="max-h-[30rem] space-y-2 overflow-y-auto pr-1">
+            {products.map((product, index) => {
+              const duplicate = isDuplicate(product, existingItems);
+              const rating = ratingLabel(product.rating, product.reviewCount);
               return (
                 <button
-                  key={`${result.url}-${index}`}
+                  key={`${product.productId ?? product.title}-${index}`}
                   type="button"
-                  onClick={() => setSelected(result)}
+                  onClick={() => void openProduct(product)}
                   className="border-border bg-card hover:border-accent/50 hover:bg-surface/60 flex w-full min-w-0 items-start gap-3 rounded-lg border p-3 text-left transition-colors"
                 >
-                  {result.image ? (
+                  {product.image ? (
                     <img
-                      src={result.image}
+                      src={product.image}
                       alt=""
-                      className="border-border h-14 w-14 shrink-0 rounded border object-cover"
+                      className="border-border h-16 w-16 shrink-0 rounded border object-contain"
                     />
                   ) : (
-                    <div className="bg-surface border-border flex h-14 w-14 shrink-0 items-center justify-center rounded border">
+                    <div className="bg-surface border-border flex h-16 w-16 shrink-0 items-center justify-center rounded border">
                       <Package className="text-muted-foreground h-5 w-5" />
                     </div>
                   )}
@@ -373,45 +532,443 @@ export function ProductLookupTab({
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="text-foreground min-w-0 flex-1 truncate text-sm font-medium">
-                        {result.title}
+                        {product.title}
                       </p>
                       {duplicate && <Badge variant="warning">Possible duplicate</Badge>}
+                      {product.tag && <Badge variant="secondary">{product.tag}</Badge>}
                     </div>
 
                     <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                      {result.retailer && <span>{result.retailer}</span>}
-                      {result.price != null && (
+                      {product.retailer && <span>{product.retailer}</span>}
+                      {product.price != null && (
                         <span className="text-foreground font-medium">
-                          {result.currency || 'USD'} {result.price.toFixed(2)}
+                          {money(product.price, product.currency)}
                         </span>
                       )}
-                      {result.inStock === false && (
-                        <span className="text-danger">Out of stock</span>
+                      {product.oldPrice != null && product.oldPrice > (product.price ?? 0) && (
+                        <span className="line-through">
+                          {money(product.oldPrice, product.currency)}
+                        </span>
                       )}
-                      {result.inStock === true && <span className="text-success">In stock</span>}
-                      {result.rating != null && (
+                      {rating && (
                         <span className="flex items-center gap-0.5">
                           <Star className="h-3 w-3 fill-current" />
-                          {result.rating.toFixed(1)}
-                          {result.reviewCount != null && ` (${result.reviewCount})`}
+                          {rating}
                         </span>
                       )}
                     </div>
 
-                    {result.snippet && (
+                    {product.snippet && (
                       <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">
-                        {result.snippet}
+                        {product.snippet}
                       </p>
                     )}
                   </div>
 
-                  <ExternalLink className="text-muted-foreground mt-1 h-3.5 w-3.5 shrink-0" />
+                  <span className="text-muted-foreground mt-1 flex shrink-0 items-center gap-1 text-[10px]">
+                    <Store className="h-3 w-3" />
+                    Sellers
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
       )}
+
+      {webResults.length > 0 && (
+        <details className="border-border rounded-lg border" open={products.length === 0}>
+          <summary className="text-foreground cursor-pointer px-3 py-2.5 text-sm font-medium">
+            Web results from {searchosConfigured ? 'SearchOS' : 'web search'} ({webResults.length})
+          </summary>
+          <div className="border-border divide-border divide-y border-t">
+            {webResults.map((result) => {
+              const duplicate = isDuplicate(
+                { title: result.title, url: result.url },
+                existingItems
+              );
+              return (
+                <div key={result.url} className="flex min-w-0 items-start gap-2 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-foreground truncate text-xs font-medium">{result.title}</p>
+                      {duplicate && <Badge variant="warning">Possible duplicate</Badge>}
+                    </div>
+                    <p className="text-muted-foreground mt-0.5 text-[11px]">{result.domain}</p>
+                    {result.snippet && (
+                      <p className="text-muted-foreground mt-1 line-clamp-2 text-xs">
+                        {result.snippet}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-[11px]">
+                      <a href={result.url} target="_blank" rel="noreferrer">
+                        Open
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="h-7 px-2 text-[11px]"
+                      onClick={() =>
+                        setReview({
+                          product: {
+                            productId: null,
+                            pageToken: null,
+                            title: result.title,
+                            url: result.url,
+                            image: null,
+                            images: [],
+                            price: null,
+                            oldPrice: null,
+                            currency: 'USD',
+                            retailer: result.domain,
+                            rating: null,
+                            reviewCount: null,
+                            snippet: result.snippet,
+                            tag: null,
+                          },
+                          detail: null,
+                        })
+                      }
+                    >
+                      Use page
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function cheapestSellerIndex(sellers: ProductSeller[]): number {
+  return sellers.reduce(
+    (best, seller, index) =>
+      seller.price != null &&
+      (best === -1 || seller.price < (sellers[best]?.price ?? Number.POSITIVE_INFINITY))
+        ? index
+        : best,
+    -1
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Product detail
+// ─────────────────────────────────────────────────────────────────────────────
+
+function ProductDetailView({
+  product,
+  detail,
+  loading,
+  error,
+  activeImage,
+  onActiveImage,
+  onBack,
+  onReview,
+}: {
+  product: LookupProduct;
+  detail: ProductDetail | null;
+  loading: boolean;
+  error: string | null;
+  activeImage: number;
+  onActiveImage: (index: number) => void;
+  onBack: () => void;
+  onReview: () => void;
+}) {
+  const images = detail?.images?.length ? detail.images : product.images;
+  const image = images[activeImage] ?? product.image;
+  const rating = ratingLabel(
+    detail?.rating ?? product.rating,
+    detail?.reviewCount ?? product.reviewCount
+  );
+  const sellers = detail?.sellers ?? [];
+  const bestSellerIndex = cheapestSellerIndex(sellers);
+  const price = detail?.price ?? product.price;
+  const currency = detail?.currency ?? product.currency;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-foreground text-sm font-medium">Product details</h3>
+          <p className="text-muted-foreground mt-0.5 text-xs">
+            {sellers.length > 0
+              ? `SerpAPI found ${sellers.length} seller${sellers.length === 1 ? '' : 's'}.`
+              : 'Product data from SerpAPI.'}
+          </p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to results
+        </Button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
+        <div className="space-y-2">
+          <div className="border-border bg-surface/50 flex aspect-square items-center justify-center overflow-hidden rounded-lg border">
+            {image ? (
+              <img src={image} alt="" className="h-full w-full object-contain" />
+            ) : (
+              <Package className="text-muted-foreground h-10 w-10" />
+            )}
+          </div>
+          {images.length > 1 && (
+            <div className="grid grid-cols-4 gap-1.5">
+              {images.slice(0, 8).map((entry, index) => (
+                <button
+                  key={`${entry}-${index}`}
+                  type="button"
+                  onClick={() => onActiveImage(index)}
+                  className={cn(
+                    'border-border overflow-hidden rounded border',
+                    index === activeImage && 'ring-accent ring-2'
+                  )}
+                  aria-label={`View image ${index + 1}`}
+                >
+                  <img src={entry} alt="" className="aspect-square h-full w-full object-contain" />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 space-y-2">
+          <h2 className="text-foreground text-base leading-snug font-semibold">
+            {detail?.title ?? product.title}
+          </h2>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            {detail?.brand && <span>{detail.brand}</span>}
+            {rating && (
+              <span className="flex items-center gap-0.5">
+                <Star className="h-3 w-3 fill-current" />
+                {rating}
+              </span>
+            )}
+            {detail?.priceRange && <span>Range {detail.priceRange}</span>}
+            {sellers.length > 0 && <span>{sellers.length} sellers</span>}
+          </div>
+
+          {price != null && (
+            <p className="text-foreground text-lg font-semibold">{money(price, currency)}</p>
+          )}
+
+          {detail?.description && (
+            <p className="text-muted-foreground text-xs leading-relaxed">{detail.description}</p>
+          )}
+
+          {detail?.attributes && detail.attributes.length > 0 && (
+            <dl className="grid gap-1 pt-1 text-xs sm:grid-cols-2">
+              {detail.attributes.slice(0, 12).map((attribute) => (
+                <div key={attribute.name} className="flex min-w-0 gap-1.5">
+                  <dt className="text-muted-foreground shrink-0">{attribute.name}:</dt>
+                  <dd className="text-foreground truncate">{attribute.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Button size="sm" onClick={onReview} className="gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Review &amp; add
+            </Button>
+            {(detail?.url ?? product.url) && (
+              <Button asChild variant="ghost" size="sm">
+                <a href={(detail?.url ?? product.url)!} target="_blank" rel="noreferrer">
+                  Open product page
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {loading && (
+        <div className="border-border flex items-center gap-2 rounded-lg border px-3 py-2.5">
+          <Loader2 className="text-accent h-4 w-4 animate-spin" />
+          <span className="text-muted-foreground text-xs">Loading sellers and price history…</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="border-danger/30 bg-danger/5 rounded-lg border p-3">
+          <div className="text-danger flex items-start gap-2 text-sm">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        </div>
+      )}
+
+      {!loading && sellers.length > 0 && (
+        <section className="space-y-2">
+          <h4 className="text-foreground flex items-center gap-1.5 text-sm font-medium">
+            <Store className="text-muted-foreground h-4 w-4" />
+            All sellers ({sellers.length})
+          </h4>
+          <div className="border-border overflow-hidden rounded-lg border">
+            <div className="text-muted-foreground bg-surface/60 hidden grid-cols-[1fr_6rem_7rem_1fr_2rem] gap-2 px-3 py-2 text-[10px] font-medium tracking-wide uppercase sm:grid">
+              <span>Seller</span>
+              <span>Price</span>
+              <span>Shipping</span>
+              <span>Availability</span>
+              <span />
+            </div>
+            <div className="divide-border divide-y">
+              {sellers.map((seller, index) => (
+                <div
+                  key={`${seller.name}-${index}`}
+                  className="grid grid-cols-1 items-center gap-x-2 gap-y-1 px-3 py-2.5 text-xs sm:grid-cols-[1fr_6rem_7rem_1fr_2rem]"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    {seller.logo ? (
+                      <img src={seller.logo} alt="" className="h-5 w-5 shrink-0 rounded" />
+                    ) : (
+                      <Store className="text-muted-foreground h-4 w-4 shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-foreground truncate font-medium">{seller.name}</p>
+                      {seller.title && (
+                        <p className="text-muted-foreground truncate text-[10px]">{seller.title}</p>
+                      )}
+                    </div>
+                    {index === bestSellerIndex && (
+                      <Badge variant="success" className="shrink-0">
+                        Best
+                      </Badge>
+                    )}
+                  </div>
+                  <span className="text-foreground font-medium">
+                    {money(seller.price ?? seller.total, seller.currency)}
+                  </span>
+                  <span className="text-muted-foreground">{seller.shipping || '—'}</span>
+                  <span className="text-muted-foreground">{seller.availability || '—'}</span>
+                  <span>
+                    {seller.link && (
+                      <a
+                        href={seller.link}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-accent inline-flex items-center gap-0.5 hover:underline"
+                        aria-label={`Open ${seller.name}`}
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    )}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {!loading && (
+        <section className="space-y-2">
+          <h4 className="text-foreground flex items-center gap-1.5 text-sm font-medium">
+            <History className="text-muted-foreground h-4 w-4" />
+            Price history
+          </h4>
+
+          {detail?.priceHistoryAvailable && detail.priceHistory.length > 0 ? (
+            <>
+              <PriceHistoryChart points={detail.priceHistory} currency={currency} />
+              <div className="border-border max-h-44 overflow-y-auto rounded-lg border">
+                <table className="w-full text-left text-xs">
+                  <thead className="text-muted-foreground bg-surface/60 sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">Date</th>
+                      <th className="px-3 py-2 font-medium">Seller</th>
+                      <th className="px-3 py-2 text-right font-medium">Price</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-border divide-y">
+                    {detail.priceHistory.map((point, index) => (
+                      <tr key={`${point.date}-${point.seller ?? ''}-${index}`}>
+                        <td className="px-3 py-1.5">{shortDate(point.date)}</td>
+                        <td className="text-muted-foreground px-3 py-1.5">{point.seller || '—'}</td>
+                        <td className="px-3 py-1.5 text-right font-medium">
+                          {money(point.price, currency)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : (
+            <div className="border-border text-muted-foreground flex items-start gap-2 rounded-lg border border-dashed px-3 py-3 text-xs">
+              <TrendingDown className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                Google does not publish price history for this product. Current seller prices are
+                listed above.
+              </span>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PriceHistoryChart({
+  points,
+  currency,
+}: {
+  points: ProductPricePoint[];
+  currency: string;
+}) {
+  const width = 640;
+  const height = 150;
+  const padding = 12;
+
+  const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
+  const prices = sorted.map((point) => point.price);
+  const min = Math.min(...prices);
+  const max = Math.max(...prices);
+  const span = max - min || 1;
+
+  const coordinates = sorted.map((point, index) => ({
+    x: padding + (index / Math.max(sorted.length - 1, 1)) * (width - padding * 2),
+    y: height - padding - ((point.price - min) / span) * (height - padding * 2),
+  }));
+
+  const line = coordinates.map((point) => `${point.x},${point.y}`).join(' ');
+  const area = `${padding},${height - padding} ${line} ${width - padding},${height - padding}`;
+
+  return (
+    <div className="border-border bg-surface/30 rounded-lg border p-3">
+      <div className="text-muted-foreground mb-1 flex items-center justify-between text-[10px]">
+        <span>{shortDate(sorted[0].date)}</span>
+        <span>
+          {money(min, currency)} – {money(max, currency)}
+        </span>
+        <span>{shortDate(sorted[sorted.length - 1].date)}</span>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label="Price history chart"
+        className="h-36 w-full"
+        preserveAspectRatio="none"
+      >
+        <polygon points={area} className="fill-accent/10" />
+        <polyline
+          points={line}
+          fill="none"
+          className="stroke-accent"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
     </div>
   );
 }

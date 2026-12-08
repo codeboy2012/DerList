@@ -43,7 +43,7 @@ function parseMetadataObject(raw: string | null): Record<string, unknown> | null
 /**
  * Build the copied metadata blob.
  *
- * `copyMetadata` controls specs, sellers, AI data and the rest of the blob.
+ * `copyMetadata` controls specs, sellers, price history and the rest of the blob.
  * `copyTags` independently controls the tag-like keys, so turning tags off
  * never drops the specifications and turning metadata off can still keep tags.
  */

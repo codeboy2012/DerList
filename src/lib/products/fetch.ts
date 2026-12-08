@@ -3,8 +3,7 @@
  *
  * Prefers the configured Crawl4AI crawler (self-hosted or Cloud) and falls
  * back to a direct browser-like request when Crawl4AI is not configured or
- * cannot read the page. AI chat and AI research opt out of Crawl4AI so they
- * keep their existing sources.
+ * cannot read the page.
  *
  * The direct path includes SSRF protection to prevent fetching internal/private
  * network addresses. Redirects are validated hop-by-hop before being requested.
@@ -28,7 +27,7 @@ export interface FetchResult {
 export interface FetchProductPageOptions {
   /**
    * Use the configured Crawl4AI crawler when one is available. Defaults to
-   * true; AI research passes false to keep its existing page sources.
+   * true.
    */
   preferCrawl4AI?: boolean;
 }

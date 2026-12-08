@@ -6,8 +6,6 @@
  * - Web Search
  * - Image Search
  * - News Search
- * - LLM Context
- * - Answers (chat completions, streaming and non-streaming)
  * - Local POIs
  * - POI descriptions
  * - Rich Search
@@ -15,10 +13,9 @@
  * - Spell check
  * - Admin usage reporting
  *
- * Brave is a SEARCH provider, not an AI provider. It gathers factual data that
- * can be sent to an AI for normalization. Every endpoint uses the same
- * subscription token and the same timeout/error handling so failures are easy
- * to diagnose in Settings → Providers.
+ * Brave is a SEARCH provider. Every endpoint uses the same subscription token
+ * and the same timeout/error handling so failures are easy to diagnose in
+ * Settings → Providers.
  */
 
 import type { SearchOptions, SearchProvider, SearchResult } from '../types';
@@ -26,14 +23,12 @@ import type { SearchOptions, SearchProvider, SearchResult } from '../types';
 const BRAVE_BASE_URL = 'https://api.search.brave.com/res/v1';
 const BRAVE_ADMIN_BASE_URL = 'https://api.search.brave.com/admin/v1';
 const DEFAULT_TIMEOUT_MS = 25_000;
-const DEFAULT_ANSWER_MODEL: BraveAnswerModel = 'brave-pro';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type BraveSafeSearch = 'off' | 'moderate' | 'strict';
-export type BraveAnswerModel = 'brave-pro' | 'brave';
 export type BraveBucketWidth = '1h' | '1d' | '1mo';
 
 export interface BraveConfig {
@@ -41,16 +36,11 @@ export interface BraveConfig {
   /** Admin key (bsk_admin_…) used only by the Usage endpoint. */
   adminKey?: string;
   maxResults?: number;
-  maxSources?: number;
   maxImages?: number;
   enableImages?: boolean;
-  enableNews?: boolean;
-  enableRichResults?: boolean;
-  enableLLMContext?: boolean;
   country?: string;
   searchLang?: string;
   safesearch?: BraveSafeSearch;
-  answerModel?: BraveAnswerModel;
 }
 
 export interface BraveWebSearchOptions {
@@ -83,49 +73,6 @@ export interface BraveNewsSearchOptions {
   country?: string;
   searchLang?: string;
   freshness?: string;
-}
-
-export interface BraveLlmContextOptions {
-  country?: string;
-  searchLang?: string;
-  count?: number;
-  safesearch?: BraveSafeSearch;
-  spellcheck?: boolean;
-  operators?: boolean;
-  operatorsFallback?: boolean;
-  maximumNumberOfUrls?: number;
-  maximumNumberOfTokens?: number;
-  contextThresholdMode?: 'disabled' | 'strict' | 'lenient' | 'balanced';
-  maximumNumberOfTokensPerUrl?: number;
-  goggles?: string | string[];
-  freshness?: string;
-  enableLocal?: boolean;
-  enableSourceMetadata?: boolean;
-}
-
-export interface BraveAnswerOptions {
-  model?: BraveAnswerModel;
-  maxCompletionTokens?: number;
-  stream?: boolean;
-  webSearchContextSize?: 'low' | 'medium' | 'high';
-  userLocation?: {
-    city?: string;
-    country?: string;
-    region?: string;
-    timezone?: string;
-  };
-  country?: string;
-  language?: string;
-  safesearch?: BraveSafeSearch;
-  enableEntities?: boolean;
-  enableCitations?: boolean;
-  enableResearch?: boolean;
-  researchMaximumNumberOfTokensPerQuery?: number;
-  researchMaximumNumberOfQueries?: number;
-  researchMaximumNumberOfIterations?: number;
-  researchMaximumNumberOfSeconds?: number;
-  researchMaximumNumberOfResultsPerQuery?: number;
-  signal?: AbortSignal;
 }
 
 export interface BraveUsageOptions {
@@ -205,44 +152,6 @@ export interface BraveSpellCheckResult {
   results: string[];
 }
 
-export interface BraveLlmContextItem {
-  url?: string;
-  title?: string;
-  snippets: string[];
-}
-
-export interface BraveLlmContext {
-  generic: BraveLlmContextItem[];
-  poi: BraveLlmContextItem | null;
-  map: BraveLlmContextItem[];
-  sources: Record<string, unknown>;
-}
-
-export interface BraveAnswerSource {
-  title?: string;
-  url?: string;
-  favicon?: string;
-  thumbnail?: string;
-}
-
-export interface BraveAnswer {
-  content: string;
-  model: string;
-  citations: string[];
-  sources: BraveAnswerSource[];
-  usage: {
-    promptTokens?: number;
-    completionTokens?: number;
-    totalTokens?: number;
-  } | null;
-}
-
-export interface BraveAnswerStreamChunk {
-  content: string;
-  model?: string;
-  done: boolean;
-}
-
 export interface BraveLocalPoi {
   id: string;
   title: string;
@@ -259,7 +168,6 @@ export interface BraveLocalPoi {
   providerUrl: string | null;
   distance: { value: number; units: string } | null;
   openingHours: string[] | null;
-  descriptionGenerated?: string | null;
 }
 
 export interface BraveUsageResult {
@@ -288,18 +196,6 @@ export interface BraveUsageResponse {
   data_refreshed_at?: string;
 }
 
-export interface BraveResearchResult {
-  webResults: BraveWebResult[];
-  images: BraveImageResult[];
-  news: BraveNewsResult[];
-  richResults: BraveRichResult[];
-  context: BraveLlmContext | null;
-  manufacturerUrl: string | null;
-  retailerUrls: string[];
-  documentationUrls: string[];
-  sourcesVisited: number;
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Provider
 // ─────────────────────────────────────────────────────────────────────────────
@@ -312,34 +208,24 @@ export class BraveSearchProvider implements SearchProvider {
   private readonly apiKey: string;
   private readonly adminKey: string | null;
   private readonly maxResults: number;
-  private readonly maxSources: number;
   private readonly maxImages: number;
   private readonly enableImages: boolean;
-  private readonly enableNews: boolean;
-  private readonly enableRichResults: boolean;
-  private readonly enableLLMContext: boolean;
   private readonly country: string;
   private readonly searchLang: string;
   private readonly safesearch: BraveSafeSearch;
-  private readonly answerModel: BraveAnswerModel;
 
   constructor(config: BraveConfig) {
     this.apiKey = config.apiKey;
     // Settings come from text inputs, so numbers/booleans arrive as strings.
     // Brave rejects count > 20 and non-standard values with a 422.
     this.maxResults = toInt(config.maxResults, 8, 1, 20);
-    this.maxSources = toInt(config.maxSources, 10, 1, 20);
     this.maxImages = toInt(config.maxImages, Math.min(this.maxResults, 10), 1, 50);
     this.enableImages = toBoolean(config.enableImages, true);
-    this.enableNews = toBoolean(config.enableNews, false);
-    this.enableRichResults = toBoolean(config.enableRichResults, false);
-    this.enableLLMContext = toBoolean(config.enableLLMContext, false);
     this.adminKey =
       typeof config.adminKey === 'string' && config.adminKey.trim() ? config.adminKey.trim() : null;
     this.country = normalizeCountry(config.country) ?? 'US';
     this.searchLang = normalizeLanguage(config.searchLang) ?? 'en';
     this.safesearch = normalizeSafeSearch(config.safesearch) ?? 'strict';
-    this.answerModel = config.answerModel === 'brave' ? 'brave' : DEFAULT_ANSWER_MODEL;
   }
 
   isAvailable(): boolean {
@@ -375,75 +261,6 @@ export class BraveSearchProvider implements SearchProvider {
       snippet: result.description || null,
       inStock: null,
     }));
-  }
-
-  /**
-   * Full product research: web search + images + news + optional rich results.
-   * Returns structured data for the AI to normalize.
-   */
-  async researchProduct(query: string): Promise<BraveResearchResult> {
-    const result: BraveResearchResult = {
-      webResults: [],
-      images: [],
-      news: [],
-      richResults: [],
-      context: null,
-      manufacturerUrl: null,
-      retailerUrls: [],
-      documentationUrls: [],
-      sourcesVisited: 0,
-    };
-
-    const promises: Promise<void>[] = [
-      this.webSearch(query).then((r) => {
-        result.webResults = r;
-      }),
-    ];
-    if (this.enableImages) {
-      promises.push(
-        this.imageSearch(query).then((r) => {
-          result.images = r;
-        })
-      );
-    }
-    if (this.enableNews) {
-      promises.push(
-        this.newsSearch(query).then((r) => {
-          result.news = r;
-        })
-      );
-    }
-    if (this.enableRichResults) {
-      promises.push(
-        this.richSearchForQuery(query).then((r) => {
-          result.richResults = r;
-        })
-      );
-    }
-    if (this.enableLLMContext) {
-      promises.push(
-        this.llmContext(query).then((context) => {
-          result.context = context;
-        })
-      );
-    }
-
-    await Promise.allSettled(promises);
-
-    for (const r of result.webResults) {
-      result.sourcesVisited++;
-      const domain = getDomain(r.url);
-
-      if (isManufacturer(domain, query)) {
-        if (!result.manufacturerUrl) result.manufacturerUrl = r.url;
-      } else if (isRetailer(domain)) {
-        result.retailerUrls.push(r.url);
-      } else if (isDocumentation(r.url, r.title)) {
-        result.documentationUrls.push(r.url);
-      }
-    }
-
-    return result;
   }
 
   /**
@@ -615,145 +432,6 @@ export class BraveSearchProvider implements SearchProvider {
   }
 
   /**
-   * LLM Context: extracted, relevant page content for grounding an answer.
-   */
-  async llmContext(query: string, options?: BraveLlmContextOptions): Promise<BraveLlmContext> {
-    const params = new URLSearchParams({
-      q: query,
-      country: normalizeCountry(options?.country) ?? this.country,
-      search_lang: normalizeLanguage(options?.searchLang) ?? this.searchLang,
-      count: String(toInt(options?.count ?? 20, 20, 1, 50)),
-      maximum_number_of_urls: String(toInt(options?.maximumNumberOfUrls ?? 20, 20, 1, 50)),
-      maximum_number_of_tokens: String(
-        toInt(options?.maximumNumberOfTokens ?? 8192, 8192, 1024, 32768)
-      ),
-      maximum_number_of_tokens_per_url: String(
-        toInt(options?.maximumNumberOfTokensPerUrl ?? 4096, 4096, 512, 8192)
-      ),
-      context_threshold_mode: options?.contextThresholdMode ?? 'lenient',
-      spellcheck: String(options?.spellcheck ?? true),
-      operators: String(options?.operators ?? true),
-      operators_fallback: String(options?.operatorsFallback ?? true),
-      enable_source_metadata: String(options?.enableSourceMetadata ?? false),
-    });
-    if (options?.safesearch) params.set('safesearch', options.safesearch);
-    if (options?.freshness) params.set('freshness', options.freshness);
-    if (options?.enableLocal !== undefined) params.set('enable_local', String(options.enableLocal));
-    appendGoggles(params, options?.goggles);
-
-    const data = await this.request<Record<string, unknown>>(`/llm/context?${params}`);
-    const grounding = asRecord(data.grounding);
-    const generic = Array.isArray(grounding?.generic)
-      ? grounding.generic.map(normalizeContextItem).filter(isContextItem)
-      : [];
-    const map = Array.isArray(grounding?.map)
-      ? grounding.map.map(normalizeContextItem).filter(isContextItem)
-      : [];
-    const poi = isContextItem(normalizeContextItem(grounding?.poi))
-      ? normalizeContextItem(grounding?.poi)
-      : null;
-
-    return {
-      generic,
-      poi,
-      map,
-      sources: asRecord(data.sources) ?? {},
-    };
-  }
-
-  /**
-   * Answers: a web-grounded answer backed by Brave Search.
-   *
-   * Non-streaming is the default because it is the easiest shape to render and
-   * test. Set `stream: true` and use answersStream() for a token stream.
-   */
-  async answers(query: string, options?: BraveAnswerOptions): Promise<BraveAnswer> {
-    const body = this.answerBody(query, { ...options, stream: false });
-    const response = await fetch(`${BRAVE_BASE_URL}/chat/completions`, {
-      method: 'POST',
-      headers: this.headers('search', true),
-      body: JSON.stringify(body),
-      signal: options?.signal ?? AbortSignal.timeout(60_000),
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        `Brave Search API error (${response.status})${await describeError(response)}`
-      );
-    }
-
-    const text = await response.text();
-    const payload = parseMaybeSseJson(text);
-    return normalizeAnswer(payload);
-  }
-
-  /**
-   * Streaming Answers. Yields content chunks as Brave sends them.
-   * The caller owns the display; this method only parses the SSE protocol.
-   */
-  async *answersStream(
-    query: string,
-    options?: BraveAnswerOptions
-  ): AsyncGenerator<BraveAnswerStreamChunk> {
-    const body = this.answerBody(query, { ...options, stream: true });
-    const response = await fetch(`${BRAVE_BASE_URL}/chat/completions`, {
-      method: 'POST',
-      headers: this.headers('search', true),
-      body: JSON.stringify(body),
-      signal: options?.signal ?? AbortSignal.timeout(120_000),
-    });
-
-    if (!response.ok) {
-      throw new Error(
-        `Brave Search API error (${response.status})${await describeError(response)}`
-      );
-    }
-    if (!response.body) {
-      throw new Error('Brave Answers returned no stream body.');
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const lines = buffer.split(/\r?\n/);
-        buffer = lines.pop() ?? '';
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith('data:')) continue;
-          const data = trimmed.slice(5).trim();
-          if (!data) continue;
-          if (data === '[DONE]') {
-            yield { content: '', done: true };
-            return;
-          }
-          try {
-            const payload = JSON.parse(data) as Record<string, unknown>;
-            const choice = firstChoice(payload);
-            const delta = asRecord(choice?.delta);
-            // Do not trim: a leading space is part of the token stream.
-            const content = typeof delta?.content === 'string' ? delta.content : '';
-            if (content) {
-              yield { content, model: stringValue(payload.model) || undefined, done: false };
-            }
-          } catch {
-            // A malformed keepalive line must not terminate the stream.
-          }
-        }
-      }
-      yield { content: '', done: true };
-    } finally {
-      reader.releaseLock();
-    }
-  }
-
-  /**
    * Local POIs: details for location ids returned by web search. Ids last 8h.
    */
   async localPois(
@@ -779,32 +457,6 @@ export class BraveSearchProvider implements SearchProvider {
       .slice(0, 20)
       .map(normalizeLocalPoi)
       .filter((poi): poi is BraveLocalPoi => poi !== null);
-  }
-
-  /**
-   * LLM-generated descriptions for POIs (requires the locations plan option).
-   */
-  async poiDescriptions(ids: string[]): Promise<Record<string, string>> {
-    const cleanIds = ids
-      .map((id) => id.trim())
-      .filter(Boolean)
-      .slice(0, 20);
-    if (cleanIds.length === 0) return {};
-
-    const params = new URLSearchParams();
-    for (const id of cleanIds) params.append('ids', id);
-
-    const data = await this.request<Record<string, unknown>>(`/local/descriptions?${params}`);
-    const raw = Array.isArray(data.results) ? data.results : [];
-    const descriptions: Record<string, string> = {};
-
-    for (const entry of raw) {
-      const record = asRecord(entry);
-      const id = stringValue(record?.id);
-      const description = stringValue(record?.description);
-      if (id && description) descriptions[id] = description;
-    }
-    return descriptions;
   }
 
   /**
@@ -885,40 +537,6 @@ export class BraveSearchProvider implements SearchProvider {
     });
   }
 
-  /**
-   * Build AI research context from Brave results.
-   */
-  buildResearchContext(result: BraveResearchResult): string {
-    const parts: string[] = [];
-
-    if (result.manufacturerUrl) {
-      parts.push(`Manufacturer: ${result.manufacturerUrl}`);
-    }
-    if (result.retailerUrls.length > 0) {
-      parts.push(`Retailers: ${result.retailerUrls.slice(0, 5).join(', ')}`);
-    }
-    if (result.webResults.length > 0) {
-      parts.push('Web Results:');
-      for (const r of result.webResults.slice(0, this.maxSources)) {
-        parts.push(`- ${r.title}: ${r.description.slice(0, 150)}`);
-      }
-    }
-    if (result.context?.generic.length) {
-      parts.push(`LLM context sources: ${result.context.generic.length}`);
-    }
-    if (result.images.length > 0) {
-      parts.push(`Images found: ${result.images.length}`);
-      parts.push(
-        `Image URLs: ${result.images
-          .slice(0, 5)
-          .map((i) => i.url)
-          .join(', ')}`
-      );
-    }
-
-    return parts.join('\n');
-  }
-
   // ─── Private ───
 
   private webParams(query: string, options?: BraveWebSearchOptions): URLSearchParams {
@@ -952,77 +570,6 @@ export class BraveSearchProvider implements SearchProvider {
     }
     appendGoggles(params, options?.goggles);
     return params;
-  }
-
-  private answerBody(query: string, options?: BraveAnswerOptions): Record<string, unknown> {
-    const body: Record<string, unknown> = {
-      messages: [{ role: 'user', content: query }],
-      model: options?.model ?? this.answerModel,
-      stream: options?.stream ?? false,
-      country: (options?.country ?? this.country).toLowerCase(),
-      language: normalizeLanguage(options?.language) ?? this.searchLang,
-      safesearch: normalizeSafeSearch(options?.safesearch) ?? this.safesearch,
-    };
-
-    if (options?.maxCompletionTokens !== undefined) {
-      body.max_completion_tokens = toInt(options.maxCompletionTokens, 1024, 1, 32768);
-    }
-    if (options?.webSearchContextSize || options?.userLocation) {
-      body.web_search_options = {
-        ...(options.webSearchContextSize
-          ? { search_context_size: options.webSearchContextSize }
-          : {}),
-        ...(options.userLocation
-          ? {
-              user_location: {
-                type: 'approximate',
-                approximate: options.userLocation,
-              },
-            }
-          : {}),
-      };
-    }
-    if (options?.enableResearch) {
-      body.enable_research = true;
-      body.research_maximum_number_of_tokens_per_query = toInt(
-        options.researchMaximumNumberOfTokensPerQuery ?? 8192,
-        8192,
-        1024,
-        16384
-      );
-      body.research_maximum_number_of_queries = toInt(
-        options.researchMaximumNumberOfQueries ?? 20,
-        20,
-        1,
-        50
-      );
-      body.research_maximum_number_of_iterations = toInt(
-        options.researchMaximumNumberOfIterations ?? 4,
-        4,
-        1,
-        5
-      );
-      body.research_maximum_number_of_seconds = toInt(
-        options.researchMaximumNumberOfSeconds ?? 180,
-        180,
-        1,
-        300
-      );
-      body.research_maximum_number_of_results_per_query = toInt(
-        options.researchMaximumNumberOfResultsPerQuery ?? 30,
-        30,
-        1,
-        60
-      );
-    }
-    // These are only supported with stream=true and not in research mode.
-    if (options?.enableEntities && options.stream && !options.enableResearch) {
-      body.enable_entities = true;
-    }
-    if (options?.enableCitations && options.stream && !options.enableResearch) {
-      body.enable_citations = true;
-    }
-    return body;
   }
 
   private headers(auth: 'search' | 'admin', hasBody = false): Record<string, string> {
@@ -1097,21 +644,6 @@ function normalizeWebResult(value: unknown): BraveWebResult | null {
   };
 }
 
-function normalizeContextItem(value: unknown): BraveLlmContextItem {
-  const r = asRecord(value) ?? {};
-  return {
-    url: stringValue(r.url) || undefined,
-    title: stringValue(r.title) || undefined,
-    snippets: Array.isArray(r.snippets)
-      ? r.snippets.filter((snippet): snippet is string => typeof snippet === 'string')
-      : [],
-  };
-}
-
-function isContextItem(value: BraveLlmContextItem): boolean {
-  return Boolean(value.url || value.title || value.snippets.length > 0);
-}
-
 function normalizeLocalPoi(value: unknown): BraveLocalPoi | null {
   const r = asRecord(value);
   if (!r) return null;
@@ -1168,87 +700,6 @@ function openingHours(value: unknown): string[] | null {
     if (opens || closes) lines.push(`${opens || '?'}–${closes || '?'}`);
   }
   return lines.length ? lines : null;
-}
-
-function normalizeAnswer(payload: unknown): BraveAnswer {
-  const r = asRecord(payload);
-  const choice = firstChoice(r);
-  const message = asRecord(choice?.message);
-  const delta = asRecord(choice?.delta);
-  const usage = asRecord(r?.usage);
-  const citations = Array.isArray(r?.citations)
-    ? r.citations
-        .map((citation) =>
-          typeof citation === 'string'
-            ? citation
-            : stringValue(asRecord(citation)?.url) || stringValue(asRecord(citation)?.title)
-        )
-        .filter((citation) => citation.length > 0)
-    : [];
-  const sources: BraveAnswerSource[] = [];
-  if (Array.isArray(r?.sources)) {
-    for (const source of r.sources) {
-      const s = asRecord(source);
-      if (!s) continue;
-      const title = stringValue(s.title);
-      const url = stringValue(s.url);
-      const favicon = stringValue(s.favicon);
-      const thumbnail = stringValue(s.thumbnail);
-      if (!title && !url) continue;
-      sources.push({
-        title: title || undefined,
-        url: url || undefined,
-        favicon: favicon || undefined,
-        thumbnail: thumbnail || undefined,
-      });
-    }
-  }
-
-  return {
-    content:
-      stringValue(message?.content) || stringValue(delta?.content) || stringValue(r?.content),
-    model: stringValue(r?.model) || DEFAULT_ANSWER_MODEL,
-    citations,
-    sources,
-    usage: usage
-      ? {
-          promptTokens: numberValue(usage.prompt_tokens) ?? undefined,
-          completionTokens: numberValue(usage.completion_tokens) ?? undefined,
-          totalTokens: numberValue(usage.total_tokens) ?? undefined,
-        }
-      : null,
-  };
-}
-
-function firstChoice(payload: Record<string, unknown> | null | undefined) {
-  return Array.isArray(payload?.choices) ? asRecord(payload.choices[0]) : null;
-}
-
-function parseMaybeSseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    // Some gateways answer with SSE even when stream=false. Aggregate the
-    // content deltas so the caller still gets a usable answer.
-    let content = '';
-    let model = '';
-    for (const line of text.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) continue;
-      const data = trimmed.slice(5).trim();
-      if (!data || data === '[DONE]') continue;
-      try {
-        const payload = JSON.parse(data) as Record<string, unknown>;
-        const choice = firstChoice(payload);
-        const delta = asRecord(choice?.delta);
-        content += typeof delta?.content === 'string' ? delta.content : '';
-        model ||= stringValue(payload.model);
-      } catch {
-        // Ignore keepalives.
-      }
-    }
-    return { choices: [{ message: { content } }], model };
-  }
 }
 
 function extractLocationIds(value: unknown): string[] {
@@ -1324,41 +775,6 @@ function getDomain(url: string): string {
   }
 }
 
-const RETAILER_DOMAINS = new Set([
-  'amazon.com',
-  'bestbuy.com',
-  'walmart.com',
-  'newegg.com',
-  'ebay.com',
-  'target.com',
-  'costco.com',
-  'bhphotovideo.com',
-  'microcenter.com',
-  'adorama.com',
-  'staples.com',
-  'homedepot.com',
-  'lowes.com',
-]);
-
-function isRetailer(domain: string): boolean {
-  return RETAILER_DOMAINS.has(domain) || domain.includes('shop') || domain.includes('store');
-}
-
-function isManufacturer(domain: string, query: string): boolean {
-  const brand = query.split(' ')[0]?.toLowerCase() ?? '';
-  return domain.includes(brand) && !isRetailer(domain);
-}
-
-function isDocumentation(url: string, title: string): boolean {
-  const lower = (url + title).toLowerCase();
-  return (
-    lower.includes('spec') ||
-    lower.includes('manual') ||
-    lower.includes('datasheet') ||
-    lower.includes('documentation')
-  );
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Factory
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1372,16 +788,11 @@ export function createBraveSearchProvider(
     apiKey,
     adminKey: config.adminKey as string | undefined,
     maxResults: config.maxResults as number,
-    maxSources: config.maxSources as number,
     maxImages: config.maxImages as number,
     enableImages: config.enableImages as boolean,
-    enableNews: config.enableNews as boolean,
-    enableRichResults: config.enableRichResults as boolean,
-    enableLLMContext: config.enableLLMContext as boolean,
     country: config.country as string | undefined,
     searchLang: config.searchLang as string | undefined,
     safesearch: config.safesearch as BraveSafeSearch | undefined,
-    answerModel: config.answerModel as BraveAnswerModel | undefined,
   });
 }
 

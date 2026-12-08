@@ -8,7 +8,7 @@
  * every `<...>` construct is removed rather than rewritten.
  *
  * The output is plain text, not HTML. Consumers may render it through React
- * (which escapes text again) or include it in an AI prompt as untrusted data.
+ * (which escapes text again) or pass it to downstream parsers as untrusted data.
  */
 
 /**
@@ -218,7 +218,7 @@ export function htmlToText(input: string, options: HtmlToTextOptions = {}): stri
       const tag = parseTag(source, index);
       if (!tag) {
         // A stray `<` with no complete tag: discard the remainder rather than
-        // leaking a partial tag into text or a prompt.
+        // leaking a partial tag into the extracted text.
         break;
       }
 

@@ -14,17 +14,7 @@ import { createBraveSearchProvider } from '@/lib/providers/search/brave';
 import { ProviderRepository } from '@/lib/repositories';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 
-const MODES = [
-  'web',
-  'images',
-  'answers',
-  'context',
-  'suggestions',
-  'spellcheck',
-  'rich',
-  'local',
-  'usage',
-] as const;
+const MODES = ['web', 'images', 'suggestions', 'spellcheck', 'rich', 'local', 'usage'] as const;
 
 type Mode = (typeof MODES)[number];
 
@@ -51,7 +41,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Unknown Brave mode.' }, { status: 400 });
   }
 
-  const query = cleanString(body.query, mode === 'context' ? 600 : 400);
+  const query = cleanString(body.query, 400);
   if (mode !== 'usage' && query.length === 0) {
     return NextResponse.json({ success: false, error: 'Enter a query.' }, { status: 400 });
   }
@@ -120,31 +110,6 @@ export async function POST(request: Request) {
         break;
       }
 
-      case 'answers': {
-        data = await provider.answers(query, {
-          model: options.model === 'brave' ? 'brave' : 'brave-pro',
-          enableCitations: false,
-        });
-        break;
-      }
-
-      case 'context': {
-        data = await provider.llmContext(query, {
-          maximumNumberOfUrls: intOption(options.maximumNumberOfUrls, 10, 1, 50),
-          maximumNumberOfTokens: intOption(options.maximumNumberOfTokens, 8192, 1024, 32768),
-          maximumNumberOfTokensPerUrl: intOption(
-            options.maximumNumberOfTokensPerUrl,
-            4096,
-            512,
-            8192
-          ),
-          contextThresholdMode: contextModeOption(options.contextThresholdMode),
-          country: stringOption(options.country, 2),
-          enableSourceMetadata: true,
-        });
-        break;
-      }
-
       case 'suggestions': {
         data = await provider.suggestions(query, {
           count: intOption(options.count, 8, 1, 20),
@@ -187,16 +152,10 @@ export async function POST(request: Request) {
           break;
         }
 
-        const [pois, descriptions] = await Promise.all([
-          provider.localPois(web.locationIds, { units: 'metric' }),
-          provider.poiDescriptions(web.locationIds).catch((): Record<string, string> => ({})),
-        ]);
+        const pois = await provider.localPois(web.locationIds, { units: 'metric' });
         data = {
           locationIds: web.locationIds,
-          results: pois.map((poi) => ({
-            ...poi,
-            descriptionGenerated: descriptions[poi.id] ?? null,
-          })),
+          results: pois,
           webResults: web.results.slice(0, 5),
           message: null,
         };
@@ -254,14 +213,6 @@ function boolOption(value: unknown, fallback: boolean): boolean {
 
 function safeSearchOption(value: unknown): 'off' | 'moderate' | 'strict' | undefined {
   return value === 'off' || value === 'moderate' || value === 'strict' ? value : undefined;
-}
-
-function contextModeOption(
-  value: unknown
-): 'disabled' | 'strict' | 'lenient' | 'balanced' | undefined {
-  return value === 'disabled' || value === 'strict' || value === 'lenient' || value === 'balanced'
-    ? value
-    : undefined;
 }
 
 function bucketOption(value: unknown): '1h' | '1d' | '1mo' {

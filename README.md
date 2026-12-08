@@ -172,11 +172,11 @@ data.
 - Paste copied product text or a shopping list, review the detected products, and save the ones
   you want.
 - Add a product manually when a page cannot be read or you already know the details.
-- Search a configured shopping provider and review a matching product.
-- Optionally use an AI provider for research and enrichment; AI-generated information is kept
-  separate from data you entered or imported.
+- SearchOS discovers product pages, then SerpAPI pulls the product's gallery, every seller, and
+  Google's price history when available.
+- Import a product URL directly, or add it manually.
 - Prefer Crawl4AI (self-hosted or Cloud) for product-page reads when `CRAWL4AI_URL` is
-  configured; AI chat and AI research keep their existing sources.
+  configured.
 - Optional image discovery and validation help avoid broken or unsafe image URLs.
 
 Importing is best-effort. Retailer markup changes, blocked requests, and missing metadata can
@@ -194,7 +194,7 @@ CSV and DerList-backup import are not implemented.
 - Mark products as purchased and filter them out of the active view.
 
 Archived products stay in your account but are excluded from normal collection views,
-dashboard statistics, global search, and AI organizer input until restored.
+dashboard statistics and global search until restored.
 
 ### Accounts and authentication
 
@@ -435,16 +435,15 @@ SEARCHOS_API_KEY=<your SearchOS gateway key>
 
 If the gateway does not require a key, leave `SEARCHOS_API_KEY` empty. DerList keeps
 the key on the server, forwards only read-only search parameters, and shows a setup
-card in the tab until `SEARCHOS_URL` is configured. SearchOS results are not
-AI-verified: choose a result, review it in ProductEditor, then add it. If SearchOS is
-unreachable, the other Add Products methods keep working.
+card in the tab until `SEARCHOS_URL` is configured. Choose a result, review it in
+ProductEditor, then add it. If SearchOS is unreachable, the other Add Products methods
+keep working.
 
 ### Optional Crawl4AI crawling
 
-Product-page imports, identification and price sync prefer
-[Crawl4AI](https://crawl4ai.com/) when it is configured. AI chat and AI research keep their
-existing page sources. If Crawl4AI is unreachable or cannot read a page, DerList falls back to a
-direct request, so the crawler is optional.
+Product-page imports and price sync prefer
+[Crawl4AI](https://crawl4ai.com/) when it is configured. If Crawl4AI is unreachable or cannot
+read a page, DerList falls back to a direct request, so the crawler is optional.
 
 Both Compose files include a `web-tools` profile that runs a self-hosted Crawl4AI server. Generate a
 token, add the values to `.env`, and start the profile:
@@ -501,7 +500,7 @@ residential proxy or Crawl4AI Cloud is the reliable route for those.
 #### Shared crawler access
 
 The self-hosted crawler is instance infrastructure: every DerList account uses it automatically for
-product imports, identification and price sync. There is no per-account Crawl4AI key to create or
+product imports and price sync. There is no per-account Crawl4AI key to create or
 copy. DerList holds the instance token from `scripts/local-crawler.sh` server-side and sends it to
 the crawler; keep that token private.
 
@@ -869,18 +868,18 @@ authentication flow, include the verification steps you used.
 DerList is built in phases, not dates. The canonical feature inventory and status details live in
 [ROADMAP.md](ROADMAP.md); this is a concise summary.
 
-| Phase   | Scope                                                                                         | Status         |
-| ------- | --------------------------------------------------------------------------------------------- | -------------- |
-| v0.13.0 | Wishlist organization, bulk actions, archive/restore, duplication                             | Shipped        |
-| v0.14.0 | Open Beta, public registration, OAuth registration, email flows, onboarding                   | Shipped        |
-| v0.14.1 | Multi-platform container images, CI quality gate, security checks, Docker docs                | Shipped        |
-| v0.15.0 | Importing improvements: extraction, progress, retries, history, duplicates, re-identification | In development |
-| v0.16.0 | Advanced private search, saved searches, product comparison                                   | Planned        |
-| v0.17.0 | AI product identification, organization, and assistant improvements                           | Planned        |
-| v0.18.0 | Price refresh, history, retailer comparisons, target-price monitoring                         | Planned        |
-| v0.19.0 | Research workspace, availability research, reminders, notifications                           | Planned        |
-| v0.20.0 | Portability, broader exports, personalization, dashboard layouts                              | Planned        |
-| v1.0.0  | A mature, polished personal product organizer with reliable self-hosting                      | Long-term      |
+| Phase   | Scope                                                                          | Status         |
+| ------- | ------------------------------------------------------------------------------ | -------------- |
+| v0.13.0 | Wishlist organization, bulk actions, archive/restore, duplication              | Shipped        |
+| v0.14.0 | Open Beta, public registration, OAuth registration, email flows, onboarding    | Shipped        |
+| v0.14.1 | Multi-platform container images, CI quality gate, security checks, Docker docs | Shipped        |
+| v0.15.0 | Importing improvements: extraction, progress, retries, history, duplicates     | In development |
+| v0.16.0 | Advanced private search, saved searches, product comparison                    | Planned        |
+| v0.17.0 | Product lookup, seller comparison, and price-history improvements              | Planned        |
+| v0.18.0 | Price refresh, history, retailer comparisons, target-price monitoring          | Planned        |
+| v0.19.0 | Research workspace, availability research, reminders, notifications            | Planned        |
+| v0.20.0 | Portability, broader exports, personalization, dashboard layouts               | Planned        |
+| v1.0.0  | A mature, polished personal product organizer with reliable self-hosting       | Long-term      |
 
 Current Open Beta priorities are reliability, import quality, search and comparison, clearer
 documentation, and the self-hosting experience. Planned work is not a promise of a release date,
@@ -916,9 +915,8 @@ Caddy (optional) ──► Next.js app ──► Prisma ──► PostgreSQL 16
 | Tests           | Vitest and Playwright                                              |
 | Delivery        | GitHub Actions, GHCR, CodeQL, Dependabot                           |
 
-DerList stores user data in PostgreSQL and persistent files in the uploads volume. AI, shopping,
-price, and vision providers are optional integrations; the core collection and product workflows
-do not require an external AI service.
+DerList stores user data in PostgreSQL and persistent files in the uploads volume. SearchOS and
+SerpAPI are optional lookup integrations; the core collection workflows do not require either.
 
 ## Credits
 

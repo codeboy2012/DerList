@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   createOAuth: vi.fn(),
   updateOAuth: vi.fn(),
   updateUser: vi.fn(),
+  countUsers: vi.fn(),
   findUserByEmail: vi.fn(),
   createAccount: vi.fn(),
   createSession: vi.fn(),
@@ -13,7 +14,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/auth', () => ({ getCurrentUser: mocks.getCurrentUser }));
-vi.mock('@/lib/auth/identity', () => ({ findUserByEmail: mocks.findUserByEmail }));
+vi.mock('@/lib/auth/identity', () => ({
+  findUserByEmail: mocks.findUserByEmail,
+  normalizeEmail: (email: string) => email.trim().toLowerCase(),
+}));
 vi.mock('@/lib/auth/registration', () => {
   class DuplicateAccountError extends Error {
     constructor(public readonly field: 'email' | 'username') {
@@ -35,6 +39,7 @@ vi.mock('@/lib/prisma', () => ({
     },
     user: {
       update: mocks.updateUser,
+      count: mocks.countUsers,
     },
   },
 }));
@@ -54,6 +59,7 @@ describe('handleOAuthCallback', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getCurrentUser.mockResolvedValue(null);
+    mocks.countUsers.mockResolvedValue(1);
     mocks.findOAuth.mockResolvedValue(null);
     mocks.findUserByEmail.mockResolvedValue(null);
     mocks.createAccount.mockResolvedValue({

@@ -29,53 +29,53 @@ describe('global provider policy defaults', () => {
   it('treats a provider with no registry row as enabled', async () => {
     prismaMock.providerRegistry.findUnique.mockResolvedValue(null);
 
-    await expect(isProviderGloballyEnabled('openai')).resolves.toBe(true);
-    await expect(assertProviderGloballyEnabled('openai')).resolves.toBeUndefined();
+    await expect(isProviderGloballyEnabled('brave')).resolves.toBe(true);
+    await expect(assertProviderGloballyEnabled('brave')).resolves.toBeUndefined();
   });
 
   it('treats an explicit enabled row as enabled', async () => {
     prismaMock.providerRegistry.findUnique.mockResolvedValue({ enabled: true });
 
-    await expect(isProviderGloballyEnabled('openai')).resolves.toBe(true);
+    await expect(isProviderGloballyEnabled('brave')).resolves.toBe(true);
   });
 
   it('treats an explicit disabled row as disabled and throws a typed error', async () => {
     prismaMock.providerRegistry.findUnique.mockResolvedValue({ enabled: false });
 
-    await expect(isProviderGloballyEnabled('openai')).resolves.toBe(false);
-    await expect(assertProviderGloballyEnabled('openai')).rejects.toBeInstanceOf(
+    await expect(isProviderGloballyEnabled('brave')).resolves.toBe(false);
+    await expect(assertProviderGloballyEnabled('brave')).rejects.toBeInstanceOf(
       ProviderGloballyDisabledError
     );
-    await expect(assertProviderGloballyEnabled('openai')).rejects.toThrow(
-      'OpenAI is currently disabled by the instance administrator.'
+    await expect(assertProviderGloballyEnabled('brave')).rejects.toThrow(
+      'Brave Search is currently disabled by the instance administrator.'
     );
   });
 
   it('builds a states map from explicit registry decisions', async () => {
     prismaMock.providerRegistry.findMany.mockResolvedValue([
-      { providerId: 'openai', enabled: false },
-      { providerId: 'brave', enabled: true },
+      { providerId: 'brave', enabled: false },
+      { providerId: 'serpapi', enabled: true },
     ]);
 
     const states = await getProviderGlobalStates();
 
-    expect(states.get('openai')).toBe(false);
-    expect(states.get('brave')).toBe(true);
-    expect(isProviderEnabledByPolicy('openai', states)).toBe(false);
-    expect(isProviderEnabledByPolicy('brave', states)).toBe(true);
-    expect(isProviderEnabledByPolicy('keepa', states)).toBe(true);
+    expect(states.get('brave')).toBe(false);
+    expect(states.get('serpapi')).toBe(true);
+    expect(isProviderEnabledByPolicy('brave', states)).toBe(false);
+    expect(isProviderEnabledByPolicy('serpapi', states)).toBe(true);
+    expect(isProviderEnabledByPolicy('walmart', states)).toBe(true);
   });
 
   it('filters catalog entries by the persisted states', () => {
     const states = new Map([
-      ['openai', false],
-      ['brave', true],
+      ['brave', false],
+      ['serpapi', true],
     ]);
-    const entries = [{ id: 'openai' }, { id: 'brave' }, { id: 'keepa' }];
+    const entries = [{ id: 'brave' }, { id: 'serpapi' }, { id: 'walmart' }];
 
     expect(filterCatalogByGlobalPolicy(entries, states).map((entry) => entry.id)).toEqual([
-      'brave',
-      'keepa',
+      'serpapi',
+      'walmart',
     ]);
   });
 
@@ -95,23 +95,23 @@ describe('global provider policy defaults', () => {
 
 describe('global provider mutations', () => {
   it('upserts a catalog provider as globally disabled', async () => {
-    prismaMock.providerRegistry.upsert.mockResolvedValue({ providerId: 'openai', enabled: false });
+    prismaMock.providerRegistry.upsert.mockResolvedValue({ providerId: 'brave', enabled: false });
 
-    await setProviderGlobalEnabled('openai', false);
+    await setProviderGlobalEnabled('brave', false);
 
     expect(prismaMock.providerRegistry.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { providerId: 'openai' },
+        where: { providerId: 'brave' },
         create: expect.objectContaining({
-          providerId: 'openai',
-          name: 'OpenAI',
-          category: 'AI',
+          providerId: 'brave',
+          name: 'Brave Search',
+          category: 'SHOPPING_SEARCH',
           enabled: false,
         }),
         update: expect.objectContaining({
           enabled: false,
-          name: 'OpenAI',
-          category: 'AI',
+          name: 'Brave Search',
+          category: 'SHOPPING_SEARCH',
         }),
       })
     );

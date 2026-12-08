@@ -21,24 +21,24 @@ vi.mock('@/lib/services/create', () => ({
   createServices: vi.fn(() => ({ providerSettings: servicesMock })),
 }));
 
-const openaiConfig = {
-  id: 'config-openai',
+const serpapiConfig = {
+  id: 'config-serpapi',
   userId: 'user-1',
-  category: 'AI' as const,
-  providerId: 'openai',
-  name: 'OpenAI',
+  category: 'SHOPPING_SEARCH' as const,
+  providerId: 'serpapi',
+  name: 'SerpAPI',
   enabled: true,
   priority: 1,
   isDefault: true,
   lastStatus: 'HEALTHY',
   lastError: null,
-  config: { apiKey: 'secret-openai-key' },
+  config: { apiKey: 'secret-serpapi-key' },
   createdAt: new Date('2026-12-01T00:00:00.000Z'),
   updatedAt: new Date('2026-12-01T00:00:00.000Z'),
 };
 
 const braveConfig = {
-  ...openaiConfig,
+  ...serpapiConfig,
   id: 'config-brave',
   category: 'SHOPPING_SEARCH' as const,
   providerId: 'brave',
@@ -60,9 +60,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getCurrentUser).mockResolvedValue({ id: 'user-1' } as never);
   vi.mocked(createServices).mockReturnValue({ providerSettings: servicesMock } as never);
-  servicesMock.getUserProviders.mockResolvedValue([openaiConfig, braveConfig]);
+  servicesMock.getUserProviders.mockResolvedValue([serpapiConfig, braveConfig]);
   prismaMock.providerRegistry.findMany.mockResolvedValue([
-    { providerId: 'openai', enabled: false },
+    { providerId: 'serpapi', enabled: false },
   ]);
 });
 
@@ -73,10 +73,10 @@ describe('GET /api/providers with global policy', () => {
 
     expect(response.status).toBe(200);
     expect(body.providers).toEqual([
-      expect.objectContaining({ providerId: 'openai', globallyDisabled: true }),
+      expect.objectContaining({ providerId: 'serpapi', globallyDisabled: true }),
       expect.objectContaining({ providerId: 'brave', globallyDisabled: false }),
     ]);
-    expect(JSON.stringify(body)).not.toContain('secret-openai-key');
+    expect(JSON.stringify(body)).not.toContain('secret-serpapi-key');
     expect(JSON.stringify(body)).not.toContain('secret-brave-key');
     expect(body.providers[0]).not.toHaveProperty('config');
   });
@@ -84,22 +84,22 @@ describe('GET /api/providers with global policy', () => {
 
 describe('POST /api/providers with global policy', () => {
   it('returns 403 when the provider was disabled by an administrator', async () => {
-    servicesMock.addProvider.mockRejectedValue(new ProviderGloballyDisabledError('openai'));
+    servicesMock.addProvider.mockRejectedValue(new ProviderGloballyDisabledError('serpapi'));
 
     const response = await POST(
       addRequest({
-        providerId: 'openai',
-        category: 'AI',
-        name: 'OpenAI',
+        providerId: 'serpapi',
+        category: 'SHOPPING_SEARCH',
+        name: 'SerpAPI',
         config: { apiKey: 'key' },
       })
     );
     const body = await response.json();
 
     expect(response.status).toBe(403);
-    expect(body.error).toBe('OpenAI is currently disabled by the instance administrator.');
+    expect(body.error).toBe('SerpAPI is currently disabled by the instance administrator.');
     expect(servicesMock.addProvider).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user-1', providerId: 'openai' })
+      expect.objectContaining({ userId: 'user-1', providerId: 'serpapi' })
     );
   });
 });

@@ -18,9 +18,9 @@ describe('checkRateLimit', () => {
 
   it('resets after the window elapses', () => {
     const start = 1_000_000;
-    checkRateLimit('ai:user', 1, 60_000, start);
-    expect(checkRateLimit('ai:user', 1, 60_000, start + 30_000).allowed).toBe(false);
-    expect(checkRateLimit('ai:user', 1, 60_000, start + 60_001).allowed).toBe(true);
+    checkRateLimit('lookup:user', 1, 60_000, start);
+    expect(checkRateLimit('lookup:user', 1, 60_000, start + 30_000).allowed).toBe(false);
+    expect(checkRateLimit('lookup:user', 1, 60_000, start + 60_001).allowed).toBe(true);
   });
 
   it('isolates keys from each other', () => {

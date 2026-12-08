@@ -18,9 +18,6 @@ vi.mock('@/lib/providers/global-policy', () => ({
   filterGloballyEnabledConfigs: vi.fn(),
   isProviderGloballyEnabled: vi.fn(),
 }));
-vi.mock('@/lib/ai/instrument-provider', () => ({
-  withAiLogging: (provider: unknown) => provider,
-}));
 vi.mock('@/lib/providers/search/brave', () => ({
   createBraveSearchProvider: vi.fn(),
 }));
@@ -54,6 +51,11 @@ const serpConfig = {
   config: { apiKey: 'serp-key' },
 };
 
+const disabledSerpConfig = {
+  ...serpConfig,
+  enabled: false,
+};
+
 const braveProvider = {
   id: 'brave',
   name: 'Brave Search',
@@ -85,8 +87,22 @@ describe('ProviderManager global policy', () => {
 
     const providers = await manager.getSearchProviders('user-1');
 
-    expect(providers.map((provider) => provider.id)).toEqual(['brave', 'serpapi']);
+    expect(providers.map((provider) => provider.id)).toEqual(['serpapi', 'brave']);
     expect(filterGloballyEnabledConfigs).toHaveBeenCalledWith([braveConfig, serpConfig]);
+  });
+
+  it('omits an account-disabled provider from the listing', async () => {
+    vi.mocked(ProviderRepository.listByCategory).mockResolvedValue([
+      braveConfig,
+      disabledSerpConfig,
+    ]);
+    const manager = new ProviderManager();
+
+    const providers = await manager.getSearchProviders('user-1');
+
+    expect(providers.map((provider) => provider.id)).toEqual(['brave']);
+    expect(filterGloballyEnabledConfigs).toHaveBeenCalledWith([braveConfig]);
+    expect(createSerpApiProvider).not.toHaveBeenCalled();
   });
 
   it('removes a globally disabled provider before constructing it', async () => {
@@ -110,6 +126,20 @@ describe('ProviderManager global policy', () => {
     expect(createBraveSearchProvider).not.toHaveBeenCalled();
   });
 
+  it('does not resolve an account-disabled provider by configuration id', async () => {
+    vi.mocked(ProviderRepository.findById).mockResolvedValue({
+      ...braveConfig,
+      enabled: false,
+    });
+    const manager = new ProviderManager();
+
+    const provider = await manager.getProviderById('brave-config', 'user-1');
+
+    expect(provider).toBeNull();
+    expect(isProviderGloballyEnabled).not.toHaveBeenCalled();
+    expect(createBraveSearchProvider).not.toHaveBeenCalled();
+  });
+
   it('resolves the same provider when it is globally enabled', async () => {
     vi.mocked(ProviderRepository.findById).mockResolvedValue(braveConfig);
     const manager = new ProviderManager();
@@ -118,14 +148,5 @@ describe('ProviderManager global policy', () => {
 
     expect(provider).toBe(braveProvider);
     expect(createBraveSearchProvider).toHaveBeenCalledWith(braveConfig.config);
-  });
-
-  it('explains that a configured search provider is disabled instead of looking unconfigured', async () => {
-    vi.mocked(filterGloballyEnabledConfigs).mockResolvedValue([]);
-    const manager = new ProviderManager();
-
-    await expect(manager.withSearchFailover('user-1', async () => 'ok')).rejects.toThrow(
-      'Every configured search provider is disabled by the instance administrator.'
-    );
   });
 });

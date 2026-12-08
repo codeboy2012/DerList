@@ -41,8 +41,6 @@ describe.skipIf(!hasDatabase)('archived product detail access', () => {
   let priorityActions: typeof import('@/app/(app)/wishlists/[id]/priority-action');
   let bulkActions: typeof import('@/app/(app)/wishlists/[id]/bulk-actions');
   let itemRoute: typeof import('@/app/api/wishlists/items/[id]/route');
-  let assistantTools: typeof import('@/lib/services/assistant-tools');
-  let folderSuggestions: typeof import('@/lib/services/folder-suggestion');
 
   let userA: { id: string };
   let userB: { id: string };
@@ -57,8 +55,6 @@ describe.skipIf(!hasDatabase)('archived product detail access', () => {
     priorityActions = await import('@/app/(app)/wishlists/[id]/priority-action');
     bulkActions = await import('@/app/(app)/wishlists/[id]/bulk-actions');
     itemRoute = await import('@/app/api/wishlists/items/[id]/route');
-    assistantTools = await import('@/lib/services/assistant-tools');
-    folderSuggestions = await import('@/lib/services/folder-suggestion');
 
     userA = await prisma.user.create({
       data: {
@@ -231,70 +227,6 @@ describe.skipIf(!hasDatabase)('archived product detail access', () => {
     await expect(
       prisma.wishlistItem.findUnique({ where: { id: item.id } })
     ).resolves.not.toBeNull();
-  });
-
-  it('blocks assistant, folder and clear operations from mutating archived products', async () => {
-    const item = await createItem();
-    const permissions = {
-      'wishlist.update': true,
-      'wishlist.remove': true,
-      'wishlist.clear': true,
-    };
-
-    const update = await assistantTools.executeTool(
-      userA.id,
-      {
-        tool: 'update_wishlist_item',
-        args: { itemId: item.id, changes: { notes: 'Assistant edit', starPriority: 1 } },
-      },
-      permissions
-    );
-    expect(update.success).toBe(false);
-    expect(update.error).toContain('restored');
-
-    const reorder = await assistantTools.executeTool(
-      userA.id,
-      { tool: 'reorder_wishlist_item', args: { itemId: item.id, newPosition: 5 } },
-      permissions
-    );
-    expect(reorder.success).toBe(false);
-
-    const remove = await assistantTools.executeTool(
-      userA.id,
-      { tool: 'remove_from_wishlist', args: { itemId: item.id } },
-      permissions
-    );
-    expect(remove.success).toBe(false);
-
-    const clear = await assistantTools.executeTool(
-      userA.id,
-      { tool: 'clear_wishlist', args: { wishlistId: collectionA.id } },
-      permissions
-    );
-    expect(clear.success).toBe(true);
-    expect(clear.data).toMatchObject({ removed: 0, archivedPreserved: true });
-
-    const folderService = new folderSuggestions.FolderSuggestionService({} as never);
-    await folderService.applyFolder(
-      {
-        wishlistId: collectionA.id,
-        itemIds: [item.id],
-        folderName: 'Archived folder should not exist',
-      },
-      userA.id
-    );
-
-    const stored = await prisma.wishlistItem.findUnique({ where: { id: item.id } });
-    expect(stored).not.toBeNull();
-    expect(stored?.notes).toBe('Wait for a sale');
-    expect(stored?.starPriority).toBe(3);
-    expect(stored?.position).toBe(0);
-    expect(stored?.category).toBe('Audio');
-    await expect(
-      prisma.wishlistCategory.findFirst({
-        where: { wishlistId: collectionA.id, name: 'Archived folder should not exist' },
-      })
-    ).resolves.toBeNull();
   });
 
   it('restores without duplicating the item or losing metadata', async () => {

@@ -1,8 +1,9 @@
 /**
  * POST /api/wishlists/add-item
  *
- * Add a product to a wishlist from AI/Product Getter results.
- * Handles both existing products (by productId) and new manual entries.
+ * Add a product to a wishlist from a lookup result, URL import, or manual
+ * entry. Extended product data (sellers, gallery, specs, price history) is
+ * stored in the item's metadata column.
  */
 
 import { revalidatePath } from 'next/cache';
@@ -86,6 +87,19 @@ export async function POST(request: Request) {
     image: (body.image as string) || null,
   });
 
+  // Extended data is optional and must be a JSON object when supplied.
+  let metadata: string | null = null;
+  if (typeof body.metadata === 'string' && body.metadata.trim()) {
+    try {
+      const parsed = JSON.parse(body.metadata) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        metadata = JSON.stringify(parsed);
+      }
+    } catch {
+      metadata = null;
+    }
+  }
+
   // Create the wishlist item
   await prisma.wishlistItem.create({
     data: {
@@ -98,8 +112,12 @@ export async function POST(request: Request) {
       brand: (body.brand as string) || null,
       retailer: (body.retailer as string) || null,
       currentPrice: body.currentPrice != null ? Number(body.currentPrice) : null,
+      originalPrice: body.originalPrice != null ? Number(body.originalPrice) : null,
+      dealInfo: (body.dealInfo as string) || null,
       currency: (body.currency as string) || 'USD',
       category: (body.category as string) || null,
+      notes: (body.notes as string) || null,
+      metadata,
       starPriority,
       position,
     },

@@ -3,4 +3,4 @@
  */
 
 export { BraveSearchProvider, createBraveSearchProvider } from './brave';
-export type { BraveConfig, BraveResearchResult, BraveWebResult, BraveImageResult } from './brave';
+export type { BraveConfig, BraveWebResult, BraveImageResult } from './brave';

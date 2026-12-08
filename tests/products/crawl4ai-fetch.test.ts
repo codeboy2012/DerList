@@ -121,7 +121,7 @@ describe('Crawl4AI page fetching', () => {
     expect(safeFetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps AI research and AI chat on the direct fetch path', async () => {
+  it('keeps the direct fetch path when Crawl4AI is disabled', async () => {
     process.env.CRAWL4AI_URL = 'http://crawl4ai.test:11235';
     safeFetchMock.mockResolvedValue(
       new Response('<html>direct</html>', {

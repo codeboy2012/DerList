@@ -1,0 +1,102 @@
+{
+  "search_metadata": {
+    "id": "fixture-search",
+    "status": "Success"
+  },
+  "product_results": {
+    "title": "Sony WH-1000XM5 Wireless Noise Canceling Headphones",
+    "brand": "Sony",
+    "rating": 4.8,
+    "reviews": 1432,
+    "price_range": "$328.00 - $399.99",
+    "thumbnails": [
+      "//encrypted-tbn0.gstatic.com/images?q=tbn:headphones-front",
+      "https://encrypted-tbn0.gstatic.com/images?q=tbn:headphones-side",
+      "//encrypted-tbn0.gstatic.com/images?q=tbn:headphones-front"
+    ],
+    "reviews_images": ["https://images.example.com/reviews/headphones-1.jpg"],
+    "variants": [
+      {
+        "title": "Color",
+        "items": [
+          {
+            "name": "Black",
+            "image": "//encrypted-tbn0.gstatic.com/images?q=tbn:headphones-black"
+          },
+          { "name": "Any color" }
+        ]
+      }
+    ],
+    "stores": [
+      {
+        "name": "Amazon",
+        "link": "https://www.amazon.com/dp/B09XS7JWHH",
+        "title": "Sony WH-1000XM5 Wireless Headphones",
+        "price": "$328.00",
+        "extracted_price": 328,
+        "currency": "USD",
+        "shipping": "Free shipping",
+        "total": "$328.00",
+        "details_and_offers": ["Free delivery", "In stock"],
+        "logo": "//logo.clearbit.com/amazon.com"
+      },
+      {
+        "name": "Best Buy",
+        "link": "https://www.bestbuy.com/site/sony-wh1000xm5/6505727.p",
+        "title": "Sony WH-1000XM5 Wireless Noise Canceling Headphones",
+        "price": "$349.00",
+        "extracted_price": 349,
+        "shipping": "Free shipping",
+        "total": "$349.00",
+        "details_and_offers": ["Price matched", "In stock online"],
+        "logo": "https://logo.clearbit.com/bestbuy.com"
+      },
+      {
+        "name": "Walmart",
+        "link": "walmart.com/ip/sony-wh-1000xm5/123456789",
+        "title": "Sony WH-1000XM5 Headphones",
+        "price": "$399.99",
+        "extracted_price": 399.99,
+        "currency": "USD",
+        "shipping": "Shipping not available",
+        "total": "$399.99",
+        "details_and_offers": ["Sold out"],
+        "logo": "//logo.clearbit.com/walmart.com"
+      }
+    ],
+    "price_insights": {
+      "price_history": true,
+      "currency": "USD",
+      "stores": [
+        {
+          "name": "Amazon",
+          "prices": [
+            { "date": "2026-11-02", "price": "$349.99" },
+            { "date": "2026-12-01", "price": 328 }
+          ]
+        },
+        {
+          "name": "Best Buy",
+          "prices": [
+            { "date": "2026-09-15", "price": 399.99 },
+            { "date": "2026-11-20", "price": "$349.00" }
+          ]
+        },
+        {
+          "name": "Walmart",
+          "prices": [{ "date": "2026-12-05", "price": null }]
+        }
+      ]
+    },
+    "product_attributes": [
+      { "name": "Connectivity", "value": "Bluetooth 5.2" },
+      { "name": "Battery life", "value": "Up to 30 hours" }
+    ],
+    "about_the_product": {
+      "features": [
+        { "title": "Noise cancellation", "value": "Industry-leading noise cancellation" },
+        { "title": "Connectivity", "value": "Bluetooth 5.2" }
+      ]
+    }
+  }
+}

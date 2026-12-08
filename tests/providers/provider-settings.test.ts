@@ -29,27 +29,27 @@ beforeEach(() => {
 const configuredProvider = {
   id: 'config-1',
   userId: 'user-1',
-  category: 'AI' as const,
-  providerId: 'openai',
-  name: 'OpenAI',
+  category: 'SHOPPING_SEARCH' as const,
+  providerId: 'serpapi',
+  name: 'SerpAPI',
   enabled: true,
   priority: 0,
   isDefault: true,
   lastStatus: 'UNKNOWN',
   lastError: null,
-  config: { model: 'gpt-6.2-sol' },
+  config: { apiKey: 'serp-key' },
   createdAt: new Date('2026-11-30T00:00:00.000Z'),
   updatedAt: new Date('2026-11-30T00:00:00.000Z'),
 };
 
-function createService(chat: ReturnType<typeof vi.fn>) {
+function createService(search: ReturnType<typeof vi.fn>) {
   const manager = {
-    getProviderById: vi.fn().mockResolvedValue({ chat }),
+    getProviderById: vi.fn().mockResolvedValue({ search }),
   };
 
   return {
     service: new ProviderSettingsService(manager as unknown as ProviderManager),
-    chat,
+    search,
   };
 }
 
@@ -83,13 +83,10 @@ describe('recommended Brave search default', () => {
     expect(result.isDefault).toBe(true);
   });
 
-  it('does not make another search provider default automatically', async () => {
+  it('makes a newly added SerpAPI config the default immediately', async () => {
     vi.mocked(ProviderRepository.create).mockResolvedValue({
       ...configuredProvider,
-      category: 'SHOPPING_SEARCH',
-      providerId: 'serpapi',
-      name: 'SerpAPI',
-      isDefault: false,
+      isDefault: true,
     });
 
     const service = new ProviderSettingsService({} as ProviderManager);
@@ -101,9 +98,9 @@ describe('recommended Brave search default', () => {
       config: { apiKey: 'serp-key' },
     });
 
-    expect(ProviderRepository.clearDefault).not.toHaveBeenCalled();
+    expect(ProviderRepository.clearDefault).toHaveBeenCalledWith('user-1', 'SHOPPING_SEARCH');
     expect(ProviderRepository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ providerId: 'serpapi', isDefault: false })
+      expect.objectContaining({ providerId: 'serpapi', isDefault: true })
     );
   });
 });
@@ -237,14 +234,32 @@ describe('global provider policy in provider settings', () => {
   it('still allows the provider when it is globally enabled', async () => {
     vi.mocked(ProviderRepository.findById).mockResolvedValue(configuredProvider);
     prismaMock.providerRegistry.findUnique.mockResolvedValue({ enabled: true });
-    const { service, chat } = createService(
-      vi.fn().mockResolvedValue({ content: 'OK', model: 'gpt-6.2-sol' })
-    );
+    const { service, search } = createService(vi.fn().mockResolvedValue([]));
 
     const result = await service.testProvider('config-1', 'user-1');
 
     expect(result.success).toBe(true);
-    expect(chat).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('account provider state in provider settings', () => {
+  it('does not send a test request while the provider is disabled for the account', async () => {
+    vi.mocked(ProviderRepository.findById).mockResolvedValue({
+      ...configuredProvider,
+      enabled: false,
+    });
+    const getProviderById = vi.fn();
+    const service = new ProviderSettingsService({ getProviderById } as unknown as ProviderManager);
+
+    const result = await service.testProvider('config-1', 'user-1');
+
+    expect(result.success).toBe(false);
+    expect(result.status).toBe('UNKNOWN');
+    expect(result.message).toBe(
+      'This provider is disabled for this account. Enable it before testing.'
+    );
+    expect(getProviderById).not.toHaveBeenCalled();
   });
 });
 
@@ -259,33 +274,32 @@ describe('provider settings test action', () => {
     vi.useRealTimers();
   });
 
-  it('waits for an AI reply and returns sanitized diagnostics', async () => {
-    const { service, chat } = createService(
-      vi.fn().mockResolvedValue({ content: 'OK', model: 'gpt-6.2-sol' })
+  it('runs a one-result product search and records sanitized diagnostics', async () => {
+    const { service, search } = createService(
+      vi.fn().mockResolvedValue([{ title: 'Wireless headphones', url: 'https://example.test' }])
     );
 
     const result = await service.testProvider('config-1', 'user-1');
 
-    expect(chat).toHaveBeenCalledTimes(1);
-    expect(chat.mock.calls[0][1]).toMatchObject({ maxTokens: 1024, temperature: 0 });
-    expect(chat.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+    expect(search).toHaveBeenCalledWith('wireless headphones', { maxResults: 1 });
     expect(result.success).toBe(true);
-    expect(result.message).toContain('Reply received in');
-    expect(result.logs?.join('\n')).toContain('Reply: OK');
+    expect(result.message).toContain('Connected — 1 result');
+    expect(result.logs?.join('\n')).toContain('Search returned 1 result(s).');
+    expect(vi.mocked(ProviderRepository.updateHealth)).toHaveBeenCalledWith('config-1', true);
   });
 
-  it('returns a timeout message and diagnostics when no reply arrives', async () => {
+  it('returns a timeout message and diagnostics when no result arrives', async () => {
     vi.useFakeTimers();
 
     const { service } = createService(vi.fn(() => new Promise<never>(() => {})));
 
     const pending = service.testProvider('config-1', 'user-1');
-    await vi.advanceTimersByTimeAsync(25_000);
+    await vi.advanceTimersByTimeAsync(20_000);
     const result = await pending;
 
     expect(result.success).toBe(false);
-    expect(result.message).toBe('No reply within 25 seconds — the provider timed out.');
-    expect(result.logs?.join('\n')).toContain('the request was aborted');
+    expect(result.message).toBe('No reply within 20 seconds — the provider timed out.');
+    expect(result.logs?.join('\n')).toContain('No reply within the timeout');
     // A slow reply is transient: the provider stays eligible for retries.
     expect(vi.mocked(ProviderRepository.updateHealth)).toHaveBeenCalledWith(
       'config-1',
@@ -295,26 +309,20 @@ describe('provider settings test action', () => {
     );
   });
 
-  it('blocks providers that are out of credits instead of retrying them', async () => {
+  it('marks rate limits as transient instead of blocking the provider', async () => {
     const { service } = createService(
-      vi
-        .fn()
-        .mockRejectedValue(
-          new Error(
-            'OpenAI API error (429): {"error":{"message":"You have no credits remaining.","type":"insufficient_quota","code":"credit_balance_exhausted"}}'
-          )
-        )
+      vi.fn().mockRejectedValue(new Error('SerpAPI error (429): rate limit exceeded'))
     );
 
     const result = await service.testProvider('config-1', 'user-1');
 
     expect(result.success).toBe(false);
-    expect(result.message).toBe('Out of credits');
+    expect(result.status).toBe('UNKNOWN');
     expect(vi.mocked(ProviderRepository.updateHealth)).toHaveBeenCalledWith(
       'config-1',
       false,
-      'Out of credits',
-      'UNHEALTHY'
+      expect.stringContaining('429'),
+      'UNKNOWN'
     );
   });
 
@@ -323,23 +331,21 @@ describe('provider settings test action', () => {
       vi
         .fn()
         .mockRejectedValue(
-          new Error(
-            'OpenAI API error (401): {"error":{"message":"Incorrect API key provided: sk-proj-secret123456"}}'
-          )
+          new Error('SerpAPI error (401): {"error":"Invalid API key","api_key":"secret123456"}')
         )
     );
 
     const result = await service.testProvider('config-1', 'user-1');
     const diagnostics = result.logs?.join('\n') ?? '';
 
-    expect(result.message).toBe('Invalid API key');
-    expect(diagnostics).toContain('[redacted-key]');
+    expect(result.success).toBe(false);
+    expect(result.status).toBe('UNHEALTHY');
+    expect(diagnostics).toContain('[redacted]');
     expect(diagnostics).not.toContain('secret123456');
-    // A definitive failure keeps the provider out of rotation until re-tested.
     expect(vi.mocked(ProviderRepository.updateHealth)).toHaveBeenCalledWith(
       'config-1',
       false,
-      'Invalid API key',
+      expect.any(String),
       'UNHEALTHY'
     );
   });

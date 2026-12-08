@@ -1,9 +1,8 @@
 /**
  * Crawl4AI page fetcher.
  *
- * Crawl4AI is the preferred crawler for product-page fetches (imports,
- * identification and price sync). AI chat and AI research use the direct fetch
- * path because they intentionally keep their existing sources.
+ * Crawl4AI is the preferred crawler for product-page fetches (imports and
+ * price sync).
  *
  * Two deployments are supported:
  * - Self-hosted Crawl4AI server: POST {CRAWL4AI_URL}/crawl

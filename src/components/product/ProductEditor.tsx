@@ -1,36 +1,14 @@
 'use client';
 
 /**
- * ProductEditor — The unified component for adding and editing products.
+ * ProductEditor — the single add/edit form.
  *
- * Used everywhere:
- * - Manual add (empty draft)
- * - Edit existing item (populated from DB)
- * - Import preview (populated from URL extraction)
- * - Search result (populated from search)
- * - AI identification (populated from AI)
- *
- * Features:
- * - AI confidence display with percentage
- * - Field source indicators (AI verified, URL verified, Search verified, Keepa verified)
- * - Import status display (analyzing, identifying, verifying, ready, etc.)
- * - No-AI-configured warning with manual entry prompt
- * - AI activity timeline
- *
- * Same fields, same validation, same save logic.
+ * Used by manual entry, product URL import, product lookup, and the wishlist
+ * item drawer. Every value comes from the page, the
+ * provider, or the user.
  */
-import { useRef, useState } from 'react';
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  Info,
-  Loader2,
-  Shield,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { useState } from 'react';
+import { AlertCircle, CheckCircle2, ChevronDown, Loader2, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { escapeHtmlAttribute } from '@/lib/html/text';
 import { toSafeImageSrc } from '@/lib/security/url';
@@ -59,264 +37,25 @@ export interface ProductEditorDraft {
   upc?: string;
   mpn?: string;
   notes?: string;
-}
-
-export interface AIIdentificationInfo {
-  /** Current import status */
-  importStatus: string;
-  /** Overall confidence 0-100 */
-  confidence?: number;
-  /** Per-field source tracking */
-  fieldSources?: Record<string, string>;
-  /** Activity timeline */
-  activity?: Array<{
-    step: string;
-    status: string;
-    message: string;
-    timestamp: string;
-  }>;
-  /** AI provider used */
-  provider?: string;
-  /** Whether identification was successful */
-  identified: boolean;
-  /** Status message */
-  message?: string;
+  /** Extended data (sellers, gallery, specs, price history) stored as JSON. */
+  metadata?: Record<string, unknown>;
 }
 
 export interface ProductEditorProps {
-  /** Pre-filled data (from import, search, AI, or existing item) */
+  /** Pre-filled data from an import, lookup result, or existing item. */
   draft?: ProductEditorDraft;
-  /** Wishlist ID to save to */
+  /** Wishlist ID to save to. */
   wishlistId: string;
-  /** Controls save behavior */
+  /** Controls save behavior. */
   mode: 'create' | 'edit';
-  /** Item ID when editing */
+  /** Item ID when editing. */
   itemId?: string;
-  /** Called after successful save */
+  /** Called after a successful save. */
   onSave?: () => void;
-  /** Called when user cancels */
+  /** Called when the user cancels. */
   onCancel?: () => void;
-  /** Optional class name */
+  /** Optional class name. */
   className?: string;
-  /** AI identification metadata (from identification pipeline) */
-  aiInfo?: AIIdentificationInfo;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Sub-Components
-// ─────────────────────────────────────────────────────────────────────────────
-
-/** Field source badge — shows where a field value came from */
-function FieldSourceBadge({ source }: { source?: string }) {
-  if (!source) return null;
-
-  const config = getSourceConfig(source);
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[9px] font-medium tracking-wide uppercase',
-        config.className
-      )}
-      title={config.label}
-    >
-      {config.icon}
-      {config.shortLabel}
-    </span>
-  );
-}
-
-function getSourceConfig(source: string): {
-  label: string;
-  shortLabel: string;
-  className: string;
-  icon: React.ReactNode;
-} {
-  switch (source) {
-    case 'ai':
-    case 'ai-identification':
-    case 'ai-knowledge':
-    case 'ai-from-evidence':
-      return {
-        label: 'AI verified',
-        shortLabel: 'AI',
-        className: 'bg-purple-500/10 text-purple-600',
-        icon: <Sparkles className="h-2 w-2" />,
-      };
-    case 'url':
-    case 'user-input':
-      return {
-        label: 'URL verified',
-        shortLabel: 'URL',
-        className: 'bg-blue-500/10 text-blue-600',
-        icon: <CheckCircle2 className="h-2 w-2" />,
-      };
-    case 'search':
-    case 'search-provider':
-    case 'serpapi':
-    case 'brave':
-      return {
-        label: 'Search verified',
-        shortLabel: 'Search',
-        className: 'bg-green-500/10 text-green-600',
-        icon: <CheckCircle2 className="h-2 w-2" />,
-      };
-    case 'keepa':
-      return {
-        label: 'Keepa verified',
-        shortLabel: 'Keepa',
-        className: 'bg-orange-500/10 text-orange-600',
-        icon: <Shield className="h-2 w-2" />,
-      };
-    case 'structured-data':
-      return {
-        label: 'Page data',
-        shortLabel: 'Page',
-        className: 'bg-slate-500/10 text-slate-600',
-        icon: <CheckCircle2 className="h-2 w-2" />,
-      };
-    case 'manual':
-    case 'user':
-      return {
-        label: 'Manual entry',
-        shortLabel: 'Manual',
-        className: 'bg-slate-500/10 text-slate-500',
-        icon: null,
-      };
-    default:
-      return {
-        label: source,
-        shortLabel: source,
-        className: 'bg-slate-500/10 text-slate-500',
-        icon: null,
-      };
-  }
-}
-
-/** Import status banner */
-function ImportStatusBanner({ aiInfo }: { aiInfo: AIIdentificationInfo }) {
-  const { importStatus, confidence, message } = aiInfo;
-
-  switch (importStatus) {
-    case 'no_ai_configured':
-      return (
-        <div className="border-warning/30 bg-warning/5 flex items-start gap-3 rounded-lg border px-4 py-3">
-          <AlertTriangle className="text-warning mt-0.5 h-4 w-4 shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
-              AI identification isn&apos;t configured
-            </p>
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              DerList can&apos;t automatically identify this product yet. Please enter the product
-              details manually below.
-            </p>
-          </div>
-        </div>
-      );
-
-    case 'ready':
-      return (
-        <div className="border-success/30 bg-success/5 flex items-center gap-2 rounded-lg border px-4 py-2.5">
-          <CheckCircle2 className="text-success h-4 w-4 shrink-0" />
-          <span className="text-sm font-medium text-green-800 dark:text-green-200">
-            AI identified — {confidence}% confidence
-          </span>
-        </div>
-      );
-
-    case 'needs_review':
-      return (
-        <div className="border-accent/30 bg-accent/5 flex items-center gap-2 rounded-lg border px-4 py-2.5">
-          <Info className="text-accent h-4 w-4 shrink-0" />
-          <span className="text-sm font-medium">
-            Product identified — please review ({confidence}% confidence)
-          </span>
-        </div>
-      );
-
-    case 'conflict':
-      return (
-        <div className="border-danger/30 bg-danger/5 flex items-start gap-2 rounded-lg border px-4 py-2.5">
-          <AlertCircle className="text-danger mt-0.5 h-4 w-4 shrink-0" />
-          <div>
-            <p className="text-danger text-sm font-medium">Identity conflict detected</p>
-            {message && <p className="text-muted-foreground mt-0.5 text-xs">{message}</p>}
-          </div>
-        </div>
-      );
-
-    case 'failed':
-      return (
-        <div className="border-danger/30 bg-danger/5 flex items-start gap-2 rounded-lg border px-4 py-2.5">
-          <AlertCircle className="text-danger mt-0.5 h-4 w-4 shrink-0" />
-          <div>
-            <p className="text-danger text-sm font-medium">
-              Couldn&apos;t reliably identify this product
-            </p>
-            <p className="text-muted-foreground mt-0.5 text-xs">
-              {message ||
-                "The connected AI couldn't verify enough information from this URL. Please enter the product details manually."}
-            </p>
-          </div>
-        </div>
-      );
-
-    case 'identifying':
-      return (
-        <div className="bg-accent/5 flex items-center gap-2 rounded-lg border px-4 py-2.5">
-          <Loader2 className="text-accent h-4 w-4 animate-spin" />
-          <span className="text-sm">AI is identifying this product...</span>
-        </div>
-      );
-
-    case 'verifying':
-      return (
-        <div className="bg-accent/5 flex items-center gap-2 rounded-lg border px-4 py-2.5">
-          <Shield className="text-accent h-4 w-4" />
-          <span className="text-sm">Verifying product information...</span>
-        </div>
-      );
-
-    default:
-      return null;
-  }
-}
-
-/** AI Activity Timeline panel */
-function AIActivityTimeline({ activity }: { activity: AIIdentificationInfo['activity'] }) {
-  if (!activity || activity.length === 0) return null;
-
-  return (
-    <div className="border-border rounded-lg border p-3">
-      <h4 className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase">
-        AI Activity
-      </h4>
-      <div className="space-y-1.5">
-        {activity.map((item, idx) => (
-          <div key={idx} className="flex items-center gap-2 text-xs">
-            {item.status === 'completed' && (
-              <CheckCircle2 className="text-success h-3 w-3 shrink-0" />
-            )}
-            {item.status === 'in_progress' && (
-              <Loader2 className="text-accent h-3 w-3 shrink-0 animate-spin" />
-            )}
-            {item.status === 'failed' && <AlertCircle className="text-danger h-3 w-3 shrink-0" />}
-            {item.status === 'skipped' && (
-              <span className="text-muted-foreground h-3 w-3 shrink-0 text-center">—</span>
-            )}
-            <span
-              className={cn(
-                'text-foreground',
-                item.status === 'failed' && 'text-danger',
-                item.status === 'skipped' && 'text-muted-foreground line-through'
-              )}
-            >
-              {item.message}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -331,9 +70,7 @@ export function ProductEditor({
   onSave,
   onCancel,
   className,
-  aiInfo,
 }: ProductEditorProps) {
-  // Form state
   const [title, setTitle] = useState(draft?.title ?? '');
   const [description, setDescription] = useState(draft?.description ?? '');
   const [url, setUrl] = useState(draft?.url ?? '');
@@ -348,29 +85,15 @@ export function ProductEditor({
   const [sku, setSku] = useState(draft?.sku ?? '');
   const [notes, setNotes] = useState(draft?.notes ?? '');
 
-  // Extended fields
   const [asin] = useState(draft?.asin ?? '');
   const [upc] = useState(draft?.upc ?? '');
   const [mpn] = useState(draft?.mpn ?? '');
 
-  // UI state
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [aiStatus, setAiStatus] = useState<'idle' | 'loading' | 'done' | 'error' | 'no_ai'>(
-    aiInfo?.importStatus === 'no_ai_configured' ? 'no_ai' : aiInfo?.identified ? 'done' : 'idle'
-  );
-  const [aiMessage, setAiMessage] = useState(
-    aiInfo?.identified
-      ? `AI identified — ${aiInfo.confidence ?? 0}% confidence`
-      : (aiInfo?.message ?? '')
-  );
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
-  const formRef = useRef<HTMLFormElement>(null);
-
-  // Field sources from AI identification
-  const fieldSources = aiInfo?.fieldSources ?? {};
   const safeImagePreview =
     image.startsWith('https://') ||
     image.startsWith('http://') ||
@@ -379,81 +102,8 @@ export function ProductEditor({
       ? toSafeImageSrc(image)
       : null;
 
-  // ─── AI Identify ───
-
-  const handleIdentify = async () => {
-    const identifyInput = url || title;
-    if (!identifyInput.trim() || identifyInput.length < 2) {
-      setAiStatus('error');
-      setAiMessage('Enter a product name or URL first (at least 2 characters).');
-      return;
-    }
-
-    setAiStatus('loading');
-    setAiMessage('AI is identifying this product...');
-
-    try {
-      const res = await fetch('/api/products/identify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ input: identifyInput }),
-      });
-
-      const data = await res.json();
-
-      // Handle no-AI-configured
-      if (data.aiIdentification?.importStatus === 'no_ai_configured') {
-        setAiStatus('no_ai');
-        setAiMessage("AI identification isn't configured. Please enter product details manually.");
-        return;
-      }
-
-      if (!data.success || !data.candidates?.length) {
-        setAiStatus('error');
-        setAiMessage(
-          data.error || "Couldn't reliably identify this product. Please enter details manually."
-        );
-        return;
-      }
-
-      const candidate = data.candidates[0];
-
-      // Fill empty fields only (don't overwrite user input)
-      if (!brand && candidate.brand) setBrand(candidate.brand);
-      if (!retailer && candidate.retailer) setRetailer(candidate.retailer);
-      if (!category && candidate.category) setCategory(candidate.category);
-      if (!url && candidate.url) setUrl(candidate.url);
-      if (!image && candidate.image) setImage(candidate.image);
-      if (!sku && candidate.sku) setSku(candidate.sku);
-      if (!description && candidate.description) setDescription(candidate.description);
-      if (!currentPrice && candidate.currentPrice != null) {
-        setCurrentPrice(String(candidate.currentPrice));
-      }
-      if (!originalPrice && candidate.originalPrice != null) {
-        setOriginalPrice(String(candidate.originalPrice));
-      }
-      if (!dealInfo && candidate.dealInfo) setDealInfo(candidate.dealInfo);
-      if (candidate.currency && candidate.currency !== 'USD') {
-        setCurrency(candidate.currency);
-      }
-
-      // Update title if AI found a better/more complete one
-      if (candidate.title && candidate.title.length > title.length) {
-        setTitle(candidate.title);
-      }
-
-      setAiStatus('done');
-      setAiMessage(`AI identified — ${candidate.confidence}% confidence`);
-    } catch {
-      setAiStatus('error');
-      setAiMessage('Failed to connect. Try again later.');
-    }
-  };
-
-  // ─── Submit ───
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
 
     if (!title.trim()) {
       setError('Product name is required.');
@@ -481,21 +131,21 @@ export function ProductEditor({
     if (asin) formData.set('asin', asin);
     if (upc) formData.set('upc', upc);
     if (mpn) formData.set('mpn', mpn);
+    if (draft?.metadata) formData.set('metadata', JSON.stringify(draft.metadata));
     if (itemId) formData.set('itemId', itemId);
 
     try {
-      const endpoint = mode === 'edit' ? '/api/wishlists/add-item' : '/api/wishlists/add-item';
-
-      const res = await fetch(endpoint, {
+      const response = await fetch('/api/wishlists/add-item', {
         method: 'POST',
         body: formData,
       });
+      const result = (await response.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+      } | null;
 
-      const result = await res.json();
-
-      if (!result.success && !res.ok) {
-        setError(result.error || 'Failed to save. Please try again.');
-        setIsSubmitting(false);
+      if (!response.ok || !result?.success) {
+        setError(result?.error || 'Failed to save. Please try again.');
         return;
       }
 
@@ -507,8 +157,6 @@ export function ProductEditor({
       setIsSubmitting(false);
     }
   };
-
-  // ─── Success State ───
 
   if (success) {
     return (
@@ -545,8 +193,6 @@ export function ProductEditor({
             setCategory('');
             setSku('');
             setNotes('');
-            setAiStatus('idle');
-            setAiMessage('');
           }}
         >
           Add Another
@@ -555,18 +201,8 @@ export function ProductEditor({
     );
   }
 
-  // ─── Form ───
-
   return (
-    <form
-      ref={formRef}
-      onSubmit={handleSubmit}
-      className={cn('flex flex-col gap-4', className)}
-      noValidate
-    >
-      {/* Import Status Banner */}
-      {aiInfo && <ImportStatusBanner aiInfo={aiInfo} />}
-
+    <form onSubmit={handleSubmit} className={cn('flex flex-col gap-4', className)} noValidate>
       {error && (
         <div className="border-danger/30 bg-danger/5 text-danger flex items-center gap-2 rounded-lg border px-4 py-3 text-sm">
           <AlertCircle className="h-4 w-4 shrink-0" />
@@ -574,72 +210,19 @@ export function ProductEditor({
         </div>
       )}
 
-      {/* AI Activity Timeline */}
-      {aiInfo?.activity && aiInfo.activity.length > 0 && (
-        <AIActivityTimeline activity={aiInfo.activity} />
-      )}
-
-      {/* Title + AI Identify */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2">
-          <label htmlFor="pe-title" className="text-sm font-medium">
-            Product Name <span className="text-danger">*</span>
-          </label>
-          <FieldSourceBadge source={fieldSources.name} />
-        </div>
-        <div className="flex gap-2">
-          <Input
-            id="pe-title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. NVIDIA RTX 5070 Ti"
-            className="flex-1"
-            required
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="shrink-0 gap-1.5 text-xs"
-            onClick={handleIdentify}
-            disabled={aiStatus === 'loading'}
-          >
-            {aiStatus === 'loading' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            {aiStatus === 'loading' ? 'Identifying...' : 'Identify'}
-          </Button>
-        </div>
-
-        {/* AI Status */}
-        {aiStatus === 'loading' && (
-          <div className="bg-accent/5 flex items-center gap-2 rounded-md px-2.5 py-1.5">
-            <Loader2 className="text-accent h-3 w-3 animate-spin" />
-            <span className="text-accent text-[11px]">{aiMessage}</span>
-          </div>
-        )}
-        {aiStatus === 'done' && (
-          <div className="bg-success/5 flex items-center gap-2 rounded-md px-2.5 py-1.5">
-            <CheckCircle2 className="text-success h-3 w-3" />
-            <span className="text-success text-[11px]">{aiMessage}</span>
-          </div>
-        )}
-        {aiStatus === 'error' && (
-          <div className="bg-danger/5 rounded-md px-2.5 py-1.5">
-            <span className="text-danger text-[11px]">{aiMessage}</span>
-          </div>
-        )}
-        {aiStatus === 'no_ai' && (
-          <div className="bg-warning/5 flex items-center gap-2 rounded-md px-2.5 py-1.5">
-            <AlertTriangle className="text-warning h-3 w-3" />
-            <span className="text-warning text-[11px]">{aiMessage}</span>
-          </div>
-        )}
+        <label htmlFor="pe-title" className="text-sm font-medium">
+          Product Name <span className="text-danger">*</span>
+        </label>
+        <Input
+          id="pe-title"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          placeholder="e.g. NVIDIA RTX 5070 Ti"
+          required
+        />
       </div>
 
-      {/* Image Preview */}
       {safeImagePreview && (
         <div className="relative w-fit">
           <img
@@ -655,41 +238,29 @@ export function ProductEditor({
           >
             <X className="h-3 w-3" />
           </button>
-          {fieldSources.image && (
-            <div className="absolute -right-1 -bottom-1">
-              <FieldSourceBadge source={fieldSources.image} />
-            </div>
-          )}
         </div>
       )}
 
-      {/* Core Fields */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <label htmlFor="pe-brand" className="text-sm font-medium">
-              Brand
-            </label>
-            <FieldSourceBadge source={fieldSources.brand} />
-          </div>
+          <label htmlFor="pe-brand" className="text-sm font-medium">
+            Brand
+          </label>
           <Input
             id="pe-brand"
             value={brand}
-            onChange={(e) => setBrand(e.target.value)}
+            onChange={(event) => setBrand(event.target.value)}
             placeholder="e.g. Apple, NVIDIA"
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <label htmlFor="pe-category" className="text-sm font-medium">
-              Category
-            </label>
-            <FieldSourceBadge source={fieldSources.category} />
-          </div>
+          <label htmlFor="pe-category" className="text-sm font-medium">
+            Category
+          </label>
           <Input
             id="pe-category"
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(event) => setCategory(event.target.value)}
             placeholder="e.g. Headphones, GPU"
           />
         </div>
@@ -700,37 +271,31 @@ export function ProductEditor({
           <Input
             id="pe-url"
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(event) => setUrl(event.target.value)}
             type="url"
             placeholder="https://..."
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <label htmlFor="pe-image" className="text-sm font-medium">
-              Image URL
-            </label>
-            <FieldSourceBadge source={fieldSources.image} />
-          </div>
+          <label htmlFor="pe-image" className="text-sm font-medium">
+            Image URL
+          </label>
           <Input
             id="pe-image"
             value={image}
-            onChange={(e) => setImage(e.target.value)}
+            onChange={(event) => setImage(event.target.value)}
             type="url"
             placeholder="https://..."
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            <label htmlFor="pe-price" className="text-sm font-medium">
-              Price
-            </label>
-            <FieldSourceBadge source={fieldSources.price} />
-          </div>
+          <label htmlFor="pe-price" className="text-sm font-medium">
+            Price
+          </label>
           <Input
             id="pe-price"
             value={currentPrice}
-            onChange={(e) => setCurrentPrice(e.target.value)}
+            onChange={(event) => setCurrentPrice(event.target.value)}
             type="number"
             step="0.01"
             min="0"
@@ -744,13 +309,12 @@ export function ProductEditor({
           <Input
             id="pe-retailer"
             value={retailer}
-            onChange={(e) => setRetailer(e.target.value)}
+            onChange={(event) => setRetailer(event.target.value)}
             placeholder="e.g. Amazon, Best Buy"
           />
         </div>
       </div>
 
-      {/* Advanced fields, collapsed by default */}
       <div className="border-border rounded-lg border">
         <button
           type="button"
@@ -782,7 +346,7 @@ export function ProductEditor({
               <Input
                 id="pe-currency"
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
+                onChange={(event) => setCurrency(event.target.value)}
                 maxLength={3}
                 placeholder="USD"
               />
@@ -794,7 +358,7 @@ export function ProductEditor({
               <Input
                 id="pe-original-price"
                 value={originalPrice}
-                onChange={(e) => setOriginalPrice(e.target.value)}
+                onChange={(event) => setOriginalPrice(event.target.value)}
                 type="number"
                 step="0.01"
                 min="0"
@@ -808,31 +372,25 @@ export function ProductEditor({
               <Input
                 id="pe-deal"
                 value={dealInfo}
-                onChange={(e) => setDealInfo(e.target.value)}
+                onChange={(event) => setDealInfo(event.target.value)}
                 placeholder="e.g. $50 off coupon"
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2">
-                <label htmlFor="pe-sku" className="text-sm font-medium">
-                  SKU
-                </label>
-                <FieldSourceBadge source={fieldSources.sku} />
-              </div>
+              <label htmlFor="pe-sku" className="text-sm font-medium">
+                SKU
+              </label>
               <Input
                 id="pe-sku"
                 value={sku}
-                onChange={(e) => setSku(e.target.value)}
+                onChange={(event) => setSku(event.target.value)}
                 placeholder="Optional"
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <div className="flex items-center gap-2">
-                <label htmlFor="pe-asin" className="text-sm font-medium">
-                  ASIN
-                </label>
-                <FieldSourceBadge source={fieldSources.asin} />
-              </div>
+              <label htmlFor="pe-asin" className="text-sm font-medium">
+                ASIN
+              </label>
               <Input
                 id="pe-asin"
                 value={asin}
@@ -860,7 +418,7 @@ export function ProductEditor({
               <Textarea
                 id="pe-desc"
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(event) => setDescription(event.target.value)}
                 placeholder="Product description..."
                 rows={2}
               />
@@ -869,7 +427,6 @@ export function ProductEditor({
         )}
       </div>
 
-      {/* Notes */}
       <div className="flex flex-col gap-1.5">
         <label htmlFor="pe-notes" className="text-sm font-medium">
           Personal Notes
@@ -877,13 +434,12 @@ export function ProductEditor({
         <Textarea
           id="pe-notes"
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={(event) => setNotes(event.target.value)}
           placeholder="Why you want this, alternatives, etc."
           rows={2}
         />
       </div>
 
-      {/* Actions */}
       <div className="flex gap-2 pt-2">
         <Button type="submit" disabled={isSubmitting} size="sm" className="gap-2">
           {isSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

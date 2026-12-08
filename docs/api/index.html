@@ -81,81 +81,41 @@
 }</code></pre>
       <p><strong>Response:</strong> <code>201</code> — New wishlist object.</p>
 
-      <h3>Suggest Folder</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/wishlists/suggest-folder</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
-  "wishlistId": "string",
-  "itemIds": ["string"]
-}</code></pre>
-      <p><strong>Response:</strong> <code>200</code> — Array of suggested folder names with confidence scores.</p>
-
-      <h3>Apply Folder</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/wishlists/apply-folder</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
-  "wishlistId": "string",
-  "itemIds": ["string"],
-  "category": "string"
-}</code></pre>
-      <p><strong>Response:</strong> <code>200</code> — Updated items count.</p>
-
-      <h3>Organize Wishlist (AI)</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/wishlists/organize</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
-  "wishlistId": "string",
-  "mode": "analyze | apply",
-  "operations": ["rename", "categorize", "deduplicate"]
-}</code></pre>
-      <p><strong>Response (analyze):</strong> <code>200</code> — Preview of proposed changes.</p>
-      <p><strong>Response (apply):</strong> <code>200</code> — Summary of applied changes.</p>
-
-      <hr>
-
       <h2>Products</h2>
 
-      <h3>Identify Product</h3>
+      <h3>Lookup Products</h3>
       <table>
         <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/products/identify</code></td></tr>
+          <tr><td><strong>Method</strong></td><td><code>GET</code></td></tr>
+          <tr><td><strong>Path</strong></td><td><code>/api/products/lookup?q=...</code></td></tr>
           <tr><td><strong>Auth</strong></td><td>Required</td></tr>
         </tbody>
       </table>
-      <pre><code>{
-  "input": "string (URL, product name, or search query)"
-}</code></pre>
-      <p><strong>Response:</strong> <code>200</code> — Identified product with title, brand, image, price, and identifiers.</p>
+      <p>SearchOS discovers product pages and SerpAPI returns Google Shopping matches. The browser never receives either key.</p>
+      <p><strong>Response:</strong> <code>200</code> — <code>{ success, products, webResults, providers, serpapiConfigured, searchosConfigured }</code>.</p>
 
-      <h3>Enrich Product</h3>
+      <h3>Product Detail</h3>
+      <table>
+        <tbody>
+          <tr><td><strong>Method</strong></td><td><code>GET</code></td></tr>
+          <tr><td><strong>Path</strong></td><td><code>/api/products/detail?productId=...&amp;pageToken=...</code></td></tr>
+          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
+        </tbody>
+      </table>
+      <p>Returns the SerpAPI gallery, every seller with price/shipping/availability, attributes, and Google price history when published.</p>
+
+      <h3>Import Product URL</h3>
       <table>
         <tbody>
           <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/products/enrich</code></td></tr>
+          <tr><td><strong>Path</strong></td><td><code>/api/products/url</code></td></tr>
           <tr><td><strong>Auth</strong></td><td>Required</td></tr>
         </tbody>
       </table>
       <pre><code>{
-  "itemId": "string",
-  "fields": ["specifications", "sellers", "identifiers", "description"] (optional)
+  "url": "https://example.com/product"
 }</code></pre>
-      <p><strong>Response:</strong> <code>200</code> — Enriched product data for the specified fields.</p>
+      <p><strong>Response:</strong> <code>200</code> — One draft for the normal ProductEditor review.</p>
 
       <hr>
 
@@ -172,8 +132,8 @@
       <p><strong>GET</strong> — Returns all configured providers for the current user.</p>
       <p><strong>POST</strong> — Create a new provider configuration:</p>
       <pre><code>{
-  "category": "ai | search | price",
-  "providerId": "openrouter | openai | serpapi | keepa",
+  "category": "SHOPPING_SEARCH",
+  "providerId": "serpapi | brave",
   "name": "string",
   "config": { "apiKey": "string", ... },
   "priority": "number",
@@ -211,79 +171,6 @@
       <p><strong>Response:</strong> <code>201</code> — <code>{ "id": "string", "url": "string", "filename": "string" }</code></p>
 
       <hr>
-
-      <h2>AI</h2>
-
-      <h3>AI Chat</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/ai/chat</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
-  "message": "string",
-  "conversationId": "string (optional)"
-}</code></pre>
-      <p><strong>Response:</strong> <code>200</code> — Streamed or JSON response with AI reply.</p>
-
-      <h3>Parse Products</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/ai/parse-products</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
-  "text": "string (multi-line product list, URLs, or natural language)"
-}</code></pre>
-      <p><strong>Response:</strong> <code>200</code> — Array of parsed product objects.</p>
-
-      <h3>Parse Image</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/ai/parse-image</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-          <tr><td><strong>Content-Type</strong></td><td><code>multipart/form-data</code></td></tr>
-        </tbody>
-      </table>
-      <p><strong>Form Fields:</strong></p>
-      <ul>
-        <li><code>image</code> — Image file containing product(s)</li>
-      </ul>
-      <p><strong>Response:</strong> <code>200</code> — Array of products identified in the image.</p>
-
-      <hr>
-
-      <h2>Shopping Assistant</h2>
-
-      <h3>List Conversations</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>GET</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/assistant/conversations</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <p><strong>Response:</strong> <code>200</code> — Array of conversation objects with id, title, and last message timestamp.</p>
-
-      <h3>Query Assistant</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/assistant/query</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
-  "query": "string",
-  "conversationId": "string (optional)",
-  "wishlistId": "string (optional, context for recommendations)"
-}</code></pre>
-      <p><strong>Response:</strong> <code>200</code> — AI response with optional product recommendations.</p>
 
     </div>
   </div>

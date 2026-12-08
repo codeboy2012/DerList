@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Bot, Image, Key, LayoutDashboard, List, Palette, Settings, User } from 'lucide-react';
+import { Image, Key, LayoutDashboard, List, Palette, Settings, User } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
 type NavItem = {
@@ -34,10 +34,7 @@ const groups: NavGroup[] = [
   },
   {
     label: 'Connections',
-    items: [
-      { href: '/settings/providers', label: 'API Providers', icon: Settings },
-      { href: '/settings/ai', label: 'AI Settings', icon: Bot },
-    ],
+    items: [{ href: '/settings/providers', label: 'API Providers', icon: Settings }],
   },
 ];
 
@@ -48,7 +45,7 @@ function linkClass(active: boolean) {
   return cn(
     linkBase,
     active
-      ? 'bg-accent/10 text-accent'
+      ? 'bg-accent/10 text-accent-text'
       : 'text-muted-foreground hover:bg-surface hover:text-foreground'
   );
 }

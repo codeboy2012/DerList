@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     const provider = await providerSettings.addProvider({
       userId: user.id,
       providerId,
-      category: category as 'AI' | 'SHOPPING_SEARCH' | 'PRICE' | 'VISION',
+      category: category as 'SHOPPING_SEARCH',
       name: name || providerId,
       config,
     });

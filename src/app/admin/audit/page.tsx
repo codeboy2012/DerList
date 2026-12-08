@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
-
 import Link from 'next/link';
-
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent } from '@/components/ui/Card';
+import { ScrollText, Search } from 'lucide-react';
 import { getActionLabel } from '@/lib/audit';
 import { formatDate } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
+import { firstSearchParam, type SearchParam } from '@/lib/search-params';
 import { siteConfig } from '@/lib/site-config';
-import { ScrollText, Search } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card, CardContent } from '@/components/ui/Card';
 
 export const metadata: Metadata = {
   title: `Audit Log — ${siteConfig.name} Admin`,
@@ -18,14 +17,14 @@ export const metadata: Metadata = {
 const PAGE_SIZE = 30;
 
 interface PageProps {
-  searchParams: Promise<{ q?: string; page?: string; action?: string }>;
+  searchParams: Promise<{ q?: SearchParam; page?: SearchParam; action?: SearchParam }>;
 }
 
 export default async function AdminAuditPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const query = params.q?.trim() ?? '';
-  const actionFilter = params.action?.trim() ?? '';
-  const page = Math.max(1, parseInt(params.page ?? '1', 10));
+  const query = (firstSearchParam(params.q) ?? '').trim();
+  const actionFilter = (firstSearchParam(params.action) ?? '').trim();
+  const page = Math.max(1, parseInt(firstSearchParam(params.page) ?? '1', 10));
 
   const where: Record<string, unknown> = {};
 
@@ -57,10 +56,10 @@ export default async function AdminAuditPage({ searchParams }: PageProps) {
     <div className="flex flex-col gap-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <ScrollText className="h-5 w-5 text-accent" aria-hidden />
+        <ScrollText className="text-accent h-5 w-5" aria-hidden />
         <div>
-          <h1 className="text-xl font-semibold text-foreground">Audit Log</h1>
-          <p className="text-xs text-muted-foreground">{total} entries</p>
+          <h1 className="text-foreground text-xl font-semibold">Audit Log</h1>
+          <p className="text-muted-foreground text-xs">{total} entries</p>
         </div>
       </div>
 
@@ -69,13 +68,16 @@ export default async function AdminAuditPage({ searchParams }: PageProps) {
         <form action="/admin/audit" method="get" className="flex flex-1 gap-2">
           {actionFilter && <input type="hidden" name="action" value={actionFilter} />}
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Search
+              className="text-muted-foreground absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+              aria-hidden
+            />
             <input
               name="q"
               type="search"
               defaultValue={query}
               placeholder="Search by actor, target, or action..."
-              className="flex h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2 text-sm text-foreground placeholder:text-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="border-border bg-surface text-foreground placeholder:text-muted focus-visible:ring-ring focus-visible:ring-offset-background flex h-10 w-full rounded-lg border py-2 pr-3 pl-9 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
               aria-label="Search audit logs"
             />
           </div>
@@ -87,9 +89,24 @@ export default async function AdminAuditPage({ searchParams }: PageProps) {
         {/* Action type filter */}
         <div className="flex flex-wrap gap-1">
           <FilterChip href="/admin/audit" label="All" active={!actionFilter} query={query} />
-          <FilterChip href="/admin/audit?action=user" label="User" active={actionFilter === 'user'} query={query} />
-          <FilterChip href="/admin/audit?action=invitation" label="Invitation" active={actionFilter === 'invitation'} query={query} />
-          <FilterChip href="/admin/audit?action=waitlist" label="Waitlist" active={actionFilter === 'waitlist'} query={query} />
+          <FilterChip
+            href="/admin/audit?action=user"
+            label="User"
+            active={actionFilter === 'user'}
+            query={query}
+          />
+          <FilterChip
+            href="/admin/audit?action=invitation"
+            label="Invitation"
+            active={actionFilter === 'invitation'}
+            query={query}
+          />
+          <FilterChip
+            href="/admin/audit?action=waitlist"
+            label="Waitlist"
+            active={actionFilter === 'waitlist'}
+            query={query}
+          />
         </div>
       </div>
 
@@ -99,19 +116,27 @@ export default async function AdminAuditPage({ searchParams }: PageProps) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border text-left">
-                  <th className="px-4 py-3 font-medium text-muted-foreground">Action</th>
-                  <th className="hidden px-4 py-3 font-medium text-muted-foreground md:table-cell">Actor</th>
-                  <th className="hidden px-4 py-3 font-medium text-muted-foreground md:table-cell">Target</th>
-                  <th className="hidden px-4 py-3 font-medium text-muted-foreground lg:table-cell">IP</th>
-                  <th className="px-4 py-3 font-medium text-muted-foreground">Time</th>
+                <tr className="border-border border-b text-left">
+                  <th className="text-muted-foreground px-4 py-3 font-medium">Action</th>
+                  <th className="text-muted-foreground hidden px-4 py-3 font-medium md:table-cell">
+                    Actor
+                  </th>
+                  <th className="text-muted-foreground hidden px-4 py-3 font-medium md:table-cell">
+                    Target
+                  </th>
+                  <th className="text-muted-foreground hidden px-4 py-3 font-medium lg:table-cell">
+                    IP
+                  </th>
+                  <th className="text-muted-foreground px-4 py-3 font-medium">Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-border divide-y">
                 {logs.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                      {query || actionFilter ? 'No logs match your filters.' : 'No audit log entries yet.'}
+                    <td colSpan={5} className="text-muted-foreground px-4 py-8 text-center">
+                      {query || actionFilter
+                        ? 'No logs match your filters.'
+                        : 'No audit log entries yet.'}
                     </td>
                   </tr>
                 ) : (
@@ -119,7 +144,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps) {
                     <tr key={log.id} className="hover:bg-surface/50 transition-colors">
                       <td className="px-4 py-3">
                         <div className="flex flex-col gap-0.5">
-                          <span className="font-medium text-foreground">
+                          <span className="text-foreground font-medium">
                             {getActionLabel(log.action)}
                           </span>
                           <ActionBadge action={log.action} />
@@ -136,19 +161,19 @@ export default async function AdminAuditPage({ searchParams }: PageProps) {
                             <span className="text-foreground">{log.targetName}</span>
                           )}
                           {log.targetType && (
-                            <span className="text-[10px] text-muted-foreground uppercase">
+                            <span className="text-muted-foreground text-[10px] uppercase">
                               {log.targetType}
                             </span>
                           )}
                         </div>
                       </td>
                       <td className="hidden px-4 py-3 lg:table-cell">
-                        <span className="font-mono text-xs text-muted-foreground">
+                        <span className="text-muted-foreground font-mono text-xs">
                           {log.ipAddress ?? '—'}
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-muted-foreground text-xs">
                           {formatDate(log.createdAt)}
                         </span>
                       </td>
@@ -164,7 +189,7 @@ export default async function AdminAuditPage({ searchParams }: PageProps) {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             Page {page} of {totalPages}
           </p>
           <div className="flex gap-2">
@@ -214,7 +239,9 @@ function FilterChip({
   active: boolean;
   query: string;
 }) {
-  const url = query ? `${href}${href.includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}` : href;
+  const url = query
+    ? `${href}${href.includes('?') ? '&' : '?'}q=${encodeURIComponent(query)}`
+    : href;
   return (
     <Link
       href={url}

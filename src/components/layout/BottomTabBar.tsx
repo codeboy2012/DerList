@@ -2,17 +2,7 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { GlassNav } from '@zakisheriff/liquid-glass';
-import {
-  History,
-  Home,
-  Info,
-  Layers,
-  LayoutDashboard,
-  List,
-  Map,
-  MessageCircle,
-  Settings,
-} from 'lucide-react';
+import { History, Home, Info, Layers, LayoutDashboard, List, Map, Settings } from 'lucide-react';
 import { cn } from '@/utils/cn';
 
 export interface NavTab {
@@ -72,12 +62,6 @@ export const APP_TABS: NavTab[] = [
     href: '/wishlists',
     icon: <List className={iconClass} />,
     match: (path) => path.startsWith('/wishlists'),
-  },
-  {
-    label: 'Assistant',
-    href: '/assistant',
-    icon: <MessageCircle className={iconClass} />,
-    match: (path) => path.startsWith('/assistant'),
   },
   {
     label: 'Settings',

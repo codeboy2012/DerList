@@ -30,6 +30,8 @@
     --accent: #8b5cf6;
     --accent-hover: #7c3aed;
     --accent-foreground: #ffffff;
+    /* Accent for text on dark surfaces; follows the active accent palette. */
+    --accent-text: color-mix(in srgb, var(--accent) 70%, #ffffff);
     --accent-glow: rgba(139, 92, 246, 0.22);
 
     /* Status */
@@ -89,6 +91,7 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-text: var(--accent-text);
   --color-accent-glow: var(--accent-glow);
   --color-success: var(--success);
   --color-warning: var(--warning);

@@ -81,21 +81,6 @@ model User {
   crawl4aiApiKeyPrefix    String?
   crawl4aiApiKeyCreatedAt DateTime?
 
-  /// DEPRECATED: Legacy AI provider fields - replaced by dedicated provider tables
-  /// These fields are kept for migration compatibility and will be removed after migration
-  aiProviderId     String?
-  aiProviderConfig Json?
-
-  /// Durable facts the shopping assistant has learned about this user. Only
-  /// written when the user enables memory in Settings → AI Settings.
-  assistantMemory        Json?
-  assistantMemoryEnabled Boolean @default(false)
-
-  /// Which assistant instructions to use: 'derlist' (default), 'minimal', or
-  /// 'custom' (assistantCustomPrompt). Per account, never instance-wide.
-  assistantPromptMode   String  @default("derlist")
-  assistantCustomPrompt String? @db.Text
-
   // ── Relations ──
 
   /// Invitations this user has sent (as an admin).
@@ -128,17 +113,11 @@ model User {
   /// Uploaded media files.
   uploads Media[]
 
-  /// AI provider configurations for this user.
-  aiProviders UserAIProvider[]
-
   /// Shopping search provider configurations for this user.
   shoppingProviders UserShoppingProvider[]
 
   /// Price tracking provider configurations for this user.
   priceProviders UserPriceProvider[]
-
-  /// Vision provider configurations for this user.
-  visionProviders UserVisionProvider[]
 
   /// Unified provider configurations (replaces separate provider tables)
   providerConfigurations ProviderConfiguration[]
@@ -148,9 +127,6 @@ model User {
 
   /// Price alerts created by this user.
   priceAlerts ProviderPriceAlert[]
-
-  /// Shopping assistant conversations.
-  shoppingConversations ShoppingConversation[]
 
   @@index([email])
   @@index([username])
@@ -205,8 +181,7 @@ enum ProviderUsageType {
 // Unified Provider Configuration
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Unified provider configuration table for all provider types
-/// This replaces the separate UserAIProvider, UserShoppingProvider, etc. tables
+/// Unified provider configuration table for all provider types.
 model ProviderConfiguration {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -216,10 +191,10 @@ model ProviderConfiguration {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String
 
-  /// Provider category (AI, SHOPPING_SEARCH, PRICE, VISION)
+  /// Provider category.
   category ProviderCategory
 
-  /// Provider identifier (e.g., 'openai', 'anthropic', 'serpapi', 'keepa')
+  /// Provider identifier (e.g., 'serpapi', 'brave')
   providerId String
 
   /// Display name for this provider instance
@@ -288,79 +263,8 @@ model ProviderConfiguration {
 // User Provider Relations (Updated)
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Update User model to include the unified relation
-// This replaces the separate aiProviders, shoppingProviders, etc. relations
 /// DEPRECATED: Separate provider tables - replaced by unified ProviderConfiguration
 /// These models are kept for migration compatibility and will be removed after data migration
-
-/// DEPRECATED: AI provider configuration - use ProviderConfiguration with category=AI instead
-model UserAIProvider {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  /// The user who owns this provider configuration
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String
-
-  /// Provider identifier (e.g., 'openai', 'anthropic', 'gemini', 'openrouter', 'ollama')
-  providerId String
-
-  /// Display name for this provider instance
-  name String
-
-  /// Whether this provider is enabled
-  enabled Boolean @default(true)
-
-  /// Priority order (1 = highest priority, used for failover)
-  priority Int @default(1)
-
-  /// AES-256-GCM encrypted configuration JSON (API keys, endpoints, etc.)
-  encryptedConfig String
-
-  /// Initialization vector for AES-GCM encryption
-  configIv String
-
-  /// Authentication tag for AES-GCM encryption
-  configAuthTag String
-
-  /// Rate limiting configuration as JSON
-  rateLimit Json?
-
-  /// Timeout configuration in milliseconds
-  timeout Int @default(30000)
-
-  /// Retry configuration as JSON
-  retries Json?
-
-  /// Provider-specific metadata as JSON
-  metadata Json?
-
-  /// Whether this is the default provider for this user
-  isDefault Boolean @default(false)
-
-  /// Last health check timestamp
-  lastHealthCheck DateTime?
-
-  /// Last known provider status
-  lastStatus ProviderStatus @default(UNKNOWN)
-
-  /// Last successful request timestamp
-  lastSuccessAt DateTime?
-
-  /// Last error timestamp
-  lastErrorAt DateTime?
-
-  /// Last error message
-  lastError String?
-
-  @@unique([userId, providerId])
-  @@index([userId])
-  @@index([userId, enabled])
-  @@index([userId, priority])
-  @@index([providerId])
-  @@map("user_ai_providers")
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // User Shopping Provider
@@ -506,79 +410,6 @@ model UserPriceProvider {
   @@index([userId, priority])
   @@index([providerId])
   @@map("user_price_providers")
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// User Vision Provider
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// DEPRECATED: Vision provider configuration - use ProviderConfiguration with category=VISION instead
-model UserVisionProvider {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  /// The user who owns this provider configuration
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String
-
-  /// Provider identifier (e.g., 'openai_vision', 'gemini_vision', 'claude_vision')
-  providerId String
-
-  /// Display name for this provider instance
-  name String
-
-  /// Whether this provider is enabled
-  enabled Boolean @default(true)
-
-  /// Priority order (1 = highest priority, used for failover)
-  priority Int @default(1)
-
-  /// AES-256-GCM encrypted configuration JSON (API keys, endpoints, etc.)
-  encryptedConfig String
-
-  /// Initialization vector for AES-GCM encryption
-  configIv String
-
-  /// Authentication tag for AES-GCM encryption
-  configAuthTag String
-
-  /// Rate limiting configuration as JSON
-  rateLimit Json?
-
-  /// Timeout configuration in milliseconds
-  timeout Int @default(30000)
-
-  /// Retry configuration as JSON
-  retries Json?
-
-  /// Provider-specific metadata as JSON
-  metadata Json?
-
-  /// Whether this is the default provider for this user
-  isDefault Boolean @default(false)
-
-  /// Last health check timestamp
-  lastHealthCheck DateTime?
-
-  /// Last known provider status
-  lastStatus ProviderStatus @default(UNKNOWN)
-
-  /// Last successful request timestamp
-  lastSuccessAt DateTime?
-
-  /// Last error timestamp
-  lastErrorAt DateTime?
-
-  /// Last error message
-  lastError String?
-
-  @@unique([userId, providerId])
-  @@index([userId])
-  @@index([userId, enabled])
-  @@index([userId, priority])
-  @@index([providerId])
-  @@map("user_vision_providers")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1708,57 +1539,4 @@ model Media {
   @@index([uploadedById])
   @@index([purpose])
   @@map("media")
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Shopping Assistant Conversations
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Shopping assistant conversations for AI-powered shopping help
-model ShoppingConversation {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  /// The user who owns this conversation
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId String
-
-  /// Conversation title (usually derived from first message)
-  title String
-
-  /// Provider configuration and model chosen for this conversation. Null
-  /// means use the account's default provider with feature-aware models.
-  providerConfigId String?
-  model            String?
-
-  /// Conversation messages
-  messages ShoppingMessage[]
-
-  @@index([userId])
-  @@index([updatedAt])
-  @@map("shopping_conversations")
-}
-
-/// Individual messages within a shopping conversation
-model ShoppingMessage {
-  id        String   @id @default(cuid())
-  createdAt DateTime @default(now())
-
-  /// The conversation this message belongs to
-  conversation   ShoppingConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  conversationId String
-
-  /// Message role: 'user' or 'assistant'
-  role String
-
-  /// Message content (text)
-  content String @db.Text
-
-  /// Structured data (query/response objects) as JSON
-  data Json?
-
-  @@index([conversationId])
-  @@index([createdAt])
-  @@map("shopping_messages")
 }

@@ -46,7 +46,7 @@
         <li><strong>Sellers</strong> — Multiple retailers with pricing per seller</li>
         <li><strong>Images</strong> — Primary image and gallery management</li>
         <li><strong>Wishlist</strong> — Priority, quantity, purchased status, notes</li>
-        <li><strong>AI</strong> — AI autofill, identification, and enrichment controls</li>
+        <li><strong>Marketplace</strong> — SearchOS discovery and SerpAPI product data</li>
         <li><strong>Specs</strong> — Technical specifications and attributes</li>
         <li><strong>History</strong> — Price history chart and change log</li>
       </ol>
@@ -55,28 +55,19 @@
       <p>Paste anything into DerList and it will figure out what you mean:</p>
       <ul>
         <li><strong>URLs</strong> — Product pages from any retailer</li>
-        <li><strong>Product names</strong> — Plain text product names get identified and enriched</li>
+        <li><strong>Product names</strong> — SearchOS finds matching product pages</li>
         <li><strong>Shopping lists</strong> — Multi-line text with quantities and items</li>
         <li><strong>PCPartPicker builds</strong> — Full PC part lists imported with specs and pricing</li>
       </ul>
 
-      <h2>🤖 AI Autofill</h2>
-      <p>One-click enrichment that fills in missing product data:</p>
+      <h2>🔎 Product Lookup</h2>
+      <p>SearchOS discovers product pages, then SerpAPI supplies the catalogue data:</p>
       <ul>
-        <li>Technical specifications</li>
-        <li>Sellers and pricing from multiple retailers</li>
-        <li>Product identifiers (SKU, MPN, ASIN, UPC)</li>
-        <li>Descriptions, images, and brand information</li>
+        <li>Gallery images and product attributes</li>
+        <li>Every seller with its price, shipping, and availability</li>
+        <li>Google's price history when it is published for the product</li>
+        <li>A review step before anything is saved to a collection</li>
       </ul>
-
-      <h2>🧹 AI Organizer</h2>
-      <p>Bulk cleanup operations powered by AI:</p>
-      <ul>
-        <li><strong>Rename</strong> — Standardize product titles across a wishlist</li>
-        <li><strong>Categorize</strong> — Automatically assign items to categories</li>
-        <li><strong>Deduplicate</strong> — Find and merge duplicate items</li>
-      </ul>
-      <p>Works in two modes: <em>analyze</em> (preview changes) and <em>apply</em> (execute changes).</p>
 
       <h2>💰 Price Tracking</h2>
       <ul>
@@ -85,49 +76,27 @@
         <li><strong>Price Lock</strong> — Record a target price for future comparison</li>
       </ul>
 
-      <h2>💬 Shopping Assistant</h2>
-      <p>An AI-powered chat interface for product recommendations. Ask questions like:</p>
-      <ul>
-        <li>"What's the best GPU under $500?"</li>
-        <li>"Compare these two monitors"</li>
-        <li>"Suggest a keyboard for programming"</li>
-      </ul>
-      <p>The assistant maintains conversation history and can add recommended products directly to your wishlists.</p>
-
       <h2>🔌 Provider System</h2>
-      <p>DerList uses a pluggable provider architecture for AI, search, and pricing:</p>
+      <p>DerList uses two product lookup sources:</p>
       <table>
         <thead>
           <tr>
             <th>Provider</th>
-            <th>Category</th>
             <th>Used For</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>OpenRouter</td>
-            <td>AI</td>
-            <td>Autofill, organizer, chat, parsing</td>
-          </tr>
-          <tr>
-            <td>OpenAI</td>
-            <td>AI</td>
-            <td>Autofill, organizer, chat, parsing</td>
+            <td>SearchOS</td>
+            <td>Web discovery and query suggestions</td>
           </tr>
           <tr>
             <td>SerpAPI</td>
-            <td>Search</td>
-            <td>Product search, identification</td>
-          </tr>
-          <tr>
-            <td>Keepa</td>
-            <td>Price</td>
-            <td>Amazon price tracking and history</td>
+            <td>Google Shopping matches, gallery, all sellers, and price history</td>
           </tr>
         </tbody>
       </table>
-      <p>Providers support <strong>automatic failover</strong> — if one provider fails, DerList tries the next by priority order.</p>
+      <p>Keys stay on the server. Brave Search is an optional web-search fallback.</p>
 
     </div>
   </div>

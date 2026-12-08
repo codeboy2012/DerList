@@ -39,6 +39,11 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Product lookup now uses SearchOS for discovery and SerpAPI for product data, gallery images,
+  every seller, and Google price history when available. Add Products contains only Product
+  Lookup, Product URL, and Manual import.
+- Removed the AI assistant, autofill, organizer, research, enrichment, identification, and AI
+  provider integrations from the app, routes, settings, and provider UI.
 - Background removal is on by default for every existing and new account. It remains available
   as a per-account opt-out in Settings → Product images.
 - Dark-only minimal redesign across the marketing site, public pages, authentication screens,

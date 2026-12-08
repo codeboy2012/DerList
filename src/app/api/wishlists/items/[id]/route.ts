@@ -81,12 +81,6 @@ interface ItemMetadata {
   wishlistNotes?: string;
   customLabels?: string;
 
-  // AI Metadata
-  aiConfidence?: string;
-  aiTags?: string;
-  aiSuggestedCategory?: string;
-  aiSuggestedName?: string;
-
   // Specifications
   specs?: SpecData[];
 
@@ -285,9 +279,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   // Merge metadata instead of replacing it. The editor submits the fields it
-  // owns; enrichment-owned keys such as `pros`, `cons`, `buyingAdvice` and
-  // `fieldConfidence` are not represented in that form and must survive an
-  // edit. Fields the editor does submit (including empty values and empty
+  // owns; import-owned keys are not represented in that form and must survive
+  // an edit. Fields the editor does submit (including empty values and empty
   // arrays) still overwrite their stored value.
   if (
     body.metadata !== undefined &&

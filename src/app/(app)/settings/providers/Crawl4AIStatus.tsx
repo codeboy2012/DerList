@@ -256,7 +256,7 @@ export function Crawl4AIStatus({
               <option.icon
                 className={cn(
                   'mt-0.5 h-4 w-4 shrink-0',
-                  active ? 'text-accent' : 'text-muted-foreground'
+                  active ? 'text-accent-text' : 'text-muted-foreground'
                 )}
                 aria-hidden
               />
@@ -266,7 +266,9 @@ export function Crawl4AIStatus({
                   {option.description}
                 </span>
               </span>
-              {active && <Check className="text-accent ml-auto h-4 w-4 shrink-0" aria-hidden />}
+              {active && (
+                <Check className="text-accent-text ml-auto h-4 w-4 shrink-0" aria-hidden />
+              )}
             </button>
           );
         })}

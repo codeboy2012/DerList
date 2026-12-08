@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowUpRight, Bot, Image, Key, List, Palette, Settings, User } from 'lucide-react';
+import { ArrowUpRight, Image, Key, List, Palette, Settings, User } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
@@ -51,14 +51,8 @@ const connectionSettings = [
   {
     href: '/settings/providers',
     title: 'API Providers',
-    description: 'Shopping search, product lookup and retailer refresh providers.',
+    description: 'SerpAPI product data, SearchOS web search and image services.',
     icon: Settings,
-  },
-  {
-    href: '/settings/ai',
-    title: 'AI Settings',
-    description: 'Assistant permissions, model routing and AI provider access.',
-    icon: Bot,
   },
 ];
 
@@ -105,7 +99,7 @@ export default async function SettingsOverviewPage() {
       />
       <SettingsSection
         title="Connections"
-        description="Optional services that add lookup, refresh and assistant features."
+        description="Optional services that power product lookup and imports."
         items={connectionSettings}
       />
     </div>
