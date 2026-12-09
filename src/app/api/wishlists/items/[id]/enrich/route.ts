@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { importProductFromUrl, type ImportedProductData } from '@/lib/products';
 import {
   buildEnrichmentQueries,
   buildProductEnrichment,
+  buildUrlEnrichment,
+  mergeUrlWithSerpapiEnrichment,
   pickBestProduct,
   type EnrichmentTarget,
 } from '@/lib/products/enrichment';
@@ -19,8 +22,9 @@ import { checkRateLimit } from '@/lib/security/rate-limit';
 /**
  * POST /api/wishlists/items/[id]/enrich
  *
- * Fetch the rich SerpAPI product data for a saved item. Products created before
- * Product Lookup stored a SerpAPI product id are resolved by title first. The
+ * Fetch product data for a saved item. Products with a saved URL are read from
+ * that exact page first; Google Shopping adds sellers and price history when it
+ * has a match. Products without a readable URL fall back to a title search. The
  * response is a draft only: the editor merges it into its form so the user can
  * review the changes before saving.
  */
@@ -107,13 +111,43 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   }
 
   let matchedUrl: string | null = null;
+  let urlProduct: ImportedProductData | null = null;
   if (!detail) {
-    const target: EnrichmentTarget = {
-      title: item.title,
-      brand: item.brand ?? item.product?.brand ?? null,
-      url: item.url ?? item.product?.canonicalUrl ?? null,
-    };
-    const queries = buildEnrichmentQueries(target);
+    const savedUrl = item.url ?? item.product?.canonicalUrl ?? null;
+    if (savedUrl) {
+      try {
+        const imported = await importProductFromUrl(savedUrl);
+        if (
+          imported.success &&
+          imported.data.title.trim() &&
+          imported.data.title !== 'Unknown Product' &&
+          !/^https?:\/\//i.test(imported.data.title)
+        ) {
+          urlProduct = imported.data;
+        }
+      } catch (error) {
+        console.warn(
+          '[products/enrich] Saved URL could not be read:',
+          error instanceof Error ? error.message : 'unknown error'
+        );
+      }
+    }
+
+    const target: EnrichmentTarget = urlProduct
+      ? {
+          title: urlProduct.title,
+          brand: urlProduct.brand,
+          url: urlProduct.canonicalUrl,
+        }
+      : {
+          title: item.title,
+          brand: item.brand ?? item.product?.brand ?? null,
+          url: savedUrl,
+        };
+    const queries = urlProduct
+      ? buildUrlEnrichmentQueries(urlProduct)
+      : buildEnrichmentQueries(target);
+    matchedUrl = urlProduct?.canonicalUrl ?? null;
 
     try {
       let match: LookupProduct | null = null;
@@ -127,6 +161,12 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       }
 
       if (!match || (!match.productId && !match.pageToken)) {
+        if (urlProduct) {
+          return NextResponse.json(
+            { success: true, enrichment: buildUrlEnrichment(urlProduct) },
+            { headers: { 'Cache-Control': 'private, no-store' } }
+          );
+        }
         return NextResponse.json(
           {
             success: false,
@@ -139,13 +179,19 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
       productId = match.productId ?? productId;
       pageToken = match.pageToken ?? pageToken;
-      matchedUrl = match.url;
+      if (!urlProduct) matchedUrl = match.url;
       detail = await serpapi.getProductDetail({ productId, pageToken });
     } catch (error) {
       console.warn(
         '[products/enrich] SerpAPI lookup failed:',
         error instanceof Error ? error.message : 'unknown error'
       );
+      if (urlProduct) {
+        return NextResponse.json(
+          { success: true, enrichment: buildUrlEnrichment(urlProduct) },
+          { headers: { 'Cache-Control': 'private, no-store' } }
+        );
+      }
       return NextResponse.json(
         {
           success: false,
@@ -156,15 +202,33 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     }
   }
 
-  const enrichment = buildProductEnrichment(detail, {
-    productId: detail.productId ?? productId,
-    pageToken: detail.pageToken ?? pageToken,
-    url: matchedUrl,
-  });
+  const enrichment = urlProduct
+    ? mergeUrlWithSerpapiEnrichment(urlProduct, detail, {
+        productId: detail.productId ?? productId,
+        pageToken: detail.pageToken ?? pageToken,
+      })
+    : buildProductEnrichment(detail, {
+        productId: detail.productId ?? productId,
+        pageToken: detail.pageToken ?? pageToken,
+        url: matchedUrl,
+      });
 
   return NextResponse.json({ success: true, enrichment } satisfies ProductEnrichmentResponse, {
     headers: { 'Cache-Control': 'private, no-store' },
   });
+}
+
+function buildUrlEnrichmentQueries(data: ImportedProductData): string[] {
+  const brand = data.brand?.trim() ?? '';
+  const identifier =
+    data.gtin?.trim() || (data.mpn?.trim() ? `${brand} ${data.mpn.trim()}`.trim() : '');
+  const titleQueries = buildEnrichmentQueries({
+    title: data.title,
+    brand: data.brand,
+    url: data.canonicalUrl,
+  });
+
+  return [...new Set([identifier, ...titleQueries].filter(Boolean))].slice(0, 2);
 }
 
 function parseMetadataRecord(raw: string | null): Record<string, unknown> {

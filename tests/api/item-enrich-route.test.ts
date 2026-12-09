@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { importProductFromUrl, type ImportedProductData } from '@/lib/products';
 import type { ProductDetail } from '@/lib/products/lookup-types';
 import { getProviderManager } from '@/lib/providers';
 import { POST } from '@/app/api/wishlists/items/[id]/enrich/route';
 
 vi.mock('@/lib/auth', () => ({ getCurrentUser: vi.fn() }));
+vi.mock('@/lib/products', () => ({ importProductFromUrl: vi.fn() }));
 vi.mock('@/lib/security/rate-limit', () => ({
   checkRateLimit: () => ({ allowed: true, retryAfterSeconds: 0 }),
 }));
@@ -48,6 +50,29 @@ const detail: ProductDetail = {
   url: 'https://bestbuy.test/sony',
 };
 
+const urlProduct: ImportedProductData = {
+  canonicalUrl: 'https://shop.test/exact-product',
+  normalizedUrl: 'https://shop.test/exact-product',
+  domain: 'shop.test',
+  retailer: 'Exact Shop',
+  title: 'Exact Product',
+  description: 'The exact product description.',
+  brand: 'Exact Brand',
+  sku: 'SKU-1',
+  mpn: 'MPN-1',
+  gtin: '0123456789012',
+  image: 'https://img.test/exact.jpg',
+  gallery: ['https://img.test/exact-2.jpg'],
+  currentPrice: 299.99,
+  currency: 'USD',
+  inStock: true,
+  availability: 'In stock',
+  confidence: 90,
+  priceSource: 'json-ld',
+  priceCandidates: [],
+  needsReview: false,
+};
+
 function request() {
   return POST(
     new Request('http://derlist.test/api/wishlists/items/item-1/enrich', { method: 'POST' }),
@@ -87,6 +112,10 @@ describe('POST /api/wishlists/items/[id]/enrich', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getCurrentUser).mockResolvedValue({ id: 'user-1' } as never);
+    vi.mocked(importProductFromUrl).mockResolvedValue({
+      success: false,
+      error: 'Could not read this URL.',
+    });
   });
 
   it('uses the stored SerpAPI product id without searching again', async () => {
@@ -97,6 +126,7 @@ describe('POST /api/wishlists/items/[id]/enrich', () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
+    expect(importProductFromUrl).not.toHaveBeenCalled();
     expect(searchProducts).not.toHaveBeenCalled();
     expect(getProductDetail).toHaveBeenCalledWith({
       productId: 'PRODUCT_1',
@@ -166,7 +196,81 @@ describe('POST /api/wishlists/items/[id]/enrich', () => {
     expect(body.enrichment.url).toBe('https://bestbuy.test/sony');
   });
 
-  it('retries with a shortened item name and replaces the old URL', async () => {
+  it('uses the saved URL and keeps its exact product when Google Shopping has no match', async () => {
+    mockItem('{}', {
+      title: 'Old saved title',
+      brand: 'Old Brand',
+      url: 'https://shop.test/exact-product',
+    });
+    vi.mocked(importProductFromUrl).mockResolvedValue({ success: true, data: urlProduct });
+    const searchProducts = vi.fn().mockResolvedValue([]);
+    const { getProductDetail } = mockSerpapi(searchProducts);
+
+    const response = await request();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(importProductFromUrl).toHaveBeenCalledWith('https://shop.test/exact-product');
+    expect(searchProducts).toHaveBeenNthCalledWith(1, '0123456789012', {
+      maxResults: 10,
+      allowMarketplaceResults: true,
+    });
+    expect(searchProducts).toHaveBeenNthCalledWith(2, 'Exact Brand Exact Product', {
+      maxResults: 10,
+      allowMarketplaceResults: true,
+    });
+    expect(getProductDetail).not.toHaveBeenCalled();
+    expect(body.enrichment).toMatchObject({
+      provider: 'URL',
+      title: 'Exact Product',
+      url: 'https://shop.test/exact-product',
+      currentPrice: '299.99',
+      retailer: 'Exact Shop',
+    });
+  });
+
+  it('keeps the saved URL when Google Shopping adds detail to a URL-first product', async () => {
+    mockItem('{}', {
+      title: 'Old saved title',
+      brand: 'Old Brand',
+      url: 'https://shop.test/exact-product',
+    });
+    vi.mocked(importProductFromUrl).mockResolvedValue({ success: true, data: urlProduct });
+    const searchProducts = vi.fn().mockResolvedValue([
+      {
+        productId: 'PRODUCT_1',
+        pageToken: 'TOKEN_1',
+        title: 'Exact Product',
+        url: 'https://bestbuy.test/other-product',
+        image: null,
+        images: [],
+        price: 328,
+        oldPrice: null,
+        currency: 'USD',
+        retailer: 'Best Buy',
+        rating: null,
+        reviewCount: null,
+        snippet: null,
+        tag: null,
+      },
+    ]);
+    mockSerpapi(searchProducts);
+
+    const response = await request();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.enrichment).toMatchObject({
+      provider: 'SerpAPI',
+      title: 'Exact Product',
+      url: 'https://shop.test/exact-product',
+      currentPrice: '299.99',
+      retailer: 'Exact Shop',
+    });
+    expect(body.enrichment.sellers).toHaveLength(1);
+  });
+
+  it('retries with a shortened item name and replaces the old URL when the URL cannot be read', async () => {
     mockItem('{}', {
       title: 'Sony WH-1000XM5 Wireless Noise Canceling Headphones (Black) - Best Buy',
       url: 'https://old-store.test/sony-headphones',

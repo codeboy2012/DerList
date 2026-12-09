@@ -140,6 +140,8 @@ export interface ProductEnrichmentSpec {
 
 /** A reviewable draft returned by the full product editor's Fetch All Info action. */
 export interface ProductEnrichment {
+  /** Where the draft came from: Google Shopping or the saved product URL. */
+  provider: 'SerpAPI' | 'URL';
   title: string;
   description: string | null;
   brand: string | null;

@@ -349,8 +349,8 @@ function applyEnrichment(
     priceRange: enrichment.priceRange ?? base.priceRange,
     serpapiProductId: enrichment.serpapiProductId ?? base.serpapiProductId,
     serpapiPageToken: enrichment.serpapiPageToken ?? base.serpapiPageToken,
-    provider: 'SerpAPI',
-    importedFrom: base.importedFrom || 'SerpAPI',
+    provider: enrichment.provider,
+    importedFrom: enrichment.provider === 'URL' ? 'URL' : base.importedFrom || 'SerpAPI',
     lastSynced: new Date().toISOString(),
   };
 }

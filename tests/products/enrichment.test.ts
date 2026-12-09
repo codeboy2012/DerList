@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   buildEnrichmentQueries,
   buildProductEnrichment,
+  buildUrlEnrichment,
+  mergeUrlWithSerpapiEnrichment,
   pickBestProduct,
 } from '@/lib/products/enrichment';
 import type { LookupProduct, ProductDetail } from '@/lib/products/lookup-types';
@@ -85,6 +87,7 @@ describe('buildProductEnrichment', () => {
     const enrichment = buildProductEnrichment(detail);
 
     expect(enrichment).toMatchObject({
+      provider: 'SerpAPI',
       title: 'Sony WH-1000XM5',
       brand: 'Sony',
       currentPrice: '328.00',
@@ -109,6 +112,70 @@ describe('buildProductEnrichment', () => {
       { id: '1', key: 'Battery life', value: '30 hours', unit: '' },
     ]);
     expect(enrichment.priceHistory).toEqual(detail.priceHistory);
+  });
+});
+
+describe('buildUrlEnrichment', () => {
+  it('keeps the exact saved URL and its product data', () => {
+    const enrichment = buildUrlEnrichment({
+      canonicalUrl: 'https://shop.test/exact-product',
+      title: 'Exact Product',
+      description: 'The exact product description.',
+      brand: 'Exact Brand',
+      retailer: 'Exact Shop',
+      image: 'https://img.test/exact.jpg',
+      gallery: ['https://img.test/exact-2.jpg', 'https://img.test/exact.jpg'],
+      currentPrice: 199.99,
+      currency: 'USD',
+    });
+
+    expect(enrichment).toMatchObject({
+      provider: 'URL',
+      title: 'Exact Product',
+      url: 'https://shop.test/exact-product',
+      currentPrice: '199.99',
+      retailer: 'Exact Shop',
+      serpapiProductId: null,
+    });
+    expect(enrichment.images).toEqual([
+      'https://img.test/exact.jpg',
+      'https://img.test/exact-2.jpg',
+    ]);
+  });
+});
+
+describe('mergeUrlWithSerpapiEnrichment', () => {
+  it('keeps the URL product core and adds Google Shopping extras', () => {
+    const enrichment = mergeUrlWithSerpapiEnrichment(
+      {
+        canonicalUrl: 'https://shop.test/exact-product',
+        title: 'Exact Product',
+        description: 'Exact description.',
+        brand: 'Exact Brand',
+        retailer: 'Exact Shop',
+        image: 'https://img.test/exact.jpg',
+        gallery: ['https://img.test/exact-2.jpg'],
+        currentPrice: 299.99,
+        currency: 'USD',
+      },
+      detail
+    );
+
+    expect(enrichment).toMatchObject({
+      provider: 'SerpAPI',
+      title: 'Exact Product',
+      url: 'https://shop.test/exact-product',
+      image: 'https://img.test/exact.jpg',
+      currentPrice: '299.99',
+      retailer: 'Exact Shop',
+      serpapiProductId: 'PRODUCT_1',
+    });
+    expect(enrichment.images).toEqual([
+      'https://img.test/exact.jpg',
+      'https://img.test/exact-2.jpg',
+    ]);
+    expect(enrichment.sellers[0]?.name).toBe('Best Buy');
+    expect(enrichment.specs[0]?.key).toBe('Battery life');
   });
 });
 

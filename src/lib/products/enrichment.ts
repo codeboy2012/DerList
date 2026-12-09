@@ -12,6 +12,52 @@ export interface EnrichmentTarget {
   url: string | null;
 }
 
+/** The fields Fetch All Info needs from a saved URL import. */
+export interface UrlEnrichmentInput {
+  canonicalUrl: string;
+  title: string;
+  description: string | null;
+  brand: string | null;
+  retailer: string | null;
+  image: string | null;
+  gallery: string[];
+  currentPrice: number | null;
+  currency: string;
+}
+
+/**
+ * Build an editor draft from the saved product URL itself. This keeps the
+ * exact product when Google Shopping has no match, instead of returning an
+ * error or a different product found by name.
+ */
+export function buildUrlEnrichment(data: UrlEnrichmentInput): ProductEnrichment {
+  const images = Array.from(
+    new Set([data.image, ...data.gallery].filter((image): image is string => Boolean(image)))
+  );
+
+  return {
+    provider: 'URL',
+    title: data.title,
+    description: data.description,
+    brand: data.brand,
+    url: data.canonicalUrl,
+    image: images[0] ?? null,
+    retailer: data.retailer,
+    currentPrice: data.currentPrice != null ? data.currentPrice.toFixed(2) : null,
+    originalPrice: null,
+    currency: data.currency || 'USD',
+    images,
+    sellers: [],
+    specs: [],
+    priceHistory: [],
+    rating: null,
+    reviewCount: null,
+    priceRange: null,
+    serpapiProductId: null,
+    serpapiPageToken: null,
+  };
+}
+
 /**
  * Pick the closest Google Shopping result for a saved product. SerpAPI already
  * returns relevant results, but the first row is not always the same variant
@@ -94,6 +140,7 @@ export function buildProductEnrichment(
   const currency = preferred?.currency || detail.currency || 'USD';
 
   return {
+    provider: 'SerpAPI',
     title: detail.title,
     description: detail.description,
     brand: detail.brand,
@@ -132,6 +179,44 @@ export function buildProductEnrichment(
     priceRange: detail.priceRange,
     serpapiProductId: overrides.productId ?? detail.productId,
     serpapiPageToken: overrides.pageToken ?? detail.pageToken,
+  };
+}
+
+/**
+ * Keep the exact product read from the saved URL, and add Google Shopping
+ * sellers, specifications and price history when a match exists. Google data
+ * must not replace the product's title, image, price or URL.
+ */
+export function mergeUrlWithSerpapiEnrichment(
+  data: UrlEnrichmentInput,
+  detail: ProductDetail,
+  overrides: {
+    productId?: string | null;
+    pageToken?: string | null;
+  } = {}
+): ProductEnrichment {
+  const urlDraft = buildUrlEnrichment(data);
+  const serpapiDraft = buildProductEnrichment(detail, overrides);
+
+  return {
+    ...urlDraft,
+    provider: 'SerpAPI',
+    description: data.description ?? serpapiDraft.description,
+    brand: data.brand ?? serpapiDraft.brand,
+    image: urlDraft.image ?? serpapiDraft.image,
+    images: urlDraft.images.length > 0 ? urlDraft.images : serpapiDraft.images,
+    retailer: data.retailer ?? serpapiDraft.retailer,
+    currentPrice: urlDraft.currentPrice ?? serpapiDraft.currentPrice,
+    currency: data.currency || serpapiDraft.currency,
+    originalPrice: serpapiDraft.originalPrice,
+    sellers: serpapiDraft.sellers,
+    specs: serpapiDraft.specs,
+    priceHistory: serpapiDraft.priceHistory,
+    rating: serpapiDraft.rating,
+    reviewCount: serpapiDraft.reviewCount,
+    priceRange: serpapiDraft.priceRange,
+    serpapiProductId: serpapiDraft.serpapiProductId,
+    serpapiPageToken: serpapiDraft.serpapiPageToken,
   };
 }
 

@@ -301,9 +301,10 @@ can also carry an external link, such as a build list. These links open in a new
 or checkout inside DerList.
 
 Products saved before the richer product lookup existed can be updated from the full product editor
-with **Fetch All Info**. It re-reads the gallery, description, sellers, specifications and price
-history from SerpAPI, then leaves the changes in the form for review before saving. If the saved URL
-is not from Google Shopping, it searches by product name and replaces the URL with the best match.
+with **Fetch All Info**. It reads the saved URL first and keeps that exact product's title, images,
+price and URL. Google Shopping adds sellers, specifications and price history when it has a match;
+if it does not, the URL data still fills the form. Name search is only a fallback when the URL
+cannot be read. The changes stay in the form for review before saving.
 
 ### Take your data with you
 
