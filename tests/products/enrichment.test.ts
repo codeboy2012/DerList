@@ -3,6 +3,7 @@ import {
   buildEnrichmentQueries,
   buildProductEnrichment,
   buildUrlEnrichment,
+  confirmProductMatch,
   mergeUrlWithSerpapiEnrichment,
   pickBestProduct,
 } from '@/lib/products/enrichment';
@@ -191,6 +192,72 @@ describe('buildEnrichmentQueries', () => {
       'Sony WH-1000XM5 Wireless Noise Canceling Headphones (Black) - Best Buy',
       'Sony WH-1000XM5 Wireless Noise Canceling Headphones',
     ]);
+  });
+});
+
+describe('confirmProductMatch', () => {
+  const target = {
+    title: 'NVIDIA GeForce RTX 5070 Ti Graphics Card',
+    brand: 'NVIDIA',
+    url: 'https://shop.test/rtx-5070-ti',
+    gtin: '0123456789012',
+    mpn: 'RTX5070TI',
+  };
+
+  it('confirms an exact title match', () => {
+    expect(
+      confirmProductMatch(
+        target,
+        shoppingProduct({
+          title: 'NVIDIA GeForce RTX 5070 Ti Graphics Card',
+          url: 'https://other.test/rtx-5070-ti',
+        })
+      )
+    ).toMatchObject({ confirmed: true, method: 'title' });
+  });
+
+  it('confirms a title with extra retailer words when the numbers match', () => {
+    expect(
+      confirmProductMatch(
+        target,
+        shoppingProduct({
+          title: 'NVIDIA GeForce RTX 5070 Ti 16GB GDDR7 Graphics Card - Best Buy',
+        })
+      )
+    ).toMatchObject({ confirmed: true, method: 'title' });
+  });
+
+  it('does not confirm a different model number', () => {
+    expect(
+      confirmProductMatch(
+        target,
+        shoppingProduct({ title: 'NVIDIA GeForce RTX 5080 Graphics Card' })
+      )
+    ).toMatchObject({ confirmed: false, method: 'none' });
+  });
+
+  it('does not confirm an added model variant marker', () => {
+    expect(
+      confirmProductMatch(
+        { ...target, title: 'Apple iPhone 15 Pro' },
+        shoppingProduct({ title: 'Apple iPhone 15 Pro Max' })
+      )
+    ).toMatchObject({ confirmed: false, method: 'none' });
+    expect(
+      confirmProductMatch(
+        { ...target, title: 'NVIDIA GeForce RTX 5070' },
+        shoppingProduct({ title: 'NVIDIA GeForce RTX 5070 Ti' })
+      )
+    ).toMatchObject({ confirmed: false, method: 'none' });
+  });
+
+  it('confirms a GTIN or brand-and-MPN search', () => {
+    expect(
+      confirmProductMatch(target, shoppingProduct({ title: 'Different title' }), 'gtin')
+    ).toMatchObject({ confirmed: true, method: 'gtin' });
+    expect(
+      confirmProductMatch(target, shoppingProduct({ title: 'Different title' }), 'mpn')
+    ).toMatchObject({ confirmed: true, method: 'mpn' });
   });
 });
 

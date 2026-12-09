@@ -6,6 +6,7 @@ import {
   buildEnrichmentQueries,
   buildProductEnrichment,
   buildUrlEnrichment,
+  confirmProductMatch,
   mergeUrlWithSerpapiEnrichment,
   pickBestProduct,
   type EnrichmentTarget,
@@ -14,6 +15,7 @@ import type {
   LookupProduct,
   ProductDetail,
   ProductEnrichmentResponse,
+  ProductMatchConfirmation,
 } from '@/lib/products/lookup-types';
 import { getProviderManager } from '@/lib/providers';
 import type { SerpApiProvider } from '@/lib/providers/serpapi';
@@ -98,10 +100,16 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   let productId = storedString(metadata.serpapiProductId, 512);
   let pageToken = storedString(metadata.serpapiPageToken, 4096);
   let detail: ProductDetail | null = null;
+  let matchConfirmation: ProductMatchConfirmation | null = null;
 
   if (productId || pageToken) {
     try {
       detail = await serpapi.getProductDetail({ productId, pageToken });
+      matchConfirmation = {
+        confirmed: true,
+        method: 'stored',
+        message: 'Same product confirmed by the saved SerpAPI reference.',
+      };
     } catch (error) {
       console.warn(
         '[products/enrich] Stored SerpAPI product could not be refreshed:',
@@ -144,26 +152,39 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
           brand: item.brand ?? item.product?.brand ?? null,
           url: savedUrl,
         };
-    const queries = urlProduct
+    const queries: EnrichmentQuery[] = urlProduct
       ? buildUrlEnrichmentQueries(urlProduct)
-      : buildEnrichmentQueries(target);
+      : buildEnrichmentQueries(target).map((query) => ({ query, method: 'title' }));
     matchedUrl = urlProduct?.canonicalUrl ?? null;
 
     try {
       let match: LookupProduct | null = null;
-      for (const query of queries) {
-        const candidates = await serpapi.searchProducts(query, {
+      let matchedMethod: 'gtin' | 'mpn' | 'title' = 'title';
+      for (const entry of queries) {
+        const candidates = await serpapi.searchProducts(entry.query, {
           maxResults: 10,
           allowMarketplaceResults: true,
         });
         match = pickBestProduct(candidates, target);
-        if (match?.productId || match?.pageToken) break;
+        if (match?.productId || match?.pageToken) {
+          matchedMethod = entry.method;
+          break;
+        }
       }
 
       if (!match || (!match.productId && !match.pageToken)) {
         if (urlProduct) {
           return NextResponse.json(
-            { success: true, enrichment: buildUrlEnrichment(urlProduct) },
+            {
+              success: true,
+              enrichment: buildUrlEnrichment(urlProduct),
+              match: {
+                confirmed: false,
+                method: 'url-only',
+                message:
+                  'No Google Shopping match was found. Only the data from the saved URL was used.',
+              },
+            } satisfies ProductEnrichmentResponse,
             { headers: { 'Cache-Control': 'private, no-store' } }
           );
         }
@@ -177,6 +198,33 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         );
       }
 
+      if (urlProduct) {
+        const confirmation = confirmProductMatch(
+          {
+            title: urlProduct.title,
+            brand: urlProduct.brand,
+            url: urlProduct.canonicalUrl,
+            gtin: urlProduct.gtin,
+            mpn: urlProduct.mpn,
+          },
+          match,
+          matchedMethod === 'title' ? null : matchedMethod
+        );
+        if (!confirmation.confirmed) {
+          return NextResponse.json(
+            { success: true, enrichment: buildUrlEnrichment(urlProduct), match: confirmation },
+            { headers: { 'Cache-Control': 'private, no-store' } }
+          );
+        }
+        matchConfirmation = confirmation;
+      } else {
+        matchConfirmation = {
+          confirmed: false,
+          method: 'name',
+          message: 'Matched by product name. Review its sellers before saving.',
+        };
+      }
+
       productId = match.productId ?? productId;
       pageToken = match.pageToken ?? pageToken;
       if (!urlProduct) matchedUrl = match.url;
@@ -188,7 +236,23 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       );
       if (urlProduct) {
         return NextResponse.json(
-          { success: true, enrichment: buildUrlEnrichment(urlProduct) },
+          {
+            success: true,
+            enrichment: buildUrlEnrichment(urlProduct),
+            match:
+              matchConfirmation?.confirmed === true
+                ? {
+                    ...matchConfirmation,
+                    message:
+                      'Same product confirmed, but Google Shopping details could not be loaded. Only the saved URL data was used.',
+                  }
+                : {
+                    confirmed: false,
+                    method: 'url-only',
+                    message:
+                      'Google Shopping could not be reached. Only the data from the saved URL was used.',
+                  },
+          } satisfies ProductEnrichmentResponse,
           { headers: { 'Cache-Control': 'private, no-store' } }
         );
       }
@@ -213,22 +277,44 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         url: matchedUrl,
       });
 
-  return NextResponse.json({ success: true, enrichment } satisfies ProductEnrichmentResponse, {
-    headers: { 'Cache-Control': 'private, no-store' },
-  });
+  return NextResponse.json(
+    {
+      success: true,
+      enrichment,
+      ...(matchConfirmation ? { match: matchConfirmation } : {}),
+    } satisfies ProductEnrichmentResponse,
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  );
 }
 
-function buildUrlEnrichmentQueries(data: ImportedProductData): string[] {
+type EnrichmentQuery = {
+  query: string;
+  method: 'gtin' | 'mpn' | 'title';
+};
+
+function buildUrlEnrichmentQueries(data: ImportedProductData): EnrichmentQuery[] {
   const brand = data.brand?.trim() ?? '';
-  const identifier =
-    data.gtin?.trim() || (data.mpn?.trim() ? `${brand} ${data.mpn.trim()}`.trim() : '');
-  const titleQueries = buildEnrichmentQueries({
+  const gtin = data.gtin?.trim() ?? '';
+  const mpn = data.mpn?.trim() ?? '';
+  const identifier: EnrichmentQuery[] = gtin
+    ? [{ query: gtin, method: 'gtin' }]
+    : mpn && brand
+      ? [{ query: `${brand} ${mpn}`.trim(), method: 'mpn' }]
+      : [];
+  const titleQueries: EnrichmentQuery[] = buildEnrichmentQueries({
     title: data.title,
     brand: data.brand,
     url: data.canonicalUrl,
-  });
+  }).map((query) => ({ query, method: 'title' }));
 
-  return [...new Set([identifier, ...titleQueries].filter(Boolean))].slice(0, 2);
+  const seen = new Set<string>();
+  return [...identifier, ...titleQueries]
+    .filter((entry) => {
+      if (!entry.query || seen.has(entry.query)) return false;
+      seen.add(entry.query);
+      return true;
+    })
+    .slice(0, 2);
 }
 
 function parseMetadataRecord(raw: string | null): Record<string, unknown> {

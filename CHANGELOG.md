@@ -33,6 +33,13 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Full product editor: **Fetch All Info** re-resolves a saved product through SerpAPI and fills
   its gallery, description, sellers, specifications, price history and original price, including
   products saved before the richer lookup existed.
+- Full product editor popup with the form and a live DerList Product View side by side. The
+  preview follows unsaved edits, lists every seller, and switches between Edit and Preview on
+  phones.
+- The DerList Product View page lists every seller saved across the tracked copies of a product.
+- **Fetch All Info** confirms a Google Shopping match by GTIN, MPN, or a strict title and
+  model-number check before adding its sellers and specifications. An unconfirmed match keeps the
+  saved URL data and shows a warning.
 - Focused image-preference tests covering defaults, primary-image-only mode, model selection,
   the rembg request, and the missing-service fallback.
 

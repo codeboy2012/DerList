@@ -1,5 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { isRealStore } from '@/lib/products/sellers';
+import { isRealStore, parseStoredSellers } from '@/lib/products/sellers';
+
+describe('parseStoredSellers', () => {
+  it('reads every valid seller row from item metadata', () => {
+    const sellers = parseStoredSellers(
+      JSON.stringify({
+        sellers: [
+          {
+            id: '1',
+            name: 'Best Buy',
+            price: '328.00',
+            url: 'https://bestbuy.test/sony',
+            availability: 'In stock',
+            shipping: 'Free',
+            isPreferred: true,
+            isVerified: true,
+          },
+          {
+            id: '2',
+            name: 'Example Store',
+            price: 349,
+            url: 'https://example.test/sony',
+          },
+        ],
+      })
+    );
+
+    expect(sellers).toHaveLength(2);
+    expect(sellers[0]).toMatchObject({
+      name: 'Best Buy',
+      price: '328.00',
+      availability: 'In stock',
+      isPreferred: true,
+      isVerified: true,
+    });
+    expect(sellers[1]).toMatchObject({ name: 'Example Store', price: '349' });
+  });
+
+  it('skips malformed metadata and rows without a name', () => {
+    expect(parseStoredSellers(null)).toEqual([]);
+    expect(parseStoredSellers('not json')).toEqual([]);
+    expect(
+      parseStoredSellers(JSON.stringify({ sellers: [null, {}, { name: '  ' }, 'Best Buy'] }))
+    ).toEqual([]);
+  });
+});
 
 describe('isRealStore', () => {
   it('accepts first-party retailers', () => {

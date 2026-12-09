@@ -31,6 +31,12 @@ export interface DrawerProps {
   footer?: ReactNode;
   /** Width: sm (384px), md (448px), lg (512px), xl (672px), full (100%) */
   size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
+  /** Slide in from the right, or open as a centered popup. */
+  presentation?: 'drawer' | 'modal';
+  /** Extra classes for the panel, for a specific workspace layout. */
+  panelClassName?: string;
+  /** Extra classes for the scrollable body. */
+  bodyClassName?: string;
   /** Disable closing on backdrop click or Escape. */
   persistent?: boolean;
   /** Show close confirmation when dirty */
@@ -73,6 +79,9 @@ export function Drawer({
   children,
   footer,
   size = 'lg',
+  presentation = 'drawer',
+  panelClassName,
+  bodyClassName,
   persistent = false,
   onBeforeClose,
 }: DrawerProps) {
@@ -156,7 +165,12 @@ export function Drawer({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div
+      className={cn(
+        'fixed inset-0 z-50 flex',
+        presentation === 'modal' ? 'items-center justify-center p-0 sm:p-4' : 'justify-end'
+      )}
+    >
       {/* Backdrop */}
       <div
         className="animate-in fade-in absolute inset-0 bg-black/50 backdrop-blur-sm duration-200"
@@ -174,10 +188,15 @@ export function Drawer({
         tabIndex={-1}
         className={cn(
           'bg-card relative flex h-full w-full flex-col shadow-2xl',
-          'border-border border-l',
-          'animate-in slide-in-from-right duration-300 ease-out',
+          presentation === 'modal'
+            ? 'border-border sm:h-[calc(100vh-2rem)] sm:rounded-xl sm:border'
+            : 'border-border border-l',
+          presentation === 'modal'
+            ? 'animate-in fade-in zoom-in-95 duration-200'
+            : 'animate-in slide-in-from-right duration-300 ease-out',
           'focus-visible:outline-none',
-          sizeMap[size]
+          sizeMap[size],
+          panelClassName
         )}
       >
         {/* Header */}
@@ -200,11 +219,11 @@ export function Drawer({
         )}
 
         {/* Body — scrollable */}
-        <div className="flex-1 overflow-y-auto">{children}</div>
+        <div className={cn('flex-1 overflow-y-auto', bodyClassName)}>{children}</div>
 
         {/* Footer — sticky */}
         {footer && (
-          <footer className="border-border flex shrink-0 items-center justify-between gap-3 border-t px-6 py-4">
+          <footer className="border-border flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-6 sm:py-4">
             {footer}
           </footer>
         )}

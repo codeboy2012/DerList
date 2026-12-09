@@ -9,17 +9,17 @@
  * Extended fields stored in `metadata` JSON column.
  */
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
   ChevronDown,
   ChevronRight,
-  ExternalLink,
+  Copy,
   Eye,
   Image as ImageIcon,
   Loader2,
-  MoreHorizontal,
+  Pencil,
   Plus,
   RefreshCw,
   Save,
@@ -30,9 +30,11 @@ import { cn } from '@/utils/cn';
 import type {
   ProductEnrichment,
   ProductEnrichmentResponse,
+  ProductMatchConfirmation,
   ProductPricePoint,
 } from '@/lib/products/lookup-types';
 import { readSpecEntries } from '@/lib/products/specs';
+import { toSafeImageSrc } from '@/lib/security/url';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Drawer';
@@ -40,6 +42,8 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { useToast } from '@/components/ui/Toast';
+import { ProductEditorPreview } from './ProductEditorPreview';
+import { ProductMatchNotice } from './ProductMatchNotice';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -373,7 +377,8 @@ export function ProductEditorDrawer({
   const [isLoading, setIsLoading] = useState(false);
   const [isEnriching, setIsEnriching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [overflowOpen, setOverflowOpen] = useState(false);
+  const [match, setMatch] = useState<ProductMatchConfirmation | null>(null);
+  const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [sections, setSections] = useState<Record<string, boolean>>({
     info: true,
@@ -433,6 +438,8 @@ export function ProductEditorDrawer({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaveStatus('idle');
     setError(null);
+    setMatch(null);
+    setMobilePane('edit');
     setIsLoading(true);
     loadItem().catch(() => {
       if (!cancelled) setIsLoading(false);
@@ -471,6 +478,7 @@ export function ProductEditorDrawer({
 
     setIsEnriching(true);
     setError(null);
+    setMatch(null);
     try {
       const res = await fetch(`/api/wishlists/items/${item.id}/enrich`, {
         method: 'POST',
@@ -492,7 +500,17 @@ export function ProductEditorDrawer({
         specs: true,
         priceHistory: true,
       }));
-      toast.success('Product details fetched. Review the changes, then save.');
+      const confirmation = result.match ?? null;
+      setMatch(confirmation);
+      if (confirmation?.confirmed) {
+        toast.success('Same product confirmed. Review the details, then save.');
+      } else if (confirmation?.method === 'url-only') {
+        toast.info('Saved URL data loaded. No Google Shopping sellers were added.');
+      } else if (confirmation?.method === 'name') {
+        toast.warning('Details matched by name. Review the sellers before saving.');
+      } else {
+        toast.warning('Details fetched, but the Google Shopping match was not confirmed.');
+      }
     } catch {
       setError('Could not reach SerpAPI. Check your connection and try again.');
     } finally {
@@ -652,23 +670,14 @@ export function ProductEditorDrawer({
     }
   }, [item.id, toast, onDelete, onClose]);
 
-  // ─── Overflow Menu ───
-  const overflowActions = useMemo(
-    () => [
-      {
-        label: 'Copy Link',
-        icon: ExternalLink,
-        action: () => {
-          if (data.url) {
-            navigator.clipboard.writeText(data.url);
-            toast.success('Link copied');
-          }
-          setOverflowOpen(false);
-        },
-      },
-    ],
-    [data.url, toast]
-  );
+  // ─── Copy Link ───
+  const handleCopyLink = useCallback(() => {
+    if (!data.url) return;
+    navigator.clipboard
+      .writeText(data.url)
+      .then(() => toast.success('Link copied'))
+      .catch(() => toast.error('Could not copy the link'));
+  }, [data.url, toast]);
 
   // ─── Pricing calculations ───
 
@@ -678,7 +687,10 @@ export function ProductEditorDrawer({
       open={open}
       onClose={onClose}
       onBeforeClose={handleBeforeClose}
-      size="xl"
+      size="full"
+      presentation="modal"
+      panelClassName="max-w-[100rem]"
+      bodyClassName="overflow-hidden"
       title={
         <div className="flex items-center gap-3">
           <span className="truncate">Edit Product</span>
@@ -700,127 +712,168 @@ export function ProductEditorDrawer({
         />
       }
     >
-      {/* Loading overlay */}
-      {isLoading && (
-        <div className="flex items-center justify-center py-20">
+      {isLoading ? (
+        <div className="flex h-full items-center justify-center py-20">
           <Loader2 className="text-muted-foreground h-6 w-6 animate-spin" />
         </div>
-      )}
-
-      {!isLoading && (
-        <div className="relative">
-          {/* Overflow menu */}
-          <div className="absolute top-4 right-4 z-10">
-            <div className="relative">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0"
-                onClick={() => setOverflowOpen((o) => !o)}
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-              {overflowOpen && (
-                <div className="border-border bg-card absolute top-full right-0 z-20 mt-1 w-44 rounded-md border p-1 shadow-xl">
-                  {overflowActions.map((a) => (
-                    <button
-                      key={a.label}
-                      type="button"
-                      onClick={a.action}
-                      className="text-foreground hover:bg-surface flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors"
-                    >
-                      <a.icon className="h-4 w-4" />
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
+      ) : (
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="border-border bg-surface/30 flex items-center gap-1 border-b px-3 py-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobilePane('edit')}
+              aria-pressed={mobilePane === 'edit'}
+              className={cn(
+                'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                mobilePane === 'edit'
+                  ? 'bg-accent/15 text-accent-text'
+                  : 'text-muted-foreground hover:text-foreground'
               )}
-            </div>
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden />
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobilePane('preview')}
+              aria-pressed={mobilePane === 'preview'}
+              className={cn(
+                'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+                mobilePane === 'preview'
+                  ? 'bg-accent/15 text-accent-text'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <Eye className="h-3.5 w-3.5" aria-hidden />
+              Preview
+            </button>
+            <span className="text-muted-foreground ml-auto text-[11px]">
+              {data.sellers.length} {data.sellers.length === 1 ? 'seller' : 'sellers'}
+            </span>
           </div>
 
-          {/* Error banner */}
-          {error && (
-            <div className="border-danger/30 bg-danger/5 text-danger mx-6 mt-4 flex items-center gap-2 rounded-lg border px-4 py-3 text-sm">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              {error}
-              <button type="button" onClick={() => setError(null)} className="ml-auto">
-                <X className="h-3.5 w-3.5" />
-              </button>
+          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(24rem,0.85fr)]">
+            <div
+              className={cn(
+                'min-h-0 overflow-y-auto',
+                mobilePane === 'preview' && 'hidden lg:block'
+              )}
+            >
+              <div className="mx-auto max-w-5xl space-y-3 p-4 sm:p-6">
+                {error && (
+                  <div className="border-danger/30 bg-danger/5 text-danger flex items-center gap-2 rounded-lg border px-4 py-3 text-sm">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    {error}
+                    <button
+                      type="button"
+                      onClick={() => setError(null)}
+                      className="ml-auto"
+                      aria-label="Dismiss error"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                <EditorOverview data={data} onCopy={handleCopyLink} />
+                {match && <ProductMatchNotice match={match} />}
+
+                <CollapsibleSection
+                  title="Product Information"
+                  hint="Name, brand, category, URL and description."
+                  expanded={sections.info}
+                  onToggle={() => toggleSection('info')}
+                >
+                  <ProductInfoSection
+                    data={data}
+                    updateField={updateField}
+                    productId={item.productId ?? null}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title="Pricing"
+                  hint="Current price, original price, discounts and total."
+                  expanded={sections.pricing}
+                  onToggle={() => toggleSection('pricing')}
+                >
+                  <PricingSection data={data} updateField={updateField} />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title="Sellers"
+                  hint="Every store and offer for this product."
+                  expanded={sections.sellers}
+                  onToggle={() => toggleSection('sellers')}
+                  badge={data.sellers.length > 0 ? String(data.sellers.length) : undefined}
+                >
+                  <SellersSection data={data} setData={setData} setSaveStatus={setSaveStatus} />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title="Images"
+                  hint="Gallery images and the primary image."
+                  expanded={sections.images}
+                  onToggle={() => toggleSection('images')}
+                  badge={data.images.length > 0 ? String(data.images.length) : undefined}
+                >
+                  <ImagesSection data={data} setData={setData} setSaveStatus={setSaveStatus} />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title="Wishlist"
+                  hint="Priority, quantity, target price and notes."
+                  expanded={sections.wishlist}
+                  onToggle={() => toggleSection('wishlist')}
+                >
+                  <WishlistSection data={data} updateField={updateField} />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title="Specifications"
+                  hint="Technical details and attributes."
+                  expanded={sections.specs}
+                  onToggle={() => toggleSection('specs')}
+                  badge={data.specs.length > 0 ? String(data.specs.length) : undefined}
+                >
+                  <SpecsSection data={data} setData={setData} setSaveStatus={setSaveStatus} />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title="Price History"
+                  hint="Prices recorded over time."
+                  expanded={sections.priceHistory}
+                  onToggle={() => toggleSection('priceHistory')}
+                  badge={
+                    data.priceHistory.length > 0 ? String(data.priceHistory.length) : undefined
+                  }
+                >
+                  <PriceHistorySection
+                    points={data.priceHistory}
+                    currency={item.currency || 'USD'}
+                  />
+                </CollapsibleSection>
+
+                <CollapsibleSection
+                  title="History & Import"
+                  hint="Import source and last sync details."
+                  expanded={sections.history}
+                  onToggle={() => toggleSection('history')}
+                >
+                  <HistorySection data={data} />
+                </CollapsibleSection>
+              </div>
             </div>
-          )}
 
-          <div className="space-y-1 p-4">
-            <CollapsibleSection
-              title="Product Information"
-              expanded={sections.info}
-              onToggle={() => toggleSection('info')}
+            <aside
+              aria-label="Live product preview"
+              className={cn(
+                'border-border bg-surface/20 min-h-0 overflow-y-auto border-l',
+                mobilePane === 'edit' && 'hidden lg:block'
+              )}
             >
-              <ProductInfoSection
-                data={data}
-                updateField={updateField}
-                productId={item.productId ?? null}
-              />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="Pricing"
-              expanded={sections.pricing}
-              onToggle={() => toggleSection('pricing')}
-            >
-              <PricingSection data={data} updateField={updateField} />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="Sellers"
-              expanded={sections.sellers}
-              onToggle={() => toggleSection('sellers')}
-              badge={data.sellers.length > 0 ? String(data.sellers.length) : undefined}
-            >
-              <SellersSection data={data} setData={setData} setSaveStatus={setSaveStatus} />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="Images"
-              expanded={sections.images}
-              onToggle={() => toggleSection('images')}
-              badge={data.images.length > 0 ? String(data.images.length) : undefined}
-            >
-              <ImagesSection data={data} setData={setData} setSaveStatus={setSaveStatus} />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="Wishlist"
-              expanded={sections.wishlist}
-              onToggle={() => toggleSection('wishlist')}
-            >
-              <WishlistSection data={data} updateField={updateField} />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="Specifications"
-              expanded={sections.specs}
-              onToggle={() => toggleSection('specs')}
-              badge={data.specs.length > 0 ? String(data.specs.length) : undefined}
-            >
-              <SpecsSection data={data} setData={setData} setSaveStatus={setSaveStatus} />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="Price History"
-              expanded={sections.priceHistory}
-              onToggle={() => toggleSection('priceHistory')}
-              badge={data.priceHistory.length > 0 ? String(data.priceHistory.length) : undefined}
-            >
-              <PriceHistorySection points={data.priceHistory} currency={item.currency || 'USD'} />
-            </CollapsibleSection>
-
-            <CollapsibleSection
-              title="History & Import"
-              expanded={sections.history}
-              onToggle={() => toggleSection('history')}
-            >
-              <HistorySection data={data} />
-            </CollapsibleSection>
+              <ProductEditorPreview data={data} match={match} productId={item.productId ?? null} />
+            </aside>
           </div>
         </div>
       )}
@@ -879,40 +932,112 @@ function SaveStatusBadge({ status }: { status: SaveStatus }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Editor Overview
+// ─────────────────────────────────────────────────────────────────────────────
+
+function EditorOverview({ data, onCopy }: { data: ProductEditorData; onCopy: () => void }) {
+  const primaryImage = data.images[data.primaryImageIndex] ?? data.images[0] ?? null;
+  const image = toSafeImageSrc(primaryImage);
+  const currentPrice = data.currentPrice.trim();
+  const originalPrice = data.originalPrice.trim();
+
+  return (
+    <div className="border-border bg-card flex flex-wrap items-center gap-3 rounded-xl border p-3 sm:p-4">
+      <div className="border-border bg-surface flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border">
+        {image ? (
+          <img src={image} alt="" className="h-full w-full object-contain" />
+        ) : (
+          <ImageIcon className="text-muted-foreground/30 h-6 w-6" aria-hidden />
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-muted-foreground text-[10px] font-medium">Editing product</p>
+        <p className="truncate text-sm font-semibold">{data.title.trim() || 'Untitled product'}</p>
+        <p className="text-muted-foreground mt-0.5 text-xs">
+          {[
+            data.brand.trim() || null,
+            `${data.sellers.length} ${data.sellers.length === 1 ? 'seller' : 'sellers'}`,
+            `${data.images.length} ${data.images.length === 1 ? 'image' : 'images'}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="text-right">
+          <p className="text-sm font-semibold">
+            {currentPrice ? `${data.currency} ${currentPrice}` : 'No price'}
+          </p>
+          {originalPrice && (
+            <p className="text-muted-foreground text-[11px] line-through">
+              {data.currency} {originalPrice}
+            </p>
+          )}
+        </div>
+        {data.url && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="h-8 w-8 p-0"
+            onClick={onCopy}
+            aria-label="Copy product link"
+            title="Copy product link"
+          >
+            <Copy className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Collapsible Section
 // ─────────────────────────────────────────────────────────────────────────────
 
 function CollapsibleSection({
   title,
+  hint,
   expanded,
   onToggle,
   badge,
   children,
 }: {
   title: string;
+  hint?: string;
   expanded: boolean;
   onToggle: () => void;
   badge?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-border overflow-hidden rounded-md border">
+    <div className="border-border bg-card/40 overflow-hidden rounded-lg border">
       <button
         type="button"
         onClick={onToggle}
-        className="hover:bg-surface/50 flex w-full items-center gap-2 px-4 py-3 text-left transition-colors"
+        className="hover:bg-surface/50 flex w-full items-start gap-2 px-4 py-3 text-left transition-colors"
       >
         {expanded ? (
-          <ChevronDown className="text-muted-foreground h-4 w-4 shrink-0" />
+          <ChevronDown className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
         ) : (
-          <ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" />
+          <ChevronRight className="text-muted-foreground mt-0.5 h-4 w-4 shrink-0" />
         )}
-        <span className="text-sm font-semibold">{title}</span>
-        {badge && (
-          <Badge variant="secondary" className="ml-auto text-[10px]">
-            {badge}
-          </Badge>
-        )}
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-2">
+            <span className="text-sm font-semibold">{title}</span>
+            {badge && (
+              <Badge variant="secondary" className="ml-auto text-[10px]">
+                {badge}
+              </Badge>
+            )}
+          </span>
+          {hint && (
+            <span className="text-muted-foreground mt-0.5 block text-[11px] leading-snug font-normal">
+              {hint}
+            </span>
+          )}
+        </span>
       </button>
       {expanded && <div className="border-border border-t px-4 py-4">{children}</div>}
     </div>
@@ -2096,7 +2221,7 @@ function DrawerFooter({
   const isSaving = saveStatus === 'saving';
   const busy = isSaving || isEnriching;
   return (
-    <>
+    <div className="flex w-full flex-wrap items-center gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="danger" size="sm" onClick={onDelete} className="gap-1.5">
           <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -2118,7 +2243,7 @@ function DrawerFooter({
           {isEnriching ? 'Fetching…' : 'Fetch All Info'}
         </Button>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         <Button type="button" variant="ghost" size="md" onClick={onCancel} disabled={busy}>
           Cancel
         </Button>
@@ -2145,6 +2270,6 @@ function DrawerFooter({
           Save & Close
         </Button>
       </div>
-    </>
+    </div>
   );
 }

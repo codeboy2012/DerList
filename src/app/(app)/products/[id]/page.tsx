@@ -12,6 +12,7 @@ import {
   Package,
   RefreshCw,
   ShoppingBag,
+  Store,
   Tag,
   TrendingDown,
   TrendingUp,
@@ -19,6 +20,8 @@ import {
 import { requireUser } from '@/lib/auth';
 import { formatDate } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
+import { parseStoredSellers, type StoredSeller } from '@/lib/products/sellers';
+import { parseHttpUrl, toSafeImageSrc } from '@/lib/security/url';
 import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -59,6 +62,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         where: { wishlist: { ownerId: user.id }, archived: false },
         select: {
           id: true,
+          metadata: true,
           starPriority: true,
           wishlist: { select: { id: true, title: true, icon: true } },
         },
@@ -116,6 +120,25 @@ export default async function ProductDetailPage({ params }: PageProps) {
   } catch {
     /* ignore */
   }
+
+  // Sellers live in each saved item's metadata. Merge every tracked item so
+  // the Product View shows all stores the user has collected for this product.
+  const sellerMap = new Map<string, StoredSeller>();
+  for (const wishlistItem of product.wishlistItems) {
+    for (const seller of parseStoredSellers(wishlistItem.metadata)) {
+      const key = `${seller.name.toLowerCase()}|${seller.url.toLowerCase()}|${seller.price}`;
+      if (!sellerMap.has(key)) sellerMap.set(key, seller);
+    }
+  }
+  const sellers = [...sellerMap.values()].sort((a, b) => {
+    if (a.isPreferred !== b.isPreferred) return a.isPreferred ? -1 : 1;
+    const aPrice = Number.parseFloat(a.price);
+    const bPrice = Number.parseFloat(b.price);
+    if (Number.isFinite(aPrice) && Number.isFinite(bPrice)) return aPrice - bPrice;
+    if (Number.isFinite(aPrice)) return -1;
+    if (Number.isFinite(bPrice)) return 1;
+    return a.name.localeCompare(b.name);
+  });
 
   const canRefresh = !!product.canonicalUrl;
 
@@ -342,6 +365,87 @@ export default async function ProductDetailPage({ params }: PageProps) {
       {/* Details grid */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
+          {/* All sellers from every saved wishlist item */}
+          {sellers.length > 0 && (
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                  <Store className="text-accent h-4 w-4" aria-hidden />
+                  All sellers
+                  <Badge variant="secondary" className="ml-auto text-[10px]">
+                    {sellers.length}
+                  </Badge>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-border divide-y">
+                  {sellers.map((seller) => {
+                    const href = parseHttpUrl(seller.url)?.toString() ?? null;
+                    const logo = toSafeImageSrc(seller.logo);
+                    const price = Number.parseFloat(seller.price);
+
+                    return (
+                      <div
+                        key={`${seller.id}-${seller.name}-${seller.price}-${seller.url}`}
+                        className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div className="bg-surface border-border flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border">
+                          {logo ? (
+                            <img src={logo} alt="" className="h-full w-full object-contain" />
+                          ) : (
+                            <Store className="text-muted-foreground h-4 w-4" aria-hidden />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-foreground text-sm font-medium">
+                              {seller.name}
+                            </span>
+                            {seller.isPreferred && (
+                              <Badge variant="accent" className="text-[9px]">
+                                Preferred
+                              </Badge>
+                            )}
+                            {seller.availability && (
+                              <span className="text-muted-foreground text-[11px]">
+                                {seller.availability}
+                              </span>
+                            )}
+                          </div>
+                          {seller.shipping && (
+                            <p className="text-muted-foreground text-xs">
+                              Shipping: {seller.shipping}
+                            </p>
+                          )}
+                        </div>
+                        <div className="ml-auto flex items-center gap-3">
+                          {Number.isFinite(price) ? (
+                            <span className="text-foreground text-sm font-semibold">
+                              {product.currency} {price.toFixed(2)}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">No price</span>
+                          )}
+                          {href && (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Open ${seller.name}`}
+                              className="text-accent hover:bg-accent/10 rounded-lg p-2 transition-colors"
+                            >
+                              <ExternalLink className="h-4 w-4" aria-hidden />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Price History */}
           <Card>
             <CardHeader className="pb-3">

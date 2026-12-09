@@ -306,6 +306,12 @@ price and URL. Google Shopping adds sellers, specifications and price history wh
 if it does not, the URL data still fills the form. Name search is only a fallback when the URL
 cannot be read. The changes stay in the form for review before saving.
 
+The full editor opens as a wide popup with the form and a live DerList Product View side by side.
+The preview follows unsaved edits and lists every seller. The Product View page also lists every
+seller saved across your tracked copies of the product. Google Shopping sellers and specifications
+are only added when DerList confirms the match by GTIN, MPN, or a strict title and model-number
+check; an unconfirmed match keeps the saved URL data and shows a warning.
+
 ### Take your data with you
 
 Go to **Settings → Account** and choose **Export my data**. Keep the JSON file somewhere safe. It

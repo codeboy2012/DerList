@@ -4,6 +4,7 @@ import type {
   ProductEnrichment,
   ProductEnrichmentSeller,
   ProductEnrichmentSpec,
+  ProductMatchConfirmation,
 } from './lookup-types';
 
 export interface EnrichmentTarget {
@@ -113,6 +114,92 @@ export function pickBestProduct(
   }
 
   return best;
+}
+
+/**
+ * Decide whether a Google Shopping result is the same product as the saved
+ * URL product. Sellers are only merged when this check passes, so a similar
+ * name or a different model number cannot replace the saved product's offers.
+ */
+export function confirmProductMatch(
+  target: {
+    title: string;
+    brand: string | null;
+    url: string | null;
+    gtin?: string | null;
+    mpn?: string | null;
+  },
+  candidate: LookupProduct,
+  searchedByIdentifier: 'gtin' | 'mpn' | null = null
+): ProductMatchConfirmation {
+  const details = {
+    candidateTitle: candidate.title,
+    candidateUrl: candidate.url ?? undefined,
+  };
+
+  if (target.gtin?.trim() && searchedByIdentifier === 'gtin') {
+    return {
+      confirmed: true,
+      method: 'gtin',
+      message: 'Same product confirmed by its GTIN.',
+      ...details,
+    };
+  }
+  if (target.brand?.trim() && target.mpn?.trim() && searchedByIdentifier === 'mpn') {
+    return {
+      confirmed: true,
+      method: 'mpn',
+      message: 'Same product confirmed by its brand and MPN.',
+      ...details,
+    };
+  }
+
+  const targetNormalized = normalizeTitle(target.title);
+  const candidateNormalized = normalizeTitle(candidate.title);
+  const targetTokens = tokenSet(target.title);
+  const candidateTokens = tokenSet(candidate.title);
+  let shared = 0;
+  for (const token of targetTokens) {
+    if (candidateTokens.has(token)) shared += 1;
+  }
+  const coverage = targetTokens.size > 0 ? shared / targetTokens.size : 0;
+  const numbersMatch = hasCompatibleNumbers(target.title, candidate.title);
+  const hasExtraVariant = [...candidateTokens].some(
+    (token) => !targetTokens.has(token) && VARIANT_MARKERS.has(token)
+  );
+
+  if (targetNormalized && targetNormalized === candidateNormalized) {
+    return {
+      confirmed: true,
+      method: 'title',
+      message: 'Same product confirmed by an exact title match.',
+      ...details,
+    };
+  }
+  if (hasExtraVariant) {
+    return {
+      confirmed: false,
+      method: 'none',
+      message: 'Google Shopping found a different model variant. Only the saved URL data was used.',
+      ...details,
+    };
+  }
+  if (coverage >= 0.8 && numbersMatch) {
+    return {
+      confirmed: true,
+      method: 'title',
+      message: 'Same product confirmed by its title and model numbers.',
+      ...details,
+    };
+  }
+
+  return {
+    confirmed: false,
+    method: 'none',
+    message:
+      'Google Shopping found a similar listing, but it could not be confirmed as the same product. Only the saved URL data was used.',
+    ...details,
+  };
 }
 
 /**
@@ -270,6 +357,24 @@ function shortTitle(title: string): string {
     .join(' ');
 }
 
+// Extra model markers make a listing a different variant, even when every
+// word in the saved title also appears in the candidate title.
+const VARIANT_MARKERS = new Set([
+  'air',
+  'fe',
+  'lite',
+  'max',
+  'mini',
+  'oc',
+  'plus',
+  'pro',
+  'se',
+  'super',
+  'ti',
+  'ultra',
+  'xl',
+]);
+
 const STOP_WORDS = new Set([
   'a',
   'an',
@@ -311,4 +416,23 @@ function hostname(value: string | null | undefined): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * A shared title is not enough when the model numbers differ. Every number in
+ * the saved title must also appear in the candidate title (extra capacities
+ * such as 16GB are allowed).
+ */
+function hasCompatibleNumbers(target: string, candidate: string): boolean {
+  const targetNumbers = numberSet(target);
+  if (targetNumbers.size === 0) return true;
+  const candidateNumbers = numberSet(candidate);
+  for (const value of targetNumbers) {
+    if (!candidateNumbers.has(value)) return false;
+  }
+  return true;
+}
+
+function numberSet(value: string): Set<string> {
+  return new Set(value.match(/\d+(?:\.\d+)?/g) ?? []);
 }

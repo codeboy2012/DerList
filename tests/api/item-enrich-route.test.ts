@@ -140,6 +140,7 @@ describe('POST /api/wishlists/items/[id]/enrich', () => {
       serpapiPageToken: 'TOKEN_1',
     });
     expect(body.enrichment.sellers).toHaveLength(1);
+    expect(body.match).toMatchObject({ confirmed: true, method: 'stored' });
   });
 
   it('searches by brand and title for products without a stored SerpAPI id', async () => {
@@ -226,6 +227,11 @@ describe('POST /api/wishlists/items/[id]/enrich', () => {
       url: 'https://shop.test/exact-product',
       currentPrice: '299.99',
       retailer: 'Exact Shop',
+      sellers: [],
+    });
+    expect(body.match).toMatchObject({
+      confirmed: false,
+      method: 'url-only',
     });
   });
 
@@ -268,6 +274,53 @@ describe('POST /api/wishlists/items/[id]/enrich', () => {
       retailer: 'Exact Shop',
     });
     expect(body.enrichment.sellers).toHaveLength(1);
+    expect(body.match).toMatchObject({ confirmed: true, method: 'gtin' });
+  });
+
+  it('does not add sellers when the model number is different', async () => {
+    mockItem('{}', {
+      title: 'Old saved title',
+      url: 'https://shop.test/exact-product',
+    });
+    vi.mocked(importProductFromUrl).mockResolvedValue({
+      success: true,
+      data: { ...urlProduct, title: 'Exact Product 5070' },
+    });
+    const searchProducts = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          productId: 'PRODUCT_1',
+          pageToken: 'TOKEN_1',
+          title: 'Exact Product 5080',
+          url: 'https://bestbuy.test/other-product',
+          image: null,
+          images: [],
+          price: 328,
+          oldPrice: null,
+          currency: 'USD',
+          retailer: 'Best Buy',
+          rating: null,
+          reviewCount: null,
+          snippet: null,
+          tag: null,
+        },
+      ]);
+    const { getProductDetail } = mockSerpapi(searchProducts);
+
+    const response = await request();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(getProductDetail).not.toHaveBeenCalled();
+    expect(body.enrichment).toMatchObject({
+      provider: 'URL',
+      title: 'Exact Product 5070',
+      url: 'https://shop.test/exact-product',
+      sellers: [],
+    });
+    expect(body.match).toMatchObject({ confirmed: false, method: 'none' });
   });
 
   it('retries with a shortened item name and replaces the old URL when the URL cannot be read', async () => {
@@ -313,6 +366,7 @@ describe('POST /api/wishlists/items/[id]/enrich', () => {
       { maxResults: 10, allowMarketplaceResults: true }
     );
     expect(body.enrichment.url).toBe('https://shopping.test/sony');
+    expect(body.match).toMatchObject({ confirmed: false, method: 'name' });
   });
 
   it('reports when SerpAPI is not configured', async () => {

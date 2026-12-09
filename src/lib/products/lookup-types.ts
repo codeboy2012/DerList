@@ -138,6 +138,19 @@ export interface ProductEnrichmentSpec {
   unit: string;
 }
 
+/** How a Google Shopping result was tied to the saved product. */
+export type ProductMatchMethod =
+  'stored' | 'gtin' | 'mpn' | 'title' | 'url' | 'name' | 'url-only' | 'none';
+
+/** A plain-language result that says whether a catalog match is trustworthy. */
+export interface ProductMatchConfirmation {
+  confirmed: boolean;
+  method: ProductMatchMethod;
+  message: string;
+  candidateTitle?: string;
+  candidateUrl?: string;
+}
+
 /** A reviewable draft returned by the full product editor's Fetch All Info action. */
 export interface ProductEnrichment {
   /** Where the draft came from: Google Shopping or the saved product URL. */
@@ -165,6 +178,8 @@ export interface ProductEnrichment {
 export interface ProductEnrichmentResponse {
   success: boolean;
   enrichment?: ProductEnrichment;
+  /** Present on every successful fetch, including URL-only results. */
+  match?: ProductMatchConfirmation;
   error?: string;
   code?: 'serpapi_required' | 'no_results';
 }
