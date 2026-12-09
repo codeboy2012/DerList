@@ -57,7 +57,10 @@ function request() {
   );
 }
 
-function mockItem(metadata = '{}') {
+function mockItem(
+  metadata = '{}',
+  overrides: Partial<{ title: string; brand: string | null; url: string | null }> = {}
+) {
   vi.mocked(prisma.wishlistItem.findFirst).mockResolvedValue({
     id: 'item-1',
     title: 'Sony WH-1000XM5',
@@ -66,6 +69,7 @@ function mockItem(metadata = '{}') {
     archived: false,
     metadata,
     product: null,
+    ...overrides,
   } as never);
 }
 
@@ -150,12 +154,61 @@ describe('POST /api/wishlists/items/[id]/enrich', () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(searchProducts).toHaveBeenCalledWith('Sony WH-1000XM5', { maxResults: 10 });
+    expect(searchProducts).toHaveBeenCalledWith('Sony WH-1000XM5', {
+      maxResults: 10,
+      allowMarketplaceResults: true,
+    });
     expect(getProductDetail).toHaveBeenCalledWith({
       productId: 'PRODUCT_1',
       pageToken: 'TOKEN_1',
     });
     expect(body.success).toBe(true);
+    expect(body.enrichment.url).toBe('https://bestbuy.test/sony');
+  });
+
+  it('retries with a shortened item name and replaces the old URL', async () => {
+    mockItem('{}', {
+      title: 'Sony WH-1000XM5 Wireless Noise Canceling Headphones (Black) - Best Buy',
+      url: 'https://old-store.test/sony-headphones',
+    });
+    const searchProducts = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          productId: 'PRODUCT_1',
+          pageToken: 'TOKEN_1',
+          title: 'Sony WH-1000XM5 Wireless Noise Canceling Headphones',
+          url: 'https://shopping.test/sony',
+          image: null,
+          images: [],
+          price: 328,
+          oldPrice: null,
+          currency: 'USD',
+          retailer: 'eBay - seller',
+          rating: null,
+          reviewCount: null,
+          snippet: null,
+          tag: null,
+        },
+      ]);
+    mockSerpapi(searchProducts);
+
+    const response = await request();
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(searchProducts).toHaveBeenNthCalledWith(
+      1,
+      'Sony WH-1000XM5 Wireless Noise Canceling Headphones (Black) - Best Buy',
+      { maxResults: 10, allowMarketplaceResults: true }
+    );
+    expect(searchProducts).toHaveBeenNthCalledWith(
+      2,
+      'Sony WH-1000XM5 Wireless Noise Canceling Headphones',
+      { maxResults: 10, allowMarketplaceResults: true }
+    );
+    expect(body.enrichment.url).toBe('https://shopping.test/sony');
   });
 
   it('reports when SerpAPI is not configured', async () => {

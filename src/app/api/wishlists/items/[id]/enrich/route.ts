@@ -2,11 +2,16 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import {
+  buildEnrichmentQueries,
   buildProductEnrichment,
   pickBestProduct,
   type EnrichmentTarget,
 } from '@/lib/products/enrichment';
-import type { ProductDetail, ProductEnrichmentResponse } from '@/lib/products/lookup-types';
+import type {
+  LookupProduct,
+  ProductDetail,
+  ProductEnrichmentResponse,
+} from '@/lib/products/lookup-types';
 import { getProviderManager } from '@/lib/providers';
 import type { SerpApiProvider } from '@/lib/providers/serpapi';
 import { checkRateLimit } from '@/lib/security/rate-limit';
@@ -101,23 +106,32 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     }
   }
 
+  let matchedUrl: string | null = null;
   if (!detail) {
     const target: EnrichmentTarget = {
       title: item.title,
       brand: item.brand ?? item.product?.brand ?? null,
       url: item.url ?? item.product?.canonicalUrl ?? null,
     };
-    const query = searchQuery(target.title, target.brand);
+    const queries = buildEnrichmentQueries(target);
 
     try {
-      const candidates = await serpapi.searchProducts(query, { maxResults: 10 });
-      const match = pickBestProduct(candidates, target);
+      let match: LookupProduct | null = null;
+      for (const query of queries) {
+        const candidates = await serpapi.searchProducts(query, {
+          maxResults: 10,
+          allowMarketplaceResults: true,
+        });
+        match = pickBestProduct(candidates, target);
+        if (match?.productId || match?.pageToken) break;
+      }
+
       if (!match || (!match.productId && !match.pageToken)) {
         return NextResponse.json(
           {
             success: false,
             code: 'no_results',
-            error: 'No matching Google Shopping product was found. Check the product name and URL.',
+            error: 'No matching Google Shopping product was found. Try a shorter product name.',
           } satisfies ProductEnrichmentResponse,
           { status: 422 }
         );
@@ -125,6 +139,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 
       productId = match.productId ?? productId;
       pageToken = match.pageToken ?? pageToken;
+      matchedUrl = match.url;
       detail = await serpapi.getProductDetail({ productId, pageToken });
     } catch (error) {
       console.warn(
@@ -144,6 +159,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   const enrichment = buildProductEnrichment(detail, {
     productId: detail.productId ?? productId,
     pageToken: detail.pageToken ?? pageToken,
+    url: matchedUrl,
   });
 
   return NextResponse.json({ success: true, enrichment } satisfies ProductEnrichmentResponse, {
@@ -167,13 +183,4 @@ function storedString(value: unknown, maxLength: number): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed && trimmed.length <= maxLength ? trimmed : null;
-}
-
-function searchQuery(title: string, brand: string | null): string {
-  const cleanTitle = title.trim();
-  const cleanBrand = brand?.trim();
-  if (!cleanBrand || cleanTitle.toLowerCase().includes(cleanBrand.toLowerCase())) {
-    return cleanTitle;
-  }
-  return `${cleanBrand} ${cleanTitle}`.trim();
 }

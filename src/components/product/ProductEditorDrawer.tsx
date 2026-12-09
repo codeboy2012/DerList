@@ -8,6 +8,7 @@
  *   originalPrice, dealInfo, currency, priority, quantity, purchased, notes, category.
  * Extended fields stored in `metadata` JSON column.
  */
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -15,6 +16,7 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  Eye,
   Image as ImageIcon,
   Loader2,
   MoreHorizontal,
@@ -129,6 +131,7 @@ export interface ProductEditorDrawerProps {
   onClose: () => void;
   item: {
     id: string;
+    productId?: string | null;
     title: string;
     description: string | null;
     url: string | null;
@@ -752,7 +755,11 @@ export function ProductEditorDrawer({
               expanded={sections.info}
               onToggle={() => toggleSection('info')}
             >
-              <ProductInfoSection data={data} updateField={updateField} />
+              <ProductInfoSection
+                data={data}
+                updateField={updateField}
+                productId={item.productId ?? null}
+              />
             </CollapsibleSection>
 
             <CollapsibleSection
@@ -921,9 +928,11 @@ type UpdateFn = <K extends keyof ProductEditorData>(key: K, value: ProductEditor
 function ProductInfoSection({
   data,
   updateField,
+  productId,
 }: {
   data: ProductEditorData;
   updateField: UpdateFn;
+  productId: string | null;
 }) {
   const urlInvalid = data.url !== '' && !data.url.startsWith('http');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -962,14 +971,26 @@ function ProductInfoSection({
       </div>
       <div className="sm:col-span-2">
         <FieldLabel label="Product URL" />
-        <Input
-          aria-label="Product URL"
-          value={data.url}
-          onChange={(e) => updateField('url', e.target.value)}
-          type="url"
-          placeholder="https://..."
-          invalid={urlInvalid}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-48 flex-1">
+            <Input
+              aria-label="Product URL"
+              value={data.url}
+              onChange={(e) => updateField('url', e.target.value)}
+              type="url"
+              placeholder="https://..."
+              invalid={urlInvalid}
+            />
+          </div>
+          {productId && (
+            <Button asChild variant="secondary" size="sm" className="shrink-0 gap-1.5">
+              <Link href={`/products/${productId}`} target="_blank" rel="noopener noreferrer">
+                <Eye className="h-3.5 w-3.5" aria-hidden />
+                Product View
+              </Link>
+            </Button>
+          )}
+        </div>
         {urlInvalid && (
           <p className="text-danger mt-1 text-xs">Must be a valid URL starting with http</p>
         )}

@@ -128,7 +128,7 @@ export class SerpApiProvider implements SearchProvider {
     return rows
       .map((row) => normalizeShoppingProduct(row))
       .filter((row): row is SerpApiShoppingProduct => row !== null)
-      .filter((row) => isRealStore(row.retailer, row.url));
+      .filter((row) => options?.allowMarketplaceResults || isRealStore(row.retailer, row.url));
   }
 
   /**

@@ -62,6 +62,26 @@ describe('SerpAPI Google Shopping search', () => {
     await expect(provider().searchProducts('sony wh-1000xm5')).resolves.toEqual([]);
   });
 
+  it('can keep marketplace rows for saved-product enrichment', async () => {
+    mockDetailResponse({
+      shopping_results: [
+        {
+          title: 'Sony WH-1000XM5 (open box)',
+          source: 'eBay - crutchfield_electronics',
+          product_link: 'https://www.ebay.com/itm/123',
+          extracted_price: 199,
+        },
+      ],
+    });
+
+    const products = await provider().searchProducts('sony wh-1000xm5', {
+      allowMarketplaceResults: true,
+    });
+
+    expect(products).toHaveLength(1);
+    expect(products[0]?.retailer).toBe('eBay - crutchfield_electronics');
+  });
+
   it('only returns offers from real stores', async () => {
     mockDetailResponse({
       shopping_results: [

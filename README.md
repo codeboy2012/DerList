@@ -302,7 +302,8 @@ or checkout inside DerList.
 
 Products saved before the richer product lookup existed can be updated from the full product editor
 with **Fetch All Info**. It re-reads the gallery, description, sellers, specifications and price
-history from SerpAPI, then leaves the changes in the form for review before saving.
+history from SerpAPI, then leaves the changes in the form for review before saving. If the saved URL
+is not from Google Shopping, it searches by product name and replaces the URL with the best match.
 
 ### Take your data with you
 

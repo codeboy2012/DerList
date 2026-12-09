@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildProductEnrichment, pickBestProduct } from '@/lib/products/enrichment';
+import {
+  buildEnrichmentQueries,
+  buildProductEnrichment,
+  pickBestProduct,
+} from '@/lib/products/enrichment';
 import type { LookupProduct, ProductDetail } from '@/lib/products/lookup-types';
 
 const detail: ProductDetail = {
@@ -69,6 +73,14 @@ function shoppingProduct(overrides: Partial<LookupProduct> = {}): LookupProduct 
 }
 
 describe('buildProductEnrichment', () => {
+  it('uses the matched shopping URL instead of the old saved URL', () => {
+    const enrichment = buildProductEnrichment(detail, {
+      url: 'https://shopping.test/sony',
+    });
+
+    expect(enrichment.url).toBe('https://shopping.test/sony');
+  });
+
   it('maps the cheapest seller, gallery, specs and price history into editor data', () => {
     const enrichment = buildProductEnrichment(detail);
 
@@ -97,6 +109,21 @@ describe('buildProductEnrichment', () => {
       { id: '1', key: 'Battery life', value: '30 hours', unit: '' },
     ]);
     expect(enrichment.priceHistory).toEqual(detail.priceHistory);
+  });
+});
+
+describe('buildEnrichmentQueries', () => {
+  it('searches the full name, then a shortened name without the retailer suffix', () => {
+    expect(
+      buildEnrichmentQueries({
+        title: 'Sony WH-1000XM5 Wireless Noise Canceling Headphones (Black) - Best Buy',
+        brand: 'Sony',
+        url: 'https://www.bestbuy.com/site/sony',
+      })
+    ).toEqual([
+      'Sony WH-1000XM5 Wireless Noise Canceling Headphones (Black) - Best Buy',
+      'Sony WH-1000XM5 Wireless Noise Canceling Headphones',
+    ]);
   });
 });
 

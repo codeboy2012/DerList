@@ -76,7 +76,12 @@ export function pickBestProduct(
  */
 export function buildProductEnrichment(
   detail: ProductDetail,
-  overrides: { productId?: string | null; pageToken?: string | null } = {}
+  overrides: {
+    productId?: string | null;
+    pageToken?: string | null;
+    /** The Google Shopping result URL found for a saved item. */
+    url?: string | null;
+  } = {}
 ): ProductEnrichment {
   const pricedIndex = detail.sellers.findIndex((seller) => seller.price != null);
   const preferredIndex = pricedIndex >= 0 ? pricedIndex : detail.sellers.length > 0 ? 0 : -1;
@@ -92,7 +97,7 @@ export function buildProductEnrichment(
     title: detail.title,
     description: detail.description,
     brand: detail.brand,
-    url: preferred?.link ?? detail.url,
+    url: overrides.url ?? preferred?.link ?? detail.url,
     image: detail.images[0] ?? null,
     retailer: preferred?.name ?? null,
     currentPrice: price != null ? price.toFixed(2) : null,
@@ -128,6 +133,56 @@ export function buildProductEnrichment(
     serpapiProductId: overrides.productId ?? detail.productId,
     serpapiPageToken: overrides.pageToken ?? detail.pageToken,
   };
+}
+
+/**
+ * Build up to two Google Shopping queries for a saved product: the full name,
+ * then a shorter version with marketing and retailer suffixes removed. The
+ * saved URL is deliberately not used, so products from non-Google stores can
+ * still be matched by name.
+ */
+export function buildEnrichmentQueries(target: EnrichmentTarget): string[] {
+  const queries = [
+    searchQuery(target.title, target.brand),
+    searchQuery(shortTitle(target.title), target.brand),
+  ];
+  const seen = new Set<string>();
+
+  return queries
+    .map((query) => query.replace(/\s+/g, ' ').trim().slice(0, 200))
+    .filter((query) => {
+      if (!query || seen.has(query)) return false;
+      seen.add(query);
+      return true;
+    })
+    .slice(0, 2);
+}
+
+function searchQuery(title: string, brand: string | null): string {
+  const cleanTitle = title.trim();
+  const cleanBrand = brand?.trim();
+  if (!cleanBrand || cleanTitle.toLowerCase().includes(cleanBrand.toLowerCase())) {
+    return cleanTitle;
+  }
+  return `${cleanBrand} ${cleanTitle}`.trim();
+}
+
+const MAX_SHORT_TITLE_WORDS = 12;
+const RETAILER_SUFFIX =
+  /\s+-\s+(?:amazon|best buy|b&h photo(?: video)?|costco|crutchfield|ebay|etsy|home depot|lowes|micro center|newegg|new egg|official site|shop|target|walmart)\b.*$/i;
+
+function shortTitle(title: string): string {
+  return title
+    .replace(/\s*[|–—]\s*.*$/, '')
+    .replace(RETAILER_SUFFIX, '')
+    .replace(/^(?:buy|new|open box|refurbished|shop|used)\s+/i, '')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .slice(0, MAX_SHORT_TITLE_WORDS)
+    .join(' ');
 }
 
 const STOP_WORDS = new Set([

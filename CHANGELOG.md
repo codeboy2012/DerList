@@ -44,6 +44,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
   import.
 - Product rows now link to the product's DerList page with **Product Page**; public wishlist
   cards link to the public DerList product page.
+- **Fetch All Info** now searches by product name when the saved URL is not from Google Shopping,
+  retries with a shortened name, keeps marketplace matches, and replaces the saved URL with the
+  matched product URL. The full editor also has a **Product View** link to the DerList product page.
 - Removed the SearchOS integration and its `SEARCHOS_URL` and `SEARCHOS_API_KEY` configuration.
 - Removed the AI assistant, autofill, organizer, research, enrichment, identification, and AI
   provider integrations from the app, routes, settings, and provider UI.

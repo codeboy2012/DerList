@@ -33,6 +33,12 @@ export interface SearchOptions {
   maxPrice?: number;
   /** Sort order */
   sort?: 'relevance' | 'price_low' | 'price_high' | 'rating';
+  /**
+   * Keep marketplace rows (eBay, Etsy, and similar) in the product results.
+   * Used when resolving an already-saved product by name; display searches
+   * still exclude marketplaces by default.
+   */
+  allowMarketplaceResults?: boolean;
 }
 
 export interface SearchResult {
