@@ -167,7 +167,16 @@ export function ItemRow({
                     item.purchased ? 'text-muted-foreground line-through' : 'text-foreground'
                   }`}
                 >
-                  {item.title}
+                  {item.productId ? (
+                    <Link
+                      href={`/products/${item.productId}`}
+                      className="focus-visible:ring-ring hover:text-accent rounded-sm transition-colors hover:underline focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      {item.title}
+                    </Link>
+                  ) : (
+                    item.title
+                  )}
                 </h3>
 
                 {/* Meta: brand, model, retailer, condition, availability */}
@@ -281,8 +290,11 @@ export function ItemRow({
                   size="sm"
                   className="h-7 gap-1.5 rounded-lg text-[11px]"
                 >
-                  <Link href={`/products/${item.productId}`}>
-                    <Package className="h-3 w-3" /> Product Page
+                  <Link
+                    href={`/products/${item.productId}`}
+                    aria-label={`Product View for ${item.title}`}
+                  >
+                    <Package className="h-3 w-3" /> Product View
                   </Link>
                 </Button>
               )}

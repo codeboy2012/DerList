@@ -131,6 +131,31 @@ test.describe('product editor live preview and Product View sellers', () => {
     return drawer;
   }
 
+  test('links the product title and Product View action to the product page', async ({
+    browser,
+  }) => {
+    const context = await signIn(browser, user.id, { viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await page.goto(`/wishlists/${collection.id}`);
+
+    const row = page.locator('article', { hasText: firstItem.title });
+    const titleLink = row.getByRole('link', { name: firstItem.title, exact: true });
+    const actionLink = row.getByRole('link', {
+      name: `Product View for ${firstItem.title}`,
+      exact: true,
+    });
+
+    await expect(titleLink).toHaveAttribute('href', `/products/${product.id}`);
+    await expect(actionLink).toHaveAttribute('href', `/products/${product.id}`);
+    await expect(actionLink).toContainText('Product View');
+
+    await titleLink.click();
+    await expect(page).toHaveURL(new RegExp(`/products/${product.id}$`));
+    await expect(page.getByRole('heading', { level: 1, name: productTitle })).toBeVisible();
+
+    await context.close();
+  });
+
   test('follows unsaved form changes in the side preview', async ({ browser }) => {
     const context = await signIn(browser, user.id, { viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
