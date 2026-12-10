@@ -1,5 +1,12 @@
+/** A calendar date without a time or timezone, such as a date input value. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
 /**
  * Format a date for display.
+ *
+ * A date-only string is a calendar date, not an instant: it is formatted in
+ * UTC so a user west of UTC does not see the day before. That also keeps the
+ * server and browser renders identical during hydration.
  *
  * @example
  * formatDate('2025-01-15') // -> "January 15, 2025"
@@ -12,8 +19,10 @@ export function formatDate(
     day: 'numeric',
   }
 ): string {
+  const dateOnly = typeof input === 'string' && DATE_ONLY.test(input.trim());
   const date = typeof input === 'string' ? new Date(input) : input;
-  return new Intl.DateTimeFormat('en-US', options).format(date);
+  const formatOptions = dateOnly ? { ...options, timeZone: options.timeZone ?? 'UTC' } : options;
+  return new Intl.DateTimeFormat('en-US', formatOptions).format(date);
 }
 
 /**
