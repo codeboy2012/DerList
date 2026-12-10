@@ -64,7 +64,15 @@ function isPrivateAddress(address: string): boolean {
     ) {
       return true;
     }
-    if (value.startsWith('::ffff:')) return isPrivateAddress(value.slice(7));
+    if (value.startsWith('::ffff:')) {
+      const mapped = value.slice(7);
+      // Dotted IPv4 can be checked normally. A hex-form mapped address
+      // (::ffff:7f00:1) is not parsed here, so reject it instead of risking a
+      // loopback bypass.
+      return mapped.includes('.') ? isPrivateAddress(mapped) : true;
+    }
+    // Deprecated IPv4-compatible forms such as ::127.0.0.1 are not public.
+    if (value.startsWith('::')) return true;
     return false;
   }
 
