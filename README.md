@@ -99,10 +99,9 @@ email verification and password recovery, and the wishlist organization tools fr
 
 There are no standalone binary installers. Use the container image or run from source.
 
-> **Hosted instance status:** [derlist.dpdns.org](https://derlist.dpdns.org) is live, but it is
-> still serving an older invite-only build. `/register` currently returns 404 there. The hosted
-> instance has not been updated to v0.14.1, so use a self-hosted v0.14.1 installation for the
-> current Open Beta registration flow.
+> **Hosted instance status:** [derlist.dpdns.org](https://derlist.dpdns.org) is live and runs the
+> latest `main` build. Open Beta registration is available. The instance is not a tagged release,
+> so it can change before the next version is published.
 
 [All releases](https://github.com/codeboy2012/DerList/releases) ·
 [Changelog](CHANGELOG.md) ·
