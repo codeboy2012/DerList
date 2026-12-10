@@ -1,6 +1,7 @@
 'use client';
 
 import { ExternalLink, FolderOpen } from 'lucide-react';
+import { formatPrice } from '@/lib/format';
 import { ItemRow } from './ItemRow';
 
 interface CategoryItem {
@@ -35,6 +36,19 @@ interface CategoryMeta {
   externalLinkLabel?: string | null;
   icon?: string | null;
   notes?: string | null;
+}
+
+/**
+ * Sum a category when all priced items share one currency. A mixed category
+ * gets a label instead of a false total.
+ */
+function categoryTotalLabel(items: CategoryItem[]): string | null {
+  const priced = items.filter((item) => item.currentPrice != null);
+  if (priced.length === 0) return null;
+  const currencies = new Set(priced.map((item) => item.currency));
+  if (currencies.size > 1) return 'Mixed currencies';
+  const total = priced.reduce((sum, item) => sum + Number(item.currentPrice), 0);
+  return `${formatPrice(total, { currency: [...currencies][0] })} total`;
 }
 
 interface CategoryViewProps {
@@ -90,7 +104,6 @@ export function CategoryView({
         const categoryItems = groups.get(categoryName)!;
         const meta = metaLookup.get(categoryName);
         const sortedItems = [...categoryItems].sort((a, b) => b.starPriority - a.starPriority);
-        const total = sortedItems.reduce((sum, item) => sum + (Number(item.currentPrice) || 0), 0);
 
         return (
           <CategorySection
@@ -98,7 +111,7 @@ export function CategoryView({
             name={categoryName}
             meta={meta}
             items={sortedItems}
-            total={total}
+            total={categoryTotalLabel(sortedItems)}
             wishlistId={wishlistId}
             collections={collections}
             selectedIds={selectedIds}
@@ -112,7 +125,7 @@ export function CategoryView({
         <CategorySection
           name="Other"
           items={uncategorized.sort((a, b) => b.starPriority - a.starPriority)}
-          total={uncategorized.reduce((sum, item) => sum + (Number(item.currentPrice) || 0), 0)}
+          total={categoryTotalLabel(uncategorized)}
           wishlistId={wishlistId}
           collections={collections}
           selectedIds={selectedIds}
@@ -136,7 +149,7 @@ function CategorySection({
   name: string;
   meta?: CategoryMeta;
   items: CategoryItem[];
-  total: number;
+  total: string | null;
   wishlistId: string;
   collections?: Array<{ id: string; title: string }>;
   selectedIds?: string[];
@@ -151,11 +164,7 @@ function CategorySection({
         </span>
         <div className="flex flex-1 items-baseline gap-3">
           <h3 className="text-foreground text-sm font-semibold">{name}</h3>
-          {total > 0 && (
-            <span className="text-muted-foreground text-[11px] tabular-nums">
-              ${total.toFixed(2)} total
-            </span>
-          )}
+          {total && <span className="text-muted-foreground text-[11px] tabular-nums">{total}</span>}
           <span className="text-muted-foreground text-[10px]">
             {items.length} item{items.length !== 1 ? 's' : ''}
           </span>

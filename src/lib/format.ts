@@ -26,12 +26,18 @@ export function formatPrice(
   options: Intl.NumberFormatOptions & { currency?: string } = {}
 ): string {
   const { currency = 'USD', ...rest } = options;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 2,
-    ...rest,
-  }).format(value);
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 2,
+      ...rest,
+    }).format(value);
+  } catch {
+    // A stored currency code can be malformed; keep the amount readable
+    // instead of failing the whole page render.
+    return `${currency} ${value.toFixed(2)}`;
+  }
 }
 
 export interface DealLabelInput {

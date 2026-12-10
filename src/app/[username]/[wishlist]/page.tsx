@@ -176,7 +176,7 @@ export default async function PublicWishlistPage({ params, searchParams }: PageP
                 href={itemPath}
                 className="text-accent inline-flex items-center gap-1 text-xs font-medium hover:underline"
               >
-                Product Page
+                Product View
                 <ArrowUpRight className="h-3 w-3" aria-hidden />
               </Link>
             </div>

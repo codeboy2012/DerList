@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { getCurrentUser, requireUser } from '@/lib/auth';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatPrice } from '@/lib/format';
 import {
   isCollectionFilter,
   isCollectionSort,
@@ -215,6 +215,7 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
                 title: i.title,
                 image: i.image,
                 currentPrice: i.currentPrice,
+                currency: i.currency,
                 retailer: i.retailer,
                 brand: i.brand,
               }))}
@@ -255,6 +256,7 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
               items={serializedItems.map((i) => ({
                 title: i.title,
                 currentPrice: i.currentPrice,
+                currency: i.currency,
                 category: i.category,
                 starPriority: i.starPriority,
                 purchased: i.purchased,
@@ -521,17 +523,29 @@ function WishlistStats({
   const purchasedCount = items.filter((i) => i.purchased).length;
   const remaining = totalItems - purchasedCount;
 
-  const totalValue = items.reduce((sum, item) => {
-    if (item.currentPrice != null) return sum + Number(item.currentPrice);
-    return sum;
-  }, 0);
+  const totalsByCurrency = new Map<string, number>();
+  for (const item of items) {
+    if (item.currentPrice == null) continue;
+    const amount = Number(item.currentPrice);
+    if (!Number.isFinite(amount)) continue;
+    totalsByCurrency.set(item.currency, (totalsByCurrency.get(item.currency) ?? 0) + amount);
+  }
+  const totals = [...totalsByCurrency.entries()];
+  // A single currency reads as one value; a mixed collection is not summed,
+  // because adding dollars to euros would be wrong.
+  const valueLabel =
+    totals.length === 0
+      ? '—'
+      : totals.length === 1
+        ? formatPrice(totals[0][1], { currency: totals[0][0] })
+        : 'Mixed currencies';
 
   const retailers = [...new Set(items.map((i) => i.retailer).filter(Boolean))] as string[];
 
   return (
     <div className="border-border bg-card grid gap-3 rounded-md border p-4 sm:grid-cols-2 lg:grid-cols-5">
       <StatCell label="Items" value={String(totalItems)} />
-      <StatCell label="Value" value={totalValue > 0 ? `$${totalValue.toFixed(2)}` : '—'} />
+      <StatCell label="Value" value={valueLabel} />
       <StatCell label="Purchased" value={String(purchasedCount)} accent="text-success" />
       <StatCell label="Remaining" value={String(remaining)} accent="text-accent" />
       <div className="flex flex-col gap-0.5 sm:col-span-2 lg:col-span-1">

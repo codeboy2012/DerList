@@ -1,4 +1,5 @@
 import { Package, Trophy } from 'lucide-react';
+import { formatPrice } from '@/lib/format';
 import { WishlistPriorityDisplay } from '@/components/ui/WishlistPriority';
 
 interface TopItem {
@@ -54,7 +55,14 @@ export function TopMostWanted({ items, topPicks }: TopMostWantedProps) {
 
   if (top3.length === 0) return null;
 
-  const combinedTotal = top3.reduce((sum, item) => sum + (Number(item.currentPrice) || 0), 0);
+  const pricedItems = top3.filter((item) => item.currentPrice != null);
+  const currencies = new Set(pricedItems.map((item) => item.currency));
+  const combinedTotal = pricedItems.reduce(
+    (sum, item) => sum + (Number(item.currentPrice) || 0),
+    0
+  );
+  // Only show one combined amount when every pick uses the same currency.
+  const combinedCurrency = currencies.size === 1 ? [...currencies][0] : null;
   const medals = ['🥇', '🥈', '🥉'];
 
   return (
@@ -67,10 +75,12 @@ export function TopMostWanted({ items, topPicks }: TopMostWantedProps) {
           <h2 className="text-foreground text-sm font-semibold">
             {isCurated ? 'Top Picks' : 'Most Wanted'}
           </h2>
-          {combinedTotal > 0 && (
+          {combinedTotal > 0 && combinedCurrency && (
             <span className="text-muted-foreground text-[11px]">
               Combined:{' '}
-              <span className="text-foreground font-medium">${combinedTotal.toFixed(2)}</span>
+              <span className="text-foreground font-medium">
+                {formatPrice(combinedTotal, { currency: combinedCurrency })}
+              </span>
             </span>
           )}
         </div>
@@ -126,13 +136,13 @@ export function TopMostWanted({ items, topPicks }: TopMostWantedProps) {
             <div className="shrink-0 text-right">
               {item.currentPrice != null && (
                 <span className="text-foreground text-sm font-bold tabular-nums">
-                  ${Number(item.currentPrice).toFixed(2)}
+                  {formatPrice(Number(item.currentPrice), { currency: item.currency })}
                 </span>
               )}
               {item.originalPrice != null &&
                 Number(item.originalPrice) > (Number(item.currentPrice) || 0) && (
                   <span className="text-muted-foreground block text-[10px] line-through">
-                    ${Number(item.originalPrice).toFixed(2)}
+                    {formatPrice(Number(item.originalPrice), { currency: item.currency })}
                   </span>
                 )}
             </div>

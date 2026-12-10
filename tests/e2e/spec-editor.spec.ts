@@ -17,7 +17,6 @@ test.describe('product editor specifications', () => {
   let user: { id: string };
   let collection: { id: string };
   let legacyItem: { id: string };
-  let canonicalItem: { id: string };
   const stamp = uniqueSuffix();
   const legacyTitle = `Legacy specs product ${stamp}`;
   const canonicalTitle = `Canonical specs product ${stamp}`;
@@ -36,7 +35,7 @@ test.describe('product editor specifications', () => {
       },
       select: { id: true },
     });
-    canonicalItem = await prisma.wishlistItem.create({
+    await prisma.wishlistItem.create({
       data: {
         wishlistId: collection.id,
         title: canonicalTitle,

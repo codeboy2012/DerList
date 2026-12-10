@@ -186,8 +186,8 @@ export const AmazonImporter: Importer = {
                 ? 'Extraction produced invalid data (generic title or suspect price)'
                 : 'Could not extract product data from page',
             },
-          } as any,
-        ], // eslint-disable-line @typescript-eslint/no-explicit-any
+          },
+        ],
         isBatch: false,
       };
     }
@@ -205,8 +205,8 @@ export const AmazonImporter: Importer = {
             directExtractionFailed: true,
             failureReason: 'No ASIN found and page extraction failed',
           },
-        } as any,
-      ], // eslint-disable-line @typescript-eslint/no-explicit-any
+        },
+      ],
       isBatch: false,
     };
   },

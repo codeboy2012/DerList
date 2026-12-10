@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Sparkles, Star, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { formatPrice } from '@/lib/format';
 import { sanitizeTopPicks } from '@/lib/wishlists/top-picks';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -24,6 +25,7 @@ interface WishlistItem {
   title: string;
   image: string | null;
   currentPrice: string | null;
+  currency: string;
   retailer: string | null;
   brand: string | null;
 }
@@ -191,7 +193,8 @@ export function TopPicksManager({ wishlistId, items, initialPicks }: TopPicksMan
                       <p className="text-foreground truncate text-sm font-medium">{item.title}</p>
                       <p className="text-muted-foreground text-xs">
                         {[item.brand, item.retailer].filter(Boolean).join(' · ')}
-                        {item.currentPrice && ` · $${Number(item.currentPrice).toFixed(2)}`}
+                        {item.currentPrice &&
+                          ` · ${formatPrice(Number(item.currentPrice), { currency: item.currency })}`}
                       </p>
                     </div>
                     <span className="text-accent text-xs">+ Add</span>
@@ -250,7 +253,7 @@ function PickSlot({
           <p className="text-foreground line-clamp-2 text-xs font-medium">{item.title}</p>
           {item.currentPrice && (
             <p className="text-muted-foreground text-xs tabular-nums">
-              ${Number(item.currentPrice).toFixed(2)}
+              {formatPrice(Number(item.currentPrice), { currency: item.currency })}
             </p>
           )}
           <button

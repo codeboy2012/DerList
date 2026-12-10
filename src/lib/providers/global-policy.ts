@@ -10,7 +10,7 @@
 
 import type { Prisma, ProviderCategory } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { getCatalogEntry, type CatalogEntry } from './registry/catalog';
+import { getCatalogEntry } from './registry/catalog';
 
 export type GlobalProviderStates = ReadonlyMap<string, boolean>;
 
@@ -104,7 +104,7 @@ export async function setProviderGlobalEnabled(providerId: string, enabled: bool
     enabled,
     name: entry.name,
     description: entry.description,
-    category: providerCategory(entry),
+    category: providerCategory(),
     homepage: entry.website,
     documentation: entry.apiKeyUrl ?? null,
     configSchema: toJson({
@@ -136,7 +136,7 @@ export async function setProviderGlobalEnabled(providerId: string, enabled: bool
   });
 }
 
-function providerCategory(_entry: CatalogEntry): ProviderCategory {
+function providerCategory(): ProviderCategory {
   return 'SHOPPING_SEARCH';
 }
 

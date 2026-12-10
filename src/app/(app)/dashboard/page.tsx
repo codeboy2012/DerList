@@ -12,6 +12,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
+import { formatPrice } from '@/lib/format';
 import { prisma } from '@/lib/prisma';
 import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
@@ -316,13 +317,14 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
                       </span>
                       <div className="flex items-center gap-2">
                         <span className="text-success text-xs font-semibold">
-                          ${newP.toFixed(2)}
+                          {formatPrice(newP, { currency: drop.product.currency })}
                         </span>
                         <span className="text-muted-foreground text-[10px] line-through">
-                          ${oldP.toFixed(2)}
+                          {formatPrice(oldP, { currency: drop.product.currency })}
                         </span>
                         <Badge variant="success" className="gap-0.5 text-[9px]">
-                          <ArrowDown className="h-2.5 w-2.5" />${saved.toFixed(2)}
+                          <ArrowDown className="h-2.5 w-2.5" />
+                          {formatPrice(saved, { currency: drop.product.currency })}
                         </Badge>
                       </div>
                     </div>
@@ -416,7 +418,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
                     </div>
                     {item.currentPrice != null && (
                       <span className="text-foreground shrink-0 text-xs font-medium">
-                        ${Number(item.currentPrice).toFixed(2)}
+                        {formatPrice(Number(item.currentPrice), { currency: item.currency })}
                       </span>
                     )}
                   </Link>
@@ -457,7 +459,7 @@ export default async function UserDashboardPage({ searchParams }: DashboardPageP
                     <div className="flex items-center justify-between">
                       {item.currentPrice != null && (
                         <span className="text-foreground text-xs font-semibold">
-                          ${Number(item.currentPrice).toFixed(2)}
+                          {formatPrice(Number(item.currentPrice), { currency: item.currency })}
                         </span>
                       )}
                       {item.retailer && (
