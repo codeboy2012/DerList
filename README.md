@@ -295,10 +295,10 @@ short list you want to see first.
 
 ### Open the original listing
 
-DerList is not a store. Product rows provide a **Product Page** link to the product's DerList page, and
-the product detail page provides a **View on …** link to the original source URL. Category metadata
-can also carry an external link, such as a build list. These links open in a new tab; there is no cart
-or checkout inside DerList.
+DerList is not a store. A product row opens the product's DerList page when the item is linked to a
+product record: click the product title or choose **Product View**. The product detail page provides a
+**View on …** link to the original source URL. Category metadata can also carry an external link,
+such as a build list. These links open in a new tab; there is no cart or checkout inside DerList.
 
 Products saved before the richer product lookup existed can be updated from the full product editor
 with **Fetch All Info**. It reads the saved URL first and keeps that exact product's title, images,
@@ -307,10 +307,12 @@ if it does not, the URL data still fills the form. Name search is only a fallbac
 cannot be read. The changes stay in the form for review before saving.
 
 The full editor opens as a wide popup with the form and a live DerList Product View side by side.
-The preview follows unsaved edits and lists every seller. The Product View page also lists every
-seller saved across your tracked copies of the product. Google Shopping sellers and specifications
-are only added when DerList confirms the match by GTIN, MPN, or a strict title and model-number
-check; an unconfirmed match keeps the saved URL data and shows a warning.
+The preview follows unsaved edits, so you see the title, image, price and sellers before you save.
+On a phone, the popup has **Edit** and **Preview** tabs. The Product View page also shows an
+all-sellers card that merges every seller saved across your tracked copies of the product.
+Google Shopping sellers and specifications are only added when DerList confirms the match by GTIN,
+MPN, or a strict title and model-number check; an unconfirmed match keeps the saved URL data and
+shows a warning.
 
 ### Take your data with you
 

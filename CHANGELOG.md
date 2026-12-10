@@ -36,7 +36,8 @@ and this project follows [Semantic Versioning](https://semver.org/).
 - Full product editor popup with the form and a live DerList Product View side by side. The
   preview follows unsaved edits, lists every seller, and switches between Edit and Preview on
   phones.
-- The DerList Product View page lists every seller saved across the tracked copies of a product.
+- The DerList Product View page shows an all-sellers card that lists every seller saved across the
+  tracked copies of a product.
 - **Fetch All Info** confirms a Google Shopping match by GTIN, MPN, or a strict title and
   model-number check before adding its sellers and specifications. An unconfirmed match keeps the
   saved URL data and shows a warning.
@@ -49,8 +50,9 @@ and this project follows [Semantic Versioning](https://semver.org/).
   Google price history when available. Brave remains an optional web-search fallback for
   discovery and suggestions. Add Products contains only Product Lookup, Product URL, and Manual
   import.
-- Product rows now link to the product's DerList page with **Product Page**; public wishlist
-  cards link to the public DerList product page.
+- Product rows now open the product's DerList page from the product title and from a
+  **Product View** action; the action was renamed from **Product Page**. Public wishlist cards
+  link to the public DerList product page.
 - **Fetch All Info** now reads the saved URL first and keeps that exact product's title, images,
   price and URL. Google Shopping adds sellers, specifications and price history when it has a
   match; if it does not, the URL data still fills the form. Name search is only a fallback when
