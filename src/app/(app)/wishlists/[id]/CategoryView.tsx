@@ -2,32 +2,10 @@
 
 import { ExternalLink, FolderOpen } from 'lucide-react';
 import { formatPrice } from '@/lib/format';
-import { ItemRow } from './ItemRow';
+import { ItemRow, type WishlistItemData } from './ItemRow';
 
-interface CategoryItem {
-  id: string;
-  productId: string | null;
-  title: string;
-  description: string | null;
-  url: string | null;
-  image: string | null;
-  brand: string | null;
-  model: string | null;
-  condition: string | null;
-  availability: string | null;
-  retailer: string | null;
-  currentPrice: string | null;
-  targetPrice: string | null;
-  originalPrice: string | null;
-  dealInfo: string | null;
-  currency: string;
-  priority: string;
-  starPriority: number;
-  quantity: number;
-  purchased: boolean;
-  notes: string | null;
-  category: string | null;
-}
+/** Category rows use exactly the same shape as the flat list. */
+type CategoryItem = WishlistItemData;
 
 interface CategoryMeta {
   name: string;

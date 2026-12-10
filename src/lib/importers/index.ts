@@ -12,13 +12,18 @@
 // Import all importer plugins
 import { AmazonImporter } from './amazon';
 import { BestBuyImporter } from './bestbuy';
+import { EtsyImporter } from './etsy';
 import { GenericUrlImporter } from './generic-url';
+import { IkeaImporter } from './ikea';
+import { MicroCenterImporter } from './micro-center';
 import { MultiUrlImporter } from './multi-url';
 import { NeweggImporter } from './newegg';
 import { PCPartPickerImporter } from './pcpartpicker';
 import { detectAll, detectBestImporter, getImporters, registerImporter } from './registry';
+import { TargetImporter } from './target';
 import { TextImporter } from './text';
 import type { ImportResult } from './types';
+import { WalmartImporter } from './walmart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Register all importers (order matters for tie-breaking)
@@ -32,6 +37,11 @@ registerImporter(PCPartPickerImporter);
 registerImporter(AmazonImporter);
 registerImporter(BestBuyImporter);
 registerImporter(NeweggImporter);
+registerImporter(WalmartImporter);
+registerImporter(TargetImporter);
+registerImporter(EtsyImporter);
+registerImporter(IkeaImporter);
+registerImporter(MicroCenterImporter);
 
 // Generic URL importer (catches any URL not handled above)
 registerImporter(GenericUrlImporter);

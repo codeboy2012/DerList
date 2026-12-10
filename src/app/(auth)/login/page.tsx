@@ -15,7 +15,22 @@ export const metadata: Metadata = {
 };
 
 interface LoginPageProps {
-  searchParams: Promise<{ error?: string; verified?: string }>;
+  searchParams: Promise<{ error?: string; verified?: string; redirect?: string }>;
+}
+
+/** Same-site relative paths only. */
+function safeRedirectPath(value: string | undefined): string {
+  if (!value) return '/dashboard';
+  const target = value.trim();
+  if (
+    !target.startsWith('/') ||
+    target.startsWith('//') ||
+    target.startsWith('/\\') ||
+    target.length > 2048
+  ) {
+    return '/dashboard';
+  }
+  return target;
 }
 
 const OAUTH_ERRORS: Record<string, string> = {
@@ -34,9 +49,10 @@ const OAUTH_ERRORS: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const user = await getCurrentUser();
-  if (user) redirect('/dashboard');
-
   const params = await searchParams;
+  const redirectTo = safeRedirectPath(params.redirect);
+  if (user) redirect(redirectTo);
+
   const oauthError = params.error ? OAUTH_ERRORS[params.error] : null;
   const githubEnabled = isGitHubEnabled();
   const googleEnabled = isGoogleEnabled();
@@ -94,7 +110,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </>
         )}
 
-        <LoginForm passwordRecoveryEnabled={passwordRecoveryEnabled} />
+        <LoginForm passwordRecoveryEnabled={passwordRecoveryEnabled} redirectTo={redirectTo} />
 
         <p className="text-muted-foreground mt-6 text-center text-sm">
           New to {siteConfig.name}?{' '}

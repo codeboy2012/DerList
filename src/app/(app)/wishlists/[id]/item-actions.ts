@@ -349,6 +349,25 @@ function optionalText(value: FormDataEntryValue | null, max: number): string | n
   return trimmed.slice(0, max);
 }
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Parse a native date input into a stable Date.
+ *
+ * The value is stored at noon UTC so the calendar day stays the same when it
+ * is formatted in any common timezone.
+ */
+function optionalDate(value: FormDataEntryValue | null): Date | null {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!DATE_ONLY.test(raw)) return null;
+  const parsed = new Date(`${raw}T12:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+const DECISIONS = ['UNDECIDED', 'BUY', 'WAIT', 'SKIP'] as const;
+type DecisionValue = (typeof DECISIONS)[number];
+
 /**
  * Update the personal details of a saved product.
  *
@@ -372,7 +391,7 @@ export async function updateItemDetailsAction(
 
   const item = await prisma.wishlistItem.findUnique({
     where: { id: itemId },
-    select: { id: true, wishlistId: true, archived: true },
+    select: { id: true, wishlistId: true, archived: true, decision: true },
   });
 
   if (!item || item.wishlistId !== wishlistId) {
@@ -402,6 +421,19 @@ export async function updateItemDetailsAction(
     .trim()
     .toUpperCase();
   const currency = /^[A-Z]{3}$/.test(currencyRaw) ? currencyRaw : 'USD';
+
+  // Decision: keep the recorded time when the choice does not change.
+  const decisionRaw = String(formData.get('decision') ?? 'UNDECIDED');
+  const decision: DecisionValue = (DECISIONS as readonly string[]).includes(decisionRaw)
+    ? (decisionRaw as DecisionValue)
+    : 'UNDECIDED';
+  const decisionNote = optionalText(formData.get('decisionNote'), 500);
+  let decidedAt: Date | null | undefined;
+  if (decision === 'UNDECIDED') {
+    decidedAt = null;
+  } else if (item.decision !== decision) {
+    decidedAt = new Date();
+  }
 
   // Optional move to another active collection owned by the same user.
   // Archived collections are rejected here as well as in the UI: their
@@ -455,6 +487,13 @@ export async function updateItemDetailsAction(
         quantity,
         priority,
         notes: optionalText(formData.get('notes'), 2000),
+        decision,
+        decisionNote,
+        ...(decidedAt !== undefined ? { decidedAt } : {}),
+        purchasePrice: optionalNumber(formData.get('purchasePrice')),
+        purchaseRetailer: optionalText(formData.get('purchaseRetailer'), 120),
+        returnBy: optionalDate(formData.get('returnBy')),
+        warrantyUntil: optionalDate(formData.get('warrantyUntil')),
         ...(moveTo ? { wishlistId: moveTo, position } : {}),
       },
     });
@@ -468,5 +507,6 @@ export async function updateItemDetailsAction(
   if (moveTo) revalidatePath(`/wishlists/${moveTo}`);
   revalidatePath('/wishlists');
   revalidatePath('/dashboard');
+  revalidatePath('/purchases');
   return { success: true };
 }

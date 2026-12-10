@@ -5,6 +5,11 @@
 export const JS_REQUIRED_DOMAINS: string[] = [
   // Major retailers that heavily rely on JS for pricing
   'target.com',
+  'walmart.com',
+  'walmart.ca',
+  'etsy.com',
+  'ikea.com',
+  'microcenter.com',
   'costco.com',
   'homedepot.com',
   'lowes.com',

@@ -7,6 +7,7 @@
  * item drawer. Every value comes from the page, the
  * provider, or the user.
  */
+import Link from 'next/link';
 import { useState } from 'react';
 import { AlertCircle, CheckCircle2, ChevronDown, Loader2, X } from 'lucide-react';
 import { cn } from '@/utils/cn';
@@ -91,6 +92,11 @@ export function ProductEditor({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState<{
+    id: string;
+    title: string;
+    canForce: boolean;
+  } | null>(null);
   const [success, setSuccess] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
@@ -102,9 +108,7 @@ export function ProductEditor({
       ? toSafeImageSrc(image)
       : null;
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-
+  const submit = async (force: boolean) => {
     if (!title.trim()) {
       setError('Product name is required.');
       return;
@@ -112,6 +116,7 @@ export function ProductEditor({
 
     setIsSubmitting(true);
     setError(null);
+    setDuplicate(null);
 
     const formData = new FormData();
     formData.set('wishlistId', wishlistId);
@@ -133,6 +138,7 @@ export function ProductEditor({
     if (mpn) formData.set('mpn', mpn);
     if (draft?.metadata) formData.set('metadata', JSON.stringify(draft.metadata));
     if (itemId) formData.set('itemId', itemId);
+    if (force) formData.set('allowDuplicate', 'true');
 
     try {
       const response = await fetch('/api/wishlists/add-item', {
@@ -142,20 +148,31 @@ export function ProductEditor({
       const result = (await response.json().catch(() => null)) as {
         success?: boolean;
         error?: string;
+        duplicate?: { id: string; title: string };
+        canForce?: boolean;
       } | null;
 
       if (!response.ok || !result?.success) {
+        if (response.status === 409 && result?.duplicate) {
+          setDuplicate({ ...result.duplicate, canForce: result.canForce !== false });
+        }
         setError(result?.error || 'Failed to save. Please try again.');
         return;
       }
 
       setSuccess(true);
+      setDuplicate(null);
       onSave?.();
     } catch {
       setError('Network error. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await submit(false);
   };
 
   if (success) {
@@ -181,6 +198,8 @@ export function ProductEditor({
           className="ml-auto"
           onClick={() => {
             setSuccess(false);
+            setError(null);
+            setDuplicate(null);
             setTitle('');
             setDescription('');
             setUrl('');
@@ -204,9 +223,29 @@ export function ProductEditor({
   return (
     <form onSubmit={handleSubmit} className={cn('flex flex-col gap-4', className)} noValidate>
       {error && (
-        <div className="border-danger/30 bg-danger/5 text-danger flex items-center gap-2 rounded-lg border px-4 py-3 text-sm">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
+        <div className="border-danger/30 bg-danger/5 text-danger flex items-start gap-2 rounded-lg border px-4 py-3 text-sm">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="min-w-0">
+            <p>{error}</p>
+            {duplicate && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {duplicate.canForce && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={isSubmitting}
+                    onClick={() => void submit(true)}
+                  >
+                    Add anyway
+                  </Button>
+                )}
+                <Button asChild size="sm" variant="ghost">
+                  <Link href={`/wishlists/${wishlistId}`}>Open collection</Link>
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

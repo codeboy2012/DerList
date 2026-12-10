@@ -117,6 +117,7 @@ const RETAILER_MAP: Record<string, string> = {
   'amazon.ca': 'Amazon CA',
   'ebay.com': 'eBay',
   'walmart.com': 'Walmart',
+  'walmart.ca': 'Walmart CA',
   'target.com': 'Target',
   'bestbuy.com': 'Best Buy',
   'newegg.com': 'Newegg',

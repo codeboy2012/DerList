@@ -14,6 +14,7 @@ import {
   Pencil,
   Target,
 } from 'lucide-react';
+import { formatDate, formatPrice } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { WishlistPriority } from '@/components/ui/WishlistPriority';
@@ -23,6 +24,28 @@ import { archiveItemAction } from './bulk-actions';
 import { togglePurchasedAction } from './item-actions';
 import { ItemDetailsDialog } from './ItemDetailsDialog';
 import { updateStarPriorityAction } from './priority-action';
+
+/** A price works whether it arrives as a string, number or Prisma Decimal. */
+export type DisplayPrice = string | number | { toString(): string } | null;
+
+function toPriceNumber(value: DisplayPrice): number | null {
+  if (value == null || value === '') return null;
+  const parsed = typeof value === 'number' ? value : Number(value.toString());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** Turn a date or ISO string into the `YYYY-MM-DD` a date input wants. */
+function toDateInputValue(value: string | Date | null): string | null {
+  if (!value) return null;
+  const iso = typeof value === 'string' ? value : value.toISOString();
+  return iso.slice(0, 10);
+}
+
+const decisionStyles: Record<string, { label: string; className: string }> = {
+  BUY: { label: 'Buy', className: 'border-success/30 bg-success/10 text-success' },
+  WAIT: { label: 'Wait', className: 'border-warning/30 bg-warning/10 text-warning' },
+  SKIP: { label: 'Skip', className: 'border-danger/30 bg-danger/10 text-danger' },
+};
 
 export interface WishlistItemData {
   id: string;
@@ -45,6 +68,13 @@ export interface WishlistItemData {
   starPriority: number;
   quantity: number;
   purchased: boolean;
+  purchasedAt: string | null;
+  purchasePrice: DisplayPrice;
+  purchaseRetailer: string | null;
+  returnBy: string | Date | null;
+  warrantyUntil: string | Date | null;
+  decision: string;
+  decisionNote: string | null;
   notes: string | null;
   category: string | null;
 }
@@ -100,6 +130,9 @@ export function ItemRow({
   const price = item.currentPrice != null ? Number(item.currentPrice) : null;
   const targetPrice = item.targetPrice != null ? Number(item.targetPrice) : null;
   const targetReached = price != null && targetPrice != null && price <= targetPrice;
+  const paidPrice = toPriceNumber(item.purchasePrice);
+  const returnDate = toDateInputValue(item.returnBy);
+  const decision = decisionStyles[item.decision];
 
   const handleCopy = async () => {
     if (!item.url) return;
@@ -214,6 +247,14 @@ export function ItemRow({
                   {item.category && (
                     <span className="text-muted-foreground/70 text-[10px]">{item.category}</span>
                   )}
+                  {decision && (
+                    <span
+                      title={item.decisionNote ?? undefined}
+                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] leading-none font-medium ${decision.className}`}
+                    >
+                      {decision.label}
+                    </span>
+                  )}
                 </div>
 
                 {item.availability && (
@@ -250,6 +291,18 @@ export function ItemRow({
                     <Target className="h-3 w-3" aria-hidden />
                     {targetPrice.toFixed(2)} {item.currency}
                     {targetReached ? ' reached' : ''}
+                  </span>
+                )}
+                {item.purchased && paidPrice != null && (
+                  <span className="text-muted-foreground text-right text-[10px]">
+                    Paid {formatPrice(paidPrice, { currency: item.currency })}
+                    {item.purchaseRetailer ? ` · ${item.purchaseRetailer}` : ''}
+                  </span>
+                )}
+                {item.purchased && returnDate && (
+                  <span className="text-muted-foreground text-right text-[10px]">
+                    Return by{' '}
+                    {formatDate(returnDate, { month: 'short', day: 'numeric', year: 'numeric' })}
                   </span>
                 )}
               </div>
@@ -363,6 +416,12 @@ export function ItemRow({
           quantity: item.quantity,
           priority: item.priority,
           notes: item.notes,
+          decision: item.decision,
+          decisionNote: item.decisionNote,
+          purchasePrice: paidPrice != null ? String(paidPrice) : null,
+          purchaseRetailer: item.purchaseRetailer,
+          returnBy: returnDate,
+          warrantyUntil: toDateInputValue(item.warrantyUntil),
         }}
         wishlistId={wishlistId}
         collections={

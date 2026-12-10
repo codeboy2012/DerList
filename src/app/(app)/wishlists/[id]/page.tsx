@@ -30,9 +30,12 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { toggleArchiveAction } from '../actions';
 import { AddItemPanel } from './AddItemPanel';
+import { CompareButton } from './CompareButton';
 import { CopyToClipboard } from './CopyToClipboard';
 import { CopyWishlistButton } from './CopyWishlistButton';
 import { DeleteWishlistButton } from './DeleteWishlistButton';
+import { DuplicateManager } from './DuplicateManager';
+import { ExportCsvLink } from './ExportCsvLink';
 import { RatingExplainer } from './RatingExplainer';
 import { TopMostWanted } from './TopMostWanted';
 import { TopPicksManager } from './TopPicksManager';
@@ -110,9 +113,13 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
     currentPrice: item.currentPrice != null ? item.currentPrice.toString() : null,
     targetPrice: item.targetPrice != null ? item.targetPrice.toString() : null,
     originalPrice: item.originalPrice != null ? item.originalPrice.toString() : null,
+    purchasePrice: item.purchasePrice != null ? item.purchasePrice.toString() : null,
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
     purchasedAt: item.purchasedAt?.toISOString() ?? null,
+    returnBy: item.returnBy?.toISOString() ?? null,
+    warrantyUntil: item.warrantyUntil?.toISOString() ?? null,
+    decidedAt: item.decidedAt?.toISOString() ?? null,
   }));
 
   // Sort items
@@ -208,6 +215,19 @@ export default async function WishlistDetailPage({ params, searchParams }: PageP
             {formatDate(wishlist.updatedAt)}
           </span>
           <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
+            {serializedItems.length >= 2 && (
+              <CompareButton
+                items={serializedItems.map((i) => ({
+                  id: i.id,
+                  title: i.title,
+                  image: i.image,
+                  currentPrice: i.currentPrice,
+                  currency: i.currency,
+                }))}
+              />
+            )}
+            {serializedItems.length >= 2 && <DuplicateManager wishlistId={id} />}
+            <ExportCsvLink wishlistId={id} />
             <TopPicksManager
               wishlistId={id}
               items={allUnpurchased.map((i) => ({

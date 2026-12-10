@@ -27,22 +27,10 @@ export function DataPrivacyCard({ hasPassword }: { hasPassword: boolean }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <p className="text-muted-foreground text-sm">
-            Download every collection, product and note in your account as JSON. API keys are never
-            included.
-          </p>
-          <div>
-            <GlassButton
-              href="/api/account/export"
-              variant="clear"
-              size="sm"
-              icon={<Download className="h-3.5 w-3.5" aria-hidden />}
-            >
-              Export my data
-            </GlassButton>
-          </div>
-        </div>
+        <p className="text-muted-foreground text-sm">
+          Use <span className="text-foreground font-medium">Export and restore</span> above to
+          download a JSON or CSV copy. API keys and webhook secrets are never included.
+        </p>
 
         <div className="border-danger/25 bg-danger/[0.03] rounded-lg border p-4">
           <div className="flex items-start gap-2">

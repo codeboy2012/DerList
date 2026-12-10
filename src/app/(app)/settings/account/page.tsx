@@ -15,6 +15,7 @@ import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { disconnectOAuthAction } from '../actions';
 import { ChangePasswordForm } from './ChangePasswordForm';
+import { DataPortabilityCard } from './DataPortabilityCard';
 import { DataPrivacyCard } from './DataPrivacyCard';
 import { EmailVerificationCard } from './EmailVerificationCard';
 
@@ -205,6 +206,8 @@ export default async function AccountSettingsPage({ searchParams }: AccountPageP
           )}
         </CardContent>
       </GlassPanel>
+
+      <DataPortabilityCard />
 
       <DataPrivacyCard hasPassword={accountHasPassword} />
     </div>

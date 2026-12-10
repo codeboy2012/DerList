@@ -11,13 +11,14 @@ const initialState: ActionState = { success: false };
 
 interface LoginFormProps {
   passwordRecoveryEnabled: boolean;
+  redirectTo?: string;
 }
 
 /**
  * LoginForm — Client Component handling the login form with show/hide password,
  * loading state, field-level and form-level error display.
  */
-export function LoginForm({ passwordRecoveryEnabled }: LoginFormProps) {
+export function LoginForm({ passwordRecoveryEnabled, redirectTo }: LoginFormProps) {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -27,6 +28,10 @@ export function LoginForm({ passwordRecoveryEnabled }: LoginFormProps) {
       className="border-border bg-card flex flex-col gap-5 rounded-lg border p-8"
       noValidate
     >
+      {redirectTo && redirectTo !== '/dashboard' && (
+        <input type="hidden" name="redirect" value={redirectTo} />
+      )}
+
       {/* Form-level error */}
       {state.error && (
         <div

@@ -139,3 +139,43 @@ export async function sendPasswordResetEmail(
     ),
   });
 }
+
+export async function sendPriceAlertEmail(
+  to: string,
+  productTitle: string,
+  price: string,
+  target: string,
+  url: string
+): Promise<void> {
+  const title = escapeHtml(productTitle);
+  await sendEmail({
+    to,
+    subject: `Price alert: ${productTitle}`,
+    text: `${productTitle} is now ${price}, at or below your ${target} target.\n\nView the product:\n${url}`,
+    html: layout(
+      'A price target was reached',
+      `<strong>${title}</strong> is now ${escapeHtml(price)}, at or below your ${escapeHtml(target)} target.`,
+      'View product',
+      url
+    ),
+  });
+}
+
+export async function sendStockAlertEmail(
+  to: string,
+  productTitle: string,
+  url: string
+): Promise<void> {
+  const title = escapeHtml(productTitle);
+  await sendEmail({
+    to,
+    subject: `Back in stock: ${productTitle}`,
+    text: `${productTitle} is available again.\n\nView the product:\n${url}`,
+    html: layout(
+      'Back in stock',
+      `<strong>${title}</strong> is available again at the retailer.`,
+      'View product',
+      url
+    ),
+  });
+}

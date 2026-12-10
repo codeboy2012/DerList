@@ -9,6 +9,7 @@ const RESERVED_FIRST_SEGMENTS = new Set([
   'api',
   'auth',
   'changelog',
+  'compare',
   'contact',
   'dashboard',
   'features',
@@ -18,16 +19,20 @@ const RESERVED_FIRST_SEGMENTS = new Set([
   'invite',
   'login',
   'open-source',
+  'purchases',
   'products',
   'register',
   'reset-password',
   'roadmap',
+  'search',
   'security',
   'settings',
+  'share-target',
   'status',
   'uploads',
   'verify-email',
   'wishlists',
+  'notifications',
   '_next',
 ]);
 
@@ -63,6 +68,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
+  // ── Share target keeps the shared link through sign-in ──
+  if (pathname.startsWith('/share-target') && !hasSession) {
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('redirect', `${pathname}${request.nextUrl.search}`);
+    return NextResponse.redirect(loginUrl);
+  }
+
   // ── Protected admin routes ──
   if (pathname.startsWith('/admin')) {
     if (!hasSession) {
@@ -77,7 +89,12 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/wishlists') ||
     pathname.startsWith('/settings') ||
-    pathname.startsWith('/products')
+    pathname.startsWith('/products') ||
+    pathname.startsWith('/purchases') ||
+    pathname.startsWith('/search') ||
+    pathname.startsWith('/compare') ||
+    pathname.startsWith('/notifications') ||
+    pathname.startsWith('/share-target')
   ) {
     if (!hasSession) {
       const loginUrl = new URL('/login', request.url);
@@ -91,8 +108,15 @@ export async function proxy(request: NextRequest) {
   // notFound() inside it cannot change the status once the shell is sent.
   // Resolve the collection here first and rewrite misses to the 404 UI.
   const segments = pathname.split('/').filter(Boolean);
+  // Metadata image routes live under the public wishlist path. They are not
+  // item pages, so the existence check below must not treat them as one.
+  const lastSegment = segments[segments.length - 1] ?? '';
+  const isMetadataImage =
+    segments.length >= 3 &&
+    (lastSegment.startsWith('opengraph-image') || lastSegment.startsWith('twitter-image'));
   const isPublicPagePath =
     (segments.length === 2 || segments.length === 3) &&
+    !isMetadataImage &&
     !RESERVED_FIRST_SEGMENTS.has(segments[0]) &&
     !segments.slice(1).some((segment) => segment.includes('.'));
 
@@ -121,10 +145,22 @@ export const config = {
   matcher: [
     '/',
     '/admin/:path*',
+    '/dashboard',
     '/dashboard/:path*',
     '/wishlists/:path*',
+    '/settings',
     '/settings/:path*',
     '/products/:path*',
+    '/purchases',
+    '/purchases/:path*',
+    '/search',
+    '/search/:path*',
+    '/compare',
+    '/compare/:path*',
+    '/notifications',
+    '/notifications/:path*',
+    '/share-target',
+    '/share-target/:path*',
     '/:username/:wishlist',
     '/:username/:wishlist/:item',
   ],

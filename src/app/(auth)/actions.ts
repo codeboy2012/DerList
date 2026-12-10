@@ -26,6 +26,21 @@ export type ActionState = {
   fieldErrors?: Record<string, string[]>;
 };
 
+/** Only a same-site absolute path can be used as a post-login redirect. */
+function safeRedirectPath(value: FormDataEntryValue | null): string {
+  if (typeof value !== 'string') return '/dashboard';
+  const target = value.trim();
+  if (
+    !target.startsWith('/') ||
+    target.startsWith('//') ||
+    target.startsWith('/\\') ||
+    target.length > 2048
+  ) {
+    return '/dashboard';
+  }
+  return target;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Login action
 // ─────────────────────────────────────────────────────────────────────────────
@@ -115,7 +130,7 @@ export async function loginAction(
     data: { lastLoginAt: new Date() },
   });
 
-  redirect('/dashboard');
+  redirect(safeRedirectPath(formData.get('redirect')));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

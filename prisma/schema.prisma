@@ -128,6 +128,21 @@ model User {
   /// Price alerts created by this user.
   priceAlerts ProviderPriceAlert[]
 
+  /// Price and stock alerts the user set on products.
+  productAlerts ProductAlert[]
+
+  /// In-app notifications shown in the bell.
+  notifications Notification[]
+
+  /// Saved search presets.
+  savedSearches SavedSearch[]
+
+  /// Personal API tokens.
+  apiTokens ApiToken[]
+
+  /// Outbound webhooks.
+  webhooks Webhook[]
+
   @@index([email])
   @@index([username])
   @@map("users")
@@ -1143,6 +1158,27 @@ model WishlistItem {
   /// When the item was marked as purchased.
   purchasedAt DateTime?
 
+  /// What the item actually cost, when known.
+  purchasePrice Decimal? @db.Decimal(10, 2)
+
+  /// Where the item was bought.
+  purchaseRetailer String?
+
+  /// Last day the item can be returned.
+  returnBy DateTime?
+
+  /// When the warranty ends.
+  warrantyUntil DateTime?
+
+  /// The user's decision about this item.
+  decision ItemDecision @default(UNDECIDED)
+
+  /// Why the user chose that decision.
+  decisionNote String?
+
+  /// When the decision was recorded.
+  decidedAt DateTime?
+
   /// Whether this item is archived. Archived items stay in the account but are
   /// hidden from normal collection views, statistics and global search.
   archived Boolean @default(false)
@@ -1369,6 +1405,9 @@ model Product {
   /// Change records for this product.
   changes ProductChange[]
 
+  /// Price and stock alerts for this product.
+  alerts ProductAlert[]
+
   @@index([domain])
   @@index([canonicalUrl])
   @@index([normalizedUrl])
@@ -1539,4 +1578,137 @@ model Media {
   @@index([uploadedById])
   @@index([purpose])
   @@map("media")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Personal productivity additions
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// What the user decided to do about an item.
+enum ItemDecision {
+  UNDECIDED
+  BUY
+  WAIT
+  SKIP
+}
+
+/// Type of in-app notification.
+enum NotificationType {
+  PRICE_DROP
+  BACK_IN_STOCK
+  SYSTEM
+}
+
+/// Per-user price and stock alert for a product. One alert per user and
+/// product, no matter how many collections track it.
+model ProductAlert {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  productId String
+
+  /// Notify when the price is at or below this value. Null means use the
+  /// lowest target price set on the user's copies of this product.
+  targetPrice Decimal? @db.Decimal(10, 2)
+
+  trackPrice Boolean @default(true)
+  trackStock Boolean @default(true)
+  active     Boolean @default(true)
+
+  /// Last time a notification was sent for this alert. Used to avoid repeats.
+  lastNotifiedAt DateTime?
+
+  @@unique([userId, productId])
+  @@index([productId, active])
+  @@index([userId])
+  @@map("product_alerts")
+}
+
+/// An in-app notification for the signed-in user.
+model Notification {
+  id        String           @id @default(cuid())
+  createdAt DateTime         @default(now())
+  type      NotificationType @default(SYSTEM)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  title String
+  body  String?
+
+  /// App-relative link to open from the notification.
+  href String?
+
+  readAt DateTime?
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// A saved search preset for the user's own products.
+model SavedSearch {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  name  String
+  query String
+
+  /// JSON object with the optional filters (collection, decision, priority,
+  /// purchased state). Stored as text so it needs no migration to grow.
+  filters String?
+
+  @@index([userId, createdAt])
+  @@map("saved_searches")
+}
+
+/// A personal API token. Only the SHA-256 hash is stored.
+model ApiToken {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  name String
+
+  tokenHash   String  @unique
+  tokenPrefix String
+
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([userId])
+  @@map("api_tokens")
+}
+
+/// An outbound webhook. Events are a JSON array of event names.
+model Webhook {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  url    String
+  secret String
+  events String
+
+  active Boolean @default(true)
+
+  lastDeliveryAt DateTime?
+  lastError      String?
+
+  @@index([userId])
+  @@map("webhooks")
 }

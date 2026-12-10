@@ -7,10 +7,12 @@ import { cn } from '@/utils/cn';
 import { Avatar } from '@/components/ui/Avatar';
 import { Logo } from '@/components/ui/Logo';
 import { APP_TABS } from '@/components/layout/BottomTabBar';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { logoutAction } from '../(auth)/actions';
 
 interface AppNavProps {
   user: { role: string; displayName: string; username: string; avatarUrl: string | null };
+  unreadNotifications: number;
 }
 
 /**
@@ -20,7 +22,7 @@ interface AppNavProps {
  * stays in the floating bottom tab bar; from lg up it moves here as a labelled,
  * pointer-friendly row so desktop users are not reaching for a mobile control.
  */
-export function AppNav({ user }: AppNavProps) {
+export function AppNav({ user, unreadNotifications }: AppNavProps) {
   const pathname = usePathname();
   const isAdmin = user.role === 'ADMIN' || user.role === 'OWNER';
 
@@ -72,6 +74,8 @@ export function AppNav({ user }: AppNavProps) {
               <span className="hidden sm:inline">Admin</span>
             </Link>
           )}
+
+          <NotificationBell initialUnreadCount={unreadNotifications} />
 
           <span className="text-muted-foreground hidden font-mono text-[10px] tracking-[0.12em] uppercase md:inline">
             @{user.username}

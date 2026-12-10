@@ -2,7 +2,18 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 import { GlassNav } from '@zakisheriff/liquid-glass';
-import { History, Home, Info, Layers, LayoutDashboard, List, Map, Settings } from 'lucide-react';
+import {
+  History,
+  Home,
+  Info,
+  Layers,
+  LayoutDashboard,
+  List,
+  Map,
+  ReceiptText,
+  Search,
+  Settings,
+} from 'lucide-react';
 import { cn } from '@/utils/cn';
 
 export interface NavTab {
@@ -49,7 +60,7 @@ const marketingTabs: Tab[] = [
   },
 ];
 
-/** Signed-in tabs: the four top-level destinations of the app. */
+/** Signed-in tabs: the five top-level destinations of the app. */
 export const APP_TABS: NavTab[] = [
   {
     label: 'Dashboard',
@@ -62,6 +73,18 @@ export const APP_TABS: NavTab[] = [
     href: '/wishlists',
     icon: <List className={iconClass} />,
     match: (path) => path.startsWith('/wishlists'),
+  },
+  {
+    label: 'Search',
+    href: '/search',
+    icon: <Search className={iconClass} />,
+    match: (path) => path.startsWith('/search'),
+  },
+  {
+    label: 'Purchases',
+    href: '/purchases',
+    icon: <ReceiptText className={iconClass} />,
+    match: (path) => path.startsWith('/purchases'),
   },
   {
     label: 'Settings',

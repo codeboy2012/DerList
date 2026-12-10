@@ -56,6 +56,21 @@ const staticCommands: CommandItem[] = [
     section: 'Navigation',
   },
   {
+    id: 'search-all',
+    label: 'Search all products',
+    description: 'Find a saved product across every collection',
+    icon: <Search className="h-4 w-4" />,
+    href: '/search',
+    section: 'Actions',
+  },
+  {
+    id: 'purchases',
+    label: 'Purchases',
+    icon: <Package className="h-4 w-4" />,
+    href: '/purchases',
+    section: 'Navigation',
+  },
+  {
     id: 'new-wishlist',
     label: 'New Wishlist',
     icon: <Heart className="h-4 w-4" />,
@@ -101,6 +116,7 @@ export function CommandPalette() {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [results, setResults] = useState<SearchResult[]>([]);
+  const [resultsQuery, setResultsQuery] = useState('');
   const [, startTransition] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const prevOpenRef = useRef(open);
@@ -113,6 +129,7 @@ export function CommandPalette() {
         setQuery('');
         setActiveIndex(0);
         setResults([]);
+        setResultsQuery('');
       }
       return !o;
     });
@@ -144,7 +161,8 @@ export function CommandPalette() {
   // Search when query changes
   useEffect(() => {
     if (!query.trim()) {
-      // No query — empty results (will show static commands instead)
+      // Keep the request callback simple. Stale rows are hidden below by
+      // comparing the query they belong to with the current query.
       return;
     }
 
@@ -157,6 +175,7 @@ export function CommandPalette() {
         if (res.ok) {
           const data = await res.json();
           setResults(data.results ?? []);
+          setResultsQuery(query);
         }
       } catch {
         // Aborted or network error — ignore
@@ -170,10 +189,14 @@ export function CommandPalette() {
   const filteredCommands = query
     ? staticCommands.filter(
         (cmd) =>
+          cmd.id === 'search-all' ||
           cmd.label.toLowerCase().includes(query.toLowerCase()) ||
           cmd.section.toLowerCase().includes(query.toLowerCase())
       )
     : staticCommands;
+
+  // Only rows returned for the current query are shown.
+  const visibleResults = resultsQuery === query ? results : [];
 
   // Combined items
   const allItems: {
@@ -189,10 +212,13 @@ export function CommandPalette() {
       label: cmd.label,
       description: cmd.description,
       icon: cmd.icon,
-      href: cmd.href ?? '',
+      href:
+        cmd.id === 'search-all' && query.trim()
+          ? `/search?q=${encodeURIComponent(query.trim())}`
+          : (cmd.href ?? ''),
       section: cmd.section,
     })),
-    ...results.map((r) => ({
+    ...visibleResults.map((r) => ({
       id: r.id,
       label: r.label,
       description: r.description,

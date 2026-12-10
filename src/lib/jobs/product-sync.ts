@@ -3,10 +3,11 @@
  * records price history and changes, then updates the product record.
  */
 
-import { fetchProductPage } from '@/lib/products/fetch';
-import { runExtractionPipeline } from '@/lib/products/engine';
-import { extractDomain } from '@/lib/products/normalize';
+import { evaluateProductAlerts } from '@/lib/alerts';
 import { prisma } from '@/lib/prisma';
+import { runExtractionPipeline } from '@/lib/products/engine';
+import { fetchProductPage } from '@/lib/products/fetch';
+import { extractDomain } from '@/lib/products/normalize';
 
 export interface SyncResult {
   success: boolean;
@@ -93,7 +94,11 @@ export async function syncProduct(productId: string): Promise<SyncResult> {
   }
 
   // Detect stock change
-  if (metadata.inStock !== null && product.inStock !== null && metadata.inStock !== product.inStock) {
+  if (
+    metadata.inStock !== null &&
+    product.inStock !== null &&
+    metadata.inStock !== product.inStock
+  ) {
     stockChanged = true;
     await prisma.productChange.create({
       data: {
@@ -155,6 +160,21 @@ export async function syncProduct(productId: string): Promise<SyncResult> {
       avgConfidence: metadata.confidence ?? undefined,
     },
   });
+
+  // Alerts are best-effort. A broken mail server or a bad alert row must not
+  // mark a successful refresh as failed.
+  if (metadata.price != null || metadata.inStock != null) {
+    try {
+      await evaluateProductAlerts(product.id, {
+        price: metadata.price ?? null,
+        currency: metadata.currency ?? product.currency,
+        previousInStock: product.inStock,
+        inStock: metadata.inStock,
+      });
+    } catch (error) {
+      console.error('Product alert evaluation failed:', error);
+    }
+  }
 
   return { success: true, priceChanged, stockChanged };
 }

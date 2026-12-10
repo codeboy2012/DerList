@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowUp,
   BarChart3,
+  BellRing,
   ExternalLink,
   Globe,
   List,
@@ -26,8 +27,10 @@ import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
 import { WishlistPriorityDisplay } from '@/components/ui/WishlistPriority';
 import { refreshProductAction } from './actions';
+import { saveProductAlertAction } from './alert-actions';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -64,6 +67,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
           id: true,
           metadata: true,
           starPriority: true,
+          targetPrice: true,
+          currency: true,
           wishlist: { select: { id: true, title: true, icon: true } },
         },
       },
@@ -141,6 +146,34 @@ export default async function ProductDetailPage({ params }: PageProps) {
   });
 
   const canRefresh = !!product.canonicalUrl;
+
+  // One alert per user and product. The alert target overrides the lowest
+  // target price saved on the user's copies.
+  const alert = await prisma.productAlert.findUnique({
+    where: { userId_productId: { userId: user.id, productId: id } },
+    select: {
+      id: true,
+      targetPrice: true,
+      trackPrice: true,
+      trackStock: true,
+      active: true,
+      lastNotifiedAt: true,
+    },
+  });
+
+  const lowestItemTarget = product.wishlistItems.reduce<number | null>((lowest, item) => {
+    if (
+      item.targetPrice == null ||
+      item.currency.toUpperCase() !== product.currency.toUpperCase()
+    ) {
+      return lowest;
+    }
+    const value = Number(item.targetPrice);
+    return lowest == null || value < lowest ? value : lowest;
+  }, null);
+  // Only an explicit alert target fills the field. An empty field means "use
+  // the lowest target on my copies", and saving it must keep that meaning.
+  const alertTarget = alert?.targetPrice != null ? Number(alert.targetPrice) : null;
 
   // Calculate product health score
   const { calculateProductHealth } = await import('@/lib/products/health');
@@ -556,6 +589,103 @@ export default async function ProductDetailPage({ params }: PageProps) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
+          {/* Price and stock alert */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                <BellRing className="text-accent h-4 w-4" aria-hidden />
+                Price &amp; stock alert
+                {alert && (
+                  <Badge
+                    variant={alert.active ? 'success' : 'warning'}
+                    className="ml-auto text-[9px]"
+                  >
+                    {alert.active ? 'Active' : 'Paused'}
+                  </Badge>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form action={saveProductAlertAction} className="flex flex-col gap-3">
+                <input type="hidden" name="productId" value={id} />
+
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="alert-target" className="text-muted-foreground text-xs">
+                    Notify me at or below
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      id="alert-target"
+                      name="targetPrice"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      defaultValue={alertTarget ?? ''}
+                      placeholder={lowestItemTarget != null ? 'Lowest target' : 'Target price'}
+                      className="h-9"
+                    />
+                    <span className="text-muted-foreground text-xs font-medium">
+                      {product.currency}
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground text-[11px] leading-relaxed">
+                    {alertTarget == null
+                      ? 'Leave this empty to use the lowest target price on your copies.'
+                      : 'Checks run when the product refreshes.'}
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label className="text-foreground flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      name="trackPrice"
+                      defaultChecked={alert?.trackPrice ?? true}
+                      className="accent-accent h-3.5 w-3.5"
+                    />
+                    Price drops
+                  </label>
+                  <label className="text-foreground flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      name="trackStock"
+                      defaultChecked={alert?.trackStock ?? true}
+                      className="accent-accent h-3.5 w-3.5"
+                    />
+                    Back in stock
+                  </label>
+                  <label className="text-foreground flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      name="active"
+                      defaultChecked={alert?.active ?? true}
+                      className="accent-accent h-3.5 w-3.5"
+                    />
+                    Alert is active
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="submit" name="intent" value="save" size="sm">
+                    Save alert
+                  </Button>
+                  {alert && (
+                    <Button type="submit" name="intent" value="remove" size="sm" variant="ghost">
+                      Remove
+                    </Button>
+                  )}
+                </div>
+
+                {alert?.lastNotifiedAt && (
+                  <p className="text-muted-foreground text-[11px]">
+                    Last notified {formatDate(alert.lastNotifiedAt)}
+                  </p>
+                )}
+              </form>
+            </CardContent>
+          </Card>
+
           {/* On your wishlists */}
           {product.wishlistItems.length > 0 && (
             <Card>

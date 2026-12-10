@@ -1,6 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowUpRight, Image, Key, List, Palette, Settings, User } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BellRing,
+  Image,
+  Key,
+  List,
+  Palette,
+  Settings,
+  User,
+  Webhook,
+} from 'lucide-react';
 import { requireUser } from '@/lib/auth';
 import { siteConfig } from '@/lib/site-config';
 import { Badge } from '@/components/ui/Badge';
@@ -45,6 +55,12 @@ const preferenceSettings = [
     description: 'Background removal and primary-image-only preferences for imports.',
     icon: Image,
   },
+  {
+    href: '/settings/alerts',
+    title: 'Price & stock alerts',
+    description: 'The products that notify you about a price target or a return to stock.',
+    icon: BellRing,
+  },
 ];
 
 const connectionSettings = [
@@ -53,6 +69,12 @@ const connectionSettings = [
     title: 'API Providers',
     description: 'SerpAPI product data, Brave web search and image services.',
     icon: Settings,
+  },
+  {
+    href: '/settings/api',
+    title: 'API & webhooks',
+    description: 'Personal tokens for scripts, and signed events to another service.',
+    icon: Webhook,
   },
 ];
 

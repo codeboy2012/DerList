@@ -18,6 +18,7 @@ import {
 } from './actions';
 import { InviteForm } from './InviteForm';
 import { PublicLinkCard } from './PublicLinkCard';
+import { QrCodeCard } from './QrCodeCard';
 
 export const metadata: Metadata = {
   title: `Share wishlist — ${siteConfig.name}`,
@@ -99,6 +100,12 @@ export default async function ShareWishlistPage({ params }: PageProps) {
 
       <PublicLinkCard
         wishlistId={wishlist.id}
+        publicUrl={publicUrl}
+        isPublic={wishlist.visibility === 'PUBLIC'}
+        archived={wishlist.archived}
+      />
+
+      <QrCodeCard
         publicUrl={publicUrl}
         isPublic={wishlist.visibility === 'PUBLIC'}
         archived={wishlist.archived}

@@ -180,8 +180,8 @@ data.
 - Optional image discovery and validation help avoid broken or unsafe image URLs.
 
 Importing is best-effort. Retailer markup changes, blocked requests, and missing metadata can
-require manual correction. The website-data and file-import tabs are placeholders in this build;
-CSV and DerList-backup import are not implemented.
+require manual correction. CSV and DerList-backup import live in **Settings → Account → Export
+and restore**.
 
 ### Organization, archive, and bulk actions
 
@@ -196,6 +196,33 @@ CSV and DerList-backup import are not implemented.
 Archived products stay in your account but are excluded from normal collection views,
 dashboard statistics and global search until restored.
 
+### Decisions, purchases, alerts and notifications
+
+- Set a decision on each product: **Buy**, **Wait**, **Skip**, or undecided, with an optional
+  reason. The decision appears on the product row.
+- Mark a product as purchased, then record the real price, shop, purchase date, return-by date and
+  warranty end date.
+- Open **Purchases** to see what you bought, total spend per currency, items without a recorded
+  price, and returns due in the next 30 days.
+- Set a price target or a back-in-stock alert on a product view. Alerts belong to your account and
+  cover every copy of that product, no matter how many collections hold it.
+- The background worker checks alerts after each price sync. When a target is reached or an item
+  returns to stock, DerList writes an in-app notification and sends an email when SMTP is set up.
+- The header bell shows unread notifications. Settings → Price & stock alerts lists every alert
+  and lets you remove one.
+
+### Search, comparison and duplicates
+
+- **Search** covers your own products across every collection. Filter by collection, decision,
+  priority and purchase state, then sort the result.
+- Save a search with a name. Saved searches appear as chips on the search page and open with the
+  same filters.
+- **Compare** two to four products side by side: prices, target prices, sellers, specifications,
+  decisions and your notes. Rows that differ are marked.
+- **Duplicates** checks a collection for the same cleaned link or an identical specific title.
+  You choose which copy to keep; DerList fills missing fields from the other copy and removes the
+  duplicate row. Adding a product that already exists shows the duplicate warning first.
+
 ### Accounts and authentication
 
 - Public registration with a username or an email address.
@@ -209,14 +236,33 @@ dashboard statistics and global search until restored.
 - Account deletion with typed confirmation and password confirmation when the account has one.
 - Instance administration for users, invitations, audit logs, and provider configuration.
 
-### Data ownership and export
+### Data ownership, export and restore
 
-- **Settings → Account → Export my data** downloads a JSON account export.
-- The export includes account details, collections, categories, items, archive state, ordering,
-  notes, prices, and extended metadata.
-- Provider API keys and other encrypted secrets are deliberately excluded.
-- The export is a download, not a restore format. File import, CSV export, and bulk export are
-  planned but not implemented in v0.14.1.
+- **Settings → Account → Export and restore** downloads the whole account as JSON or CSV.
+- **Export CSV** on a collection downloads only that collection.
+- The JSON export includes account details, collections, categories, items, archive state,
+  ordering, purchase details, decisions, notes, prices, product links and extended metadata.
+- **Import** accepts a DerList JSON export or a CSV file. Restore is additive: it creates new,
+  private collections and never deletes or replaces existing data. Product links are not restored
+  from a file, so a crafted file cannot attach an item to a product record it did not own.
+- Import limits are 5 MB per file and 5,000 items per file. The result reports created
+  collections, created items, skipped rows and warnings.
+- Provider API keys and webhook secrets are deliberately excluded from exports.
+
+### Personal API and webhooks
+
+- **Settings → API & webhooks** creates a personal token for scripts. The raw token is shown once;
+  only its SHA-256 hash is stored.
+- Send it as `Authorization: Bearer <token>`.
+- Read endpoints: `GET /api/v1/me`, `GET /api/v1/wishlists`,
+  `GET /api/v1/wishlists/:id`, `GET /api/v1/products/:id`, and
+  `GET /api/v1/wishlists/:id/items`.
+- One write endpoint: `POST /api/v1/wishlists/:id/items` with a JSON body. `title` is required;
+  `url`, prices, notes, priority and decision are optional.
+- Webhooks send a JSON POST for **Product added**, **Target price reached** and **Back in stock**.
+  Each delivery has `X-DerList-Event` and an HMAC-SHA256 `X-DerList-Signature` of the raw body.
+- A webhook URL must be public HTTP(S). Loopback, private and link-local addresses are refused, and
+  redirects are not followed. Up to five webhooks and twenty active tokens per account.
 
 ### Privacy and security
 
@@ -255,8 +301,8 @@ replica; it uses a PostgreSQL advisory lock.
 | Shopping cart or checkout                  | Product actions open the original retailer page in a new tab. DerList does not process purchases.                                                                          |
 | Public product catalogue or social network | Published collections are read-only. There is no global cross-account product search, following, or marketplace.                                                           |
 | Separate Watchlists or Market Finds feeds  | Wishlists, categories, product lookup, Top Picks, and importing are the current organization model. There is no separate watchlist or Market Finds module in the codebase. |
-| CSV/JSON re-import                         | The account JSON export is download-only. File import is not implemented.                                                                                                  |
-| Automatic price alerts                     | Price history appears only when a configured provider has recorded data. Automated monitoring and alerts are not enabled by default.                                       |
+| Native desktop or mobile applications      | DerList is a responsive web app. It can be installed from the browser and accepts shared links on Android through the Web Share Target API.                                |
+| Automatic purchase or checkout             | Alerts and price history help you decide, but every purchase happens on the retailer's site.                                                                               |
 
 ## Screenshots
 
@@ -316,8 +362,9 @@ shows a warning.
 
 ### Take your data with you
 
-Go to **Settings → Account** and choose **Export my data**. Keep the JSON file somewhere safe. It
-is the supported way to take a copy of your collections and products in v0.14.1.
+Go to **Settings → Account → Export and restore** and download JSON or CSV. Keep the file
+somewhere safe. The same card can import a DerList JSON backup or a CSV file; import only adds
+new, private collections and never overwrites existing data.
 
 ## Self-Hosting with Docker
 
@@ -864,11 +911,11 @@ DerList is built in phases, not dates. The canonical feature inventory and statu
 | v0.13.0 | Wishlist organization, bulk actions, archive/restore, duplication              | Shipped        |
 | v0.14.0 | Open Beta, public registration, OAuth registration, email flows, onboarding    | Shipped        |
 | v0.14.1 | Multi-platform container images, CI quality gate, security checks, Docker docs | Shipped        |
-| v0.15.0 | Importing improvements: extraction, progress, retries, history, duplicates     | In development |
-| v0.16.0 | Advanced private search, saved searches, product comparison                    | Planned        |
+| v0.15.0 | Importing improvements, duplicate detection, more retailer handlers            | In development |
+| v0.16.0 | Private search, saved searches and product comparison                          | On main        |
 | v0.17.0 | Product lookup, seller comparison, and price-history improvements              | Planned        |
-| v0.18.0 | Price refresh, history, retailer comparisons, target-price monitoring          | Planned        |
-| v0.19.0 | Research workspace, availability research, reminders, notifications            | Planned        |
+| v0.18.0 | Price alerts, purchase tracking, history and retailer comparisons              | On main        |
+| v0.19.0 | Research workspace, availability research, reminders, notification centre      | Partly on main |
 | v0.20.0 | Portability, broader exports, personalization, dashboard layouts               | Planned        |
 | v1.0.0  | A mature, polished personal product organizer with reliable self-hosting       | Long-term      |
 

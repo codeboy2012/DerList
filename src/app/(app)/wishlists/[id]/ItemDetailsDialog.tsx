@@ -28,6 +28,13 @@ export interface EditableItem {
   quantity: number;
   priority: string;
   notes: string | null;
+  decision: string;
+  decisionNote: string | null;
+  purchasePrice: string | null;
+  purchaseRetailer: string | null;
+  /** `YYYY-MM-DD` for the native date inputs. */
+  returnBy: string | null;
+  warrantyUntil: string | null;
 }
 
 interface ItemDetailsDialogProps {
@@ -183,6 +190,85 @@ export function ItemDetailsDialog({
               <option value="CRITICAL">Critical</option>
             </Select>
           </Field>
+        </div>
+
+        <div className="border-border flex flex-col gap-3 border-t pt-4">
+          <div>
+            <h3 className="text-foreground text-sm font-semibold">Decision</h3>
+            <p className="text-muted-foreground mt-0.5 text-[11px]">
+              Record what you plan to do with this item.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Decision" htmlFor="item-decision">
+              <Select
+                id="item-decision"
+                name="decision"
+                defaultValue={item.decision || 'UNDECIDED'}
+              >
+                <option value="UNDECIDED">Undecided</option>
+                <option value="BUY">Buy</option>
+                <option value="WAIT">Wait</option>
+                <option value="SKIP">Skip</option>
+              </Select>
+            </Field>
+            <Field label="Reason (optional)" htmlFor="item-decision-note">
+              <Input
+                id="item-decision-note"
+                name="decisionNote"
+                maxLength={500}
+                defaultValue={item.decisionNote ?? ''}
+                placeholder="e.g. Wait for a sale"
+              />
+            </Field>
+          </div>
+        </div>
+
+        <div className="border-border flex flex-col gap-3 border-t pt-4">
+          <div>
+            <h3 className="text-foreground text-sm font-semibold">Purchase details</h3>
+            <p className="text-muted-foreground mt-0.5 text-[11px]">
+              Fill these after you buy the item. Every field is optional.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Price paid" htmlFor="item-purchase-price">
+              <Input
+                id="item-purchase-price"
+                name="purchasePrice"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={item.purchasePrice ?? ''}
+                placeholder="—"
+              />
+            </Field>
+            <Field label="Shop" htmlFor="item-purchase-retailer">
+              <Input
+                id="item-purchase-retailer"
+                name="purchaseRetailer"
+                maxLength={120}
+                defaultValue={item.purchaseRetailer ?? ''}
+                placeholder="e.g. Amazon"
+              />
+            </Field>
+            <Field label="Return by" htmlFor="item-return-by">
+              <Input
+                id="item-return-by"
+                name="returnBy"
+                type="date"
+                defaultValue={item.returnBy ?? ''}
+              />
+            </Field>
+            <Field label="Warranty until" htmlFor="item-warranty-until">
+              <Input
+                id="item-warranty-until"
+                name="warrantyUntil"
+                type="date"
+                defaultValue={item.warrantyUntil ?? ''}
+              />
+            </Field>
+          </div>
         </div>
 
         <Field label="Description" htmlFor="item-description">

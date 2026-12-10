@@ -1,7 +1,7 @@
 {
   "name": "DerList",
   "short_name": "DerList",
-  "description": "The modern, open-source universal wishlist, shopping planner and PC builder.",
+  "description": "A private, self-hosted wishlist and product organizer.",
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#08060f",
@@ -23,5 +23,15 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "/share-target",
+    "method": "GET",
+    "enctype": "application/x-www-form-urlencoded",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

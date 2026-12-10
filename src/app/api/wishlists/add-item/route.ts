@@ -8,8 +8,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { getCurrentUser } from '@/lib/auth';
+import { findExistingDuplicate } from '@/lib/duplicates';
 import { applyImagePreferences } from '@/lib/images/processing';
 import { prisma } from '@/lib/prisma';
+import { dispatchWebhookEvent } from '@/lib/webhooks';
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -56,21 +58,72 @@ export async function POST(request: Request) {
     return Response.json({ success: false, error: 'Title is required.' }, { status: 400 });
   }
 
-  const productId = body.productId as string | undefined;
+  const productId =
+    typeof body.productId === 'string' && body.productId.trim() ? body.productId.trim() : undefined;
+  const allowDuplicate =
+    body.allowDuplicate === true || body.allowDuplicate === 'true' || body.allowDuplicate === 'on';
   const starPriority = Math.max(1, Math.min(4, Number(body.starPriority) || 1));
+  const suppliedUrl = typeof body.url === 'string' ? body.url : null;
 
-  // If productId is provided, check for duplicates
+  // A product id from the client must belong to a product the user already
+  // tracks. Otherwise a crafted request could attach a foreign product row and
+  // then read it through the product page and the v1 API.
   if (productId) {
+    const tracked = await prisma.product.findFirst({
+      where: {
+        id: productId,
+        wishlistItems: { some: { wishlist: { ownerId: user.id } } },
+      },
+      select: { id: true },
+    });
+    if (!tracked) {
+      return Response.json({ success: false, error: 'Product not found.' }, { status: 404 });
+    }
+  }
+
+  // The same product record cannot be added twice to one collection.
+  if (productId && !allowDuplicate) {
     const existing = await prisma.wishlistItem.findFirst({
-      where: { wishlistId, productId },
+      where: { wishlistId, productId, archived: false },
       select: { id: true, title: true },
     });
     if (existing) {
       return Response.json(
-        { success: false, error: `"${existing.title}" is already in this wishlist.` },
+        {
+          success: false,
+          error: `"${existing.title}" is already in this wishlist.`,
+          duplicate: { id: existing.id, title: existing.title },
+          canMerge: true,
+          canForce: true,
+        },
         { status: 409 }
       );
     }
+  }
+
+  // A separate product record can still describe the same product. Compare
+  // the cleaned URL, then a specific title, against the active items.
+  const existingItems = await prisma.wishlistItem.findMany({
+    where: { wishlistId, archived: false },
+    orderBy: { position: 'asc' },
+    take: 2000,
+    select: { id: true, title: true, url: true },
+  });
+  const duplicate = findExistingDuplicate(existingItems, {
+    title: title.trim(),
+    url: suppliedUrl,
+  });
+  if (duplicate && !allowDuplicate) {
+    return Response.json(
+      {
+        success: false,
+        error: `"${duplicate.title}" already looks like it is in this collection.`,
+        duplicate: { id: duplicate.id, title: duplicate.title },
+        canMerge: true,
+        canForce: true,
+      },
+      { status: 409 }
+    );
   }
 
   // Get next position
@@ -101,7 +154,7 @@ export async function POST(request: Request) {
   }
 
   // Create the wishlist item
-  await prisma.wishlistItem.create({
+  const created = await prisma.wishlistItem.create({
     data: {
       wishlistId,
       productId: productId || null,
@@ -121,10 +174,18 @@ export async function POST(request: Request) {
       starPriority,
       position,
     },
+    select: { id: true, title: true },
   });
 
   revalidatePath(`/wishlists/${wishlistId}`);
   revalidatePath('/dashboard');
 
-  return Response.json({ success: true });
+  void dispatchWebhookEvent(user.id, 'item.created', {
+    itemId: created.id,
+    wishlistId,
+    title: created.title,
+    url: (body.url as string) || null,
+  });
+
+  return Response.json({ success: true, itemId: created.id });
 }

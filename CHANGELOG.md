@@ -9,12 +9,39 @@ and this project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-**Public lists, sharing, and the dark redesign**
+**Personal productivity: alerts, decisions, purchases, search, comparison and portability**
 
-> **Status:** merged on `main` and planned as 0.15.0. Not tagged or deployed.
+> **Status:** merged on `main`. Not tagged or released.
 
 ### Added
 
+- Price targets and back-in-stock alerts per product, with a 24-hour price cooldown, in-app
+  notifications, an unread bell, a notification list, and optional SMTP email.
+- The background product sync evaluates active alerts and sends webhooks for a reached target or
+  a return to stock. A failed email or webhook never fails the refresh.
+- Decision state per item (**Buy**, **Wait**, **Skip**, undecided) with a reason and the time it was
+  recorded.
+- Purchase tracking: real price paid, shop, purchase date, return-by date and warranty end date.
+  A new **Purchases** page shows per-currency totals, items without a recorded price and returns
+  due in the next 30 days.
+- Private product search across every collection, with collection, decision, priority, purchase
+  and sort filters, plus up to 20 saved searches. The command palette links to the full search.
+- Side-by-side comparison of two to four products, including prices, target prices, sellers,
+  specifications, decisions and notes. Differing rows are highlighted.
+- Duplicate detection by cleaned URL or a specific identical title, with a merge dialog that keeps
+  the chosen copy and fills its missing fields from the other one. Add Product now warns before it
+  creates a duplicate.
+- CSV export for the whole account and for one collection, and additive import of CSV files and
+  `derlist-account-export@2` JSON backups. Import creates private collections, remaps categories
+  and reports created and skipped rows.
+- Personal API tokens with SHA-256 storage, read endpoints for the account, collections, items and
+  products, and one item-create endpoint.
+- Signed outbound webhooks for product added, target price reached and back in stock. Delivery is
+  limited to public HTTP(S) addresses and does not follow redirects.
+- Public list link-preview images (Open Graph and Twitter), a QR code on the Share page, and a PWA
+  share target that opens a collection picker on Android.
+- Retailer handlers for Walmart, Target, Etsy, IKEA and Micro Center.
+- Migration `20261210120000_add_personal_productivity`.
 - Read-only public wishlist pages at `/{username}/{wishlist}` with canonical slug URLs and
   metadata.
 - Per-product public pages at `/{username}/{wishlist}/{itemId}`. Item lookup is scoped to its
@@ -67,6 +94,10 @@ and this project follows [Semantic Versioning](https://semver.org/).
   settings, and app shell: neutral ink surfaces, sans headings, a single appearance, simpler
   cards, rebuilt masthead/footer, and responsive top navigation.
 - Public wishlist and product headers use the new wordmark and monospaced labels.
+
+- JSON account exports now include decisions, purchase details and the decision timestamp.
+- The old duplicate JSON-export button moved into the combined Export and restore card, so there
+  is one place to download or restore data.
 
 ### Fixed
 
