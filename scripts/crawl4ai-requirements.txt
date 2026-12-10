@@ -3,7 +3,7 @@
 # cryptography 49 has no Intel macOS wheel; scripts/local-crawler.sh builds
 # it against Homebrew OpenSSL on those hosts.
 crawl4ai==0.9.6
-cryptography==49.0.0
+cryptography==50.0.0
 pyopenssl==26.5.1
 fastapi
 uvicorn
