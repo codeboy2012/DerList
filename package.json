@@ -83,6 +83,10 @@
     "unrs-resolver@1.12.2": true
   },
   "overrides": {
-    "effect": "3.22.1"
+    "effect": "3.22.1",
+    "cross-spawn": "7.1.1",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.10"
+    }
   }
 }

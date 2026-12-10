@@ -1,8 +1,9 @@
-# Versions proven to work together on macOS (crawl4ai 0.9.x needs pyopenssl>=25.3,
-# which does not build here); cryptography is pinned because newer releases fail
-# to build on this toolchain.
-crawl4ai==0.7.6
-cryptography==43.0.3
-pyopenssl==24.3.0
+# Versions proven to work together with Python 3.12.
+# These releases fix the Dependabot critical and high alerts in this file.
+# cryptography 49 has no Intel macOS wheel; scripts/local-crawler.sh builds
+# it against Homebrew OpenSSL on those hosts.
+crawl4ai==0.9.6
+cryptography==49.0.0
+pyopenssl==26.5.1
 fastapi
 uvicorn

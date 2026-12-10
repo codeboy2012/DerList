@@ -32,6 +32,23 @@ health() {
 
 install_deps() {
   mkdir -p "$DATA"
+  # cryptography 49 has no Intel macOS wheel. Build it against Homebrew
+  # OpenSSL, or stop early with a clear message instead of a cargo error.
+  if [ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "x86_64" ]; then
+    OPENSSL_PREFIX=""
+    if command -v brew >/dev/null 2>&1; then
+      OPENSSL_PREFIX="$(brew --prefix openssl@3 2>/dev/null || true)"
+    fi
+    if [ -n "$OPENSSL_PREFIX" ] && [ -d "$OPENSSL_PREFIX/include/openssl" ]; then
+      export OPENSSL_DIR="$OPENSSL_PREFIX"
+      export PKG_CONFIG_PATH="$OPENSSL_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+    else
+      echo "cryptography 49 has no Intel macOS wheel." >&2
+      echo "Install OpenSSL first: brew install openssl@3" >&2
+      echo "Or use the Docker crawler: docker compose --profile web-tools up -d crawl4ai" >&2
+      exit 1
+    fi
+  fi
   if command -v uv >/dev/null 2>&1; then
     uv venv --clear --python 3.12 "$DATA/.venv" >/dev/null
     uv pip install --python "$PYTHON" -q -r "$ROOT/scripts/crawl4ai-requirements.txt"

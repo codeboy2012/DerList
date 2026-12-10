@@ -344,7 +344,7 @@ async def _after_goto(page: Any, url: str | None = None, **_: Any) -> None:
 def _browser_config() -> BrowserConfig:
     return BrowserConfig(
         headless=HEADLESS,
-        # Crawl4AI 0.7.6's persistent-context mode needs a managed Chrome, so
+        # Crawl4AI's persistent-context mode needs a managed Chrome, so
         # cookies are kept by reusing one session context instead (see crawl()).
         user_agent=USER_AGENT,
         viewport_width=1366,
