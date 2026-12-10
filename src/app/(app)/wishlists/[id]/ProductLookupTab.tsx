@@ -28,6 +28,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { formatDate } from '@/lib/format';
 import type {
   ExistingImportItem,
   LookupProduct,
@@ -85,9 +86,7 @@ function money(value: number | null | undefined, currency: string): string {
 }
 
 function shortDate(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return formatDate(value, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function ratingLabel(rating: number | null, reviews: number | null): string | null {

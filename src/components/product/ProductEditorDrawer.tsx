@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { formatDate } from '@/lib/format';
 import type {
   ProductEnrichment,
   ProductEnrichmentResponse,
@@ -2136,12 +2137,6 @@ function formatMoney(value: number, currency: string): string {
   } catch {
     return `${currency || 'USD'} ${value.toFixed(2)}`;
   }
-}
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
