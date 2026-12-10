@@ -505,7 +505,7 @@ For the source-build stack, use `docker compose --profile web-tools up -d`. The 
 `http://127.0.0.1:11235/playground` on the Docker host. Crawl4AI 0.9+ requires an API token; the
 bundled service receives `CRAWL4AI_API_KEY` as `CRAWL4AI_API_TOKEN`.
 
-Without Docker, run the bundled local server (Python 3.12 and headless Chromium):
+Without Docker, run the bundled local server (Python 3.12, headless Chromium, and OpenSSL 3 on Intel macOS):
 
 ```bash
 ./scripts/local-crawler.sh install   # once: venv, Crawl4AI, Chromium
@@ -515,6 +515,10 @@ Without Docker, run the bundled local server (Python 3.12 and headless Chromium)
 It keeps its environment and logs in `~/Library/Application Support/DerList/crawl4ai` and prints the
 token file to paste into **Settings → Providers → Crawl4AI** (Self-hosted). `status`, `logs` and
 `stop` work the same way, and `CRAWL4AI_PORT` changes the port.
+
+On Intel macOS, `cryptography` has no prebuilt wheel, so `install` needs an OpenSSL 3 prefix. The
+script uses Homebrew's `openssl@3` when present, or `~/Library/Application Support/DerList/openssl`.
+If neither is available, use the Docker crawler profile instead.
 
 The local server runs on Patchright's undetected Chromium with stealth mode and a current Chrome
 user agent, so `navigator.webdriver` stays hidden and plugins/languages look like a normal browser.
