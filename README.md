@@ -261,7 +261,8 @@ dashboard statistics and global search until restored.
 - Crawl4AI endpoint: `POST /api/v1/crawl` with `{"url":"https://..."}`. It returns the page HTML
   and extracted product fields. `GET /api/v1/crawl?url=...` works too, and `GET /api/v1/crawl`
   returns today's usage. Each account gets 5,000 requests per UTC day; the limit resets at 00:00
-  UTC. The endpoint uses the shared crawler and a personal token.
+  UTC. Each accepted crawl counts, even if the page read fails. The endpoint uses the shared
+  crawler and a personal token.
 - Crawl4AI reads a page; it does not search by product name. SerpAPI and Brave remain the search
   providers.
 - Webhooks send a JSON POST for **Product added**, **Target price reached** and **Back in stock**.
@@ -493,6 +494,10 @@ read a page, DerList falls back to a direct request, so the crawler is optional.
 Crawl4AI is a page reader, not a product search engine. It can read a product URL, but it cannot
 search by name, list sellers, or return Google Shopping results. Keep SerpAPI and Brave for those
 features; URL imports and the Crawl4AI API work without them.
+
+The bundled crawler runs on its own `crawler` network with the app and worker, not the database or
+background-removal service. Its browser blocks private, loopback, link-local and metadata
+addresses on every request.
 
 Both Compose files include a `web-tools` profile that runs the bundled stealth crawler
 (`scripts/crawl4ai-server.py`) inside the official Crawl4AI image. Generate a token, add the

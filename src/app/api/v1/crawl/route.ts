@@ -19,7 +19,7 @@ import { apiJson, authenticateApiRequest, unauthorizedResponse } from '@/lib/api
 import { fetchWithCrawl4AI, getCrawl4AIConfig } from '@/lib/products/crawl4ai';
 import { runExtractionPipeline } from '@/lib/products/engine';
 import { extractDomain, getRetailerName, normalizeUrl } from '@/lib/products/normalize';
-import { assertSafeUrl } from '@/lib/security/safe-fetch';
+import { assertPublicHost, assertSafeUrl, UnsafeUrlError } from '@/lib/security/safe-fetch';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,6 +88,20 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
     );
   }
 
+  // Resolve the host before spending a request. A hostname can pass the
+  // structural check and still point at a private address.
+  try {
+    await assertPublicHost(target);
+  } catch (error) {
+    return apiJson(
+      {
+        error:
+          error instanceof Error ? error.message : 'URL points to a private or internal address.',
+      },
+      400
+    );
+  }
+
   const config = await getCrawl4AIConfig();
   if (!config) {
     return apiJson(
@@ -134,7 +148,7 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
           title: extraction.title,
           description: extraction.description,
           price: extraction.price,
-          currency: extraction.currency ?? 'USD',
+          currency: extraction.currency,
           image: extraction.image,
           gallery: extraction.gallery,
           brand: extraction.brand,
@@ -154,6 +168,18 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
       quotaHeaders(quota)
     );
   } catch (error) {
+    if (error instanceof UnsafeUrlError) {
+      return apiJson(
+        {
+          success: false,
+          error: error.message,
+          usage: quotaPayload(quota),
+        },
+        400,
+        quotaHeaders(quota)
+      );
+    }
+
     console.warn(
       '[api/v1/crawl] Crawl4AI failed:',
       error instanceof Error ? error.message : 'unknown error'

@@ -8,9 +8,9 @@
  * - Self-hosted Crawl4AI server: POST {CRAWL4AI_URL}/crawl
  * - Crawl4AI Cloud: POST https://api.crawl4ai.com/tools/scrape
  *
- * CRAWL4AI_URL is operator configuration, never user input. User-supplied page
- * URLs are still validated by safe-fetch before they are handed to the crawler,
- * so Crawl4AI cannot be used to reach private network addresses.
+ * CRAWL4AI_URL is operator configuration, never user input. The requested URL
+ * and the final URL are checked before they are returned. The bundled crawler
+ * also blocks private hosts and non-public addresses on every browser request.
  */
 
 import { assertPublicHost, assertSafeUrl } from '@/lib/security/safe-fetch';
@@ -226,12 +226,16 @@ export async function fetchWithCrawl4AI(
     }
 
     const payload: unknown = await response.json();
+    const result = isCloud
+      ? parseCloudResponse(payload, target.toString())
+      : parseSelfHostedResponse(payload, target.toString());
 
-    if (isCloud) {
-      return parseCloudResponse(payload, target.toString());
-    }
+    // The crawler follows redirects in its own browser. Validate the final URL
+    // as well, so a public URL cannot return a private page's HTML.
+    const finalUrl = assertSafeUrl(result.finalUrl);
+    await assertPublicHost(finalUrl);
 
-    return parseSelfHostedResponse(payload, target.toString());
+    return result;
   } finally {
     clearTimeout(timeout);
   }

@@ -27,12 +27,15 @@ Bind to all interfaces with CRAWL4AI_HOST=0.0.0.0 (default 127.0.0.1).
 """
 
 import asyncio
+import ipaddress
 import json
 import os
 import re
+import socket
 import time
 import urllib.request
 from typing import Any
+from urllib.parse import urlsplit
 
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
 from crawl4ai.async_crawler_strategy import AsyncPlaywrightCrawlerStrategy
@@ -148,6 +151,25 @@ INJECT_TOKEN_JS = """(payload) => {
 app = FastAPI(title="DerList Crawl4AI", version="0.2.0")
 _state: dict[str, Any] = {}
 _lock = asyncio.Lock()
+
+# Hostnames that must never be reachable from the crawler browser. The Docker
+# service names cover the internal Compose network; the suffixes cover mDNS
+# and cloud metadata names.
+_BLOCKED_HOSTS = {
+    "localhost",
+    "db",
+    "app",
+    "worker",
+    "rembg",
+    "crawl4ai",
+    "caddy",
+    "host.docker.internal",
+    "gateway.docker.internal",
+    "metadata.google.internal",
+    "metadata.goog",
+}
+_HOST_CACHE: dict[str, tuple[float, bool]] = {}
+
 # Captcha work discovered by the after_goto hook, reported in the crawl result.
 _captcha_by_url: dict[str, dict[str, Any]] = {}
 
@@ -349,7 +371,91 @@ async def _click_through(page: Any) -> bool:
     return False
 
 
+def _is_public_host(host: str) -> bool:
+    """Return True only when the host resolves entirely to public addresses."""
+
+    host = host.strip().rstrip(".").lower()
+    if not host:
+        return False
+    if host in _BLOCKED_HOSTS or host.endswith((".local", ".internal", ".localhost")):
+        return False
+
+    try:
+        return ipaddress.ip_address(host).is_global
+    except ValueError:
+        pass
+
+    now = time.monotonic()
+    cached = _HOST_CACHE.get(host)
+    if cached and cached[0] > now:
+        return cached[1]
+
+    try:
+        infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except OSError:
+        result = False
+    else:
+        result = bool(infos)
+        for info in infos:
+            try:
+                address = ipaddress.ip_address(str(info[4][0]).split("%", 1)[0])
+            except ValueError:
+                result = False
+                break
+            if not address.is_global:
+                result = False
+                break
+
+    _HOST_CACHE[host] = (now + 60, result)
+    if len(_HOST_CACHE) > 2048:
+        for key, (expires, _) in list(_HOST_CACHE.items()):
+            if expires <= now:
+                _HOST_CACHE.pop(key, None)
+    return result
+
+
+async def _guard_request(route: Any) -> None:
+    """Abort browser requests to private, loopback or metadata addresses."""
+
+    try:
+        parsed = urlsplit(route.request.url)
+        if parsed.scheme not in ("http", "https"):
+            await route.continue_()
+            return
+        host = parsed.hostname
+        if not host or not await asyncio.to_thread(_is_public_host, host):
+            await route.abort("blockedbyclient")
+            return
+        await route.continue_()
+    except Exception:
+        try:
+            await route.abort("blockedbyclient")
+        except Exception:
+            pass
+
+
+async def _guard_page(page: Any) -> None:
+    """Install the egress guard once for a browser page."""
+
+    if getattr(page, "_derlist_egress_guard", False):
+        return
+    page._derlist_egress_guard = True
+    await page.route("**/*", _guard_request)
+
+
+async def _before_goto(page: Any, url: str | None = None, **_: Any) -> None:
+    await _guard_page(page)
+    if not url:
+        return
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError("Only HTTP(S) URLs are supported.")
+    if not parsed.hostname or not await asyncio.to_thread(_is_public_host, parsed.hostname):
+        raise ValueError("URL points to a private or internal address.")
+
+
 async def _after_goto(page: Any, url: str | None = None, **_: Any) -> None:
+    await _guard_page(page)
     if not url:
         return
     await _wait_past_challenge(page, url)
@@ -376,6 +482,7 @@ async def startup() -> None:
         browser_config=browser_config,
         browser_adapter=UndetectedAdapter(),
     )
+    strategy.set_hook("before_goto", _before_goto)
     strategy.set_hook("after_goto", _after_goto)
     crawler = AsyncWebCrawler(crawler_strategy=strategy, config=browser_config)
     await crawler.start()
@@ -425,6 +532,20 @@ async def crawl(request: Request) -> JSONResponse:
         for raw_url in urls[:5]:
             if not isinstance(raw_url, str) or not raw_url:
                 results.append({"success": False, "error": "invalid url"})
+                continue
+            parsed_url = urlsplit(raw_url)
+            if (
+                parsed_url.scheme not in ("http", "https")
+                or not parsed_url.hostname
+                or not await asyncio.to_thread(_is_public_host, parsed_url.hostname)
+            ):
+                results.append(
+                    {
+                        "success": False,
+                        "url": raw_url,
+                        "error": "URL points to a private or internal address.",
+                    }
+                )
                 continue
             _captcha_by_url.pop(raw_url, None)
             try:

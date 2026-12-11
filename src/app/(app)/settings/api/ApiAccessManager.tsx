@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, Globe, KeyRound, Loader2, Play, Plus, Trash2, Webhook } from 'lucide-react';
+import { Check, Copy, KeyRound, Loader2, Play, Plus, Trash2, Webhook } from 'lucide-react';
 import { WEBHOOK_EVENTS } from '@/lib/webhook-events';
 import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Input } from '@/components/ui/Input';
+import { Crawl4AIApiCard, type CrawlQuotaView } from './Crawl4AIApiCard';
 
 interface TokenRow {
   id: string;
@@ -23,13 +24,6 @@ interface WebhookRow {
   active: boolean;
   lastDeliveryAt: string | null;
   lastError: string | null;
-}
-
-interface CrawlQuotaView {
-  limit: number;
-  used: number;
-  remaining: number;
-  resetAt: string;
 }
 
 interface ApiAccessManagerProps {
@@ -75,11 +69,6 @@ export function ApiAccessManager({
     'price.target',
     'stock.back',
   ]);
-
-  const crawlPercent = Math.min(
-    100,
-    Math.round((crawlQuota.used / Math.max(1, crawlQuota.limit)) * 100)
-  );
 
   async function copy(value: string, key: string) {
     try {
@@ -261,67 +250,15 @@ export function ApiAccessManager({
         </p>
       )}
 
-      <GlassPanel>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Globe className="text-accent h-4 w-4" aria-hidden />
-            Crawl4AI API
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <p className="text-muted-foreground text-xs leading-relaxed">
-            Read any public product page through the shared Crawl4AI crawler. Use a personal API
-            token from below. The API reads a URL; it does not search by product name.
-          </p>
-
-          <div className="flex flex-col gap-1.5">
-            <span className="text-foreground text-xs font-medium">Endpoint</span>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="border-border bg-background min-w-0 flex-1 overflow-x-auto rounded border px-2 py-1.5 text-[11px]">
-                {baseUrl}/api/v1/crawl
-              </code>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={() => copy(`${baseUrl}/api/v1/crawl`, 'crawl-endpoint')}
-                className="gap-1.5"
-              >
-                {copied === 'crawl-endpoint' ? (
-                  <Check className="h-3.5 w-3.5" aria-hidden />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden />
-                )}
-                {copied === 'crawl-endpoint' ? 'Copied' : 'Copy'}
-              </Button>
-            </div>
-          </div>
-
-          <pre className="border-border bg-background overflow-x-auto rounded-md border p-3 text-[11px]">
-            <code>{`curl -X POST "${baseUrl}/api/v1/crawl" \\\n  -H "Authorization: Bearer dl_…" \\\n  -H "Content-Type: application/json" \\\n  -d '{"url":"https://example.com/product"}'`}</code>
-          </pre>
-
-          <div className="flex flex-col gap-2">
-            <div className="text-muted-foreground flex items-center justify-between text-xs">
-              <span>Today</span>
-              <span>
-                {crawlQuota.used.toLocaleString()} / {crawlQuota.limit.toLocaleString()}
-              </span>
-            </div>
-            <div className="bg-surface h-2 overflow-hidden rounded-full">
-              <div className="bg-accent h-full" style={{ width: `${crawlPercent}%` }} />
-            </div>
-            <p className="text-muted-foreground text-[11px]">
-              {crawlQuota.remaining.toLocaleString()} requests left. Resets at 00:00 UTC (
-              {formatWhen(crawlQuota.resetAt)}).
-            </p>
-          </div>
-        </CardContent>
-      </GlassPanel>
+      <Crawl4AIApiCard
+        baseUrl={baseUrl}
+        crawlQuota={crawlQuota}
+        resetLabel={formatWhen(crawlQuota.resetAt)}
+      />
 
       <GlassPanel>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle id="personal-api-tokens" className="flex items-center gap-2 text-base">
             <KeyRound className="text-accent h-4 w-4" aria-hidden />
             Personal API tokens
           </CardTitle>

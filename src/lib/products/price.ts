@@ -511,21 +511,28 @@ function collectGenericPriceCandidates(html: string, candidates: PriceCandidate[
     }
   }
 
-  // Elements with class containing "price" and a dollar amount inside
-  // Be careful to not match inside review sections
-  const priceClassPattern =
-    /class=["'][^"']*(?:product-price|sale-price|current-price|final-price|our-price)[^"']*["'][^>]*>[^<]*\$([0-9,]+\.?[0-9]*)/gi;
-  let priceClassMatch;
-  while ((priceClassMatch = priceClassPattern.exec(html)) !== null) {
-    const price = parseFloat(priceClassMatch[1].replace(/,/g, ''));
-    if (!isNaN(price) && price > 0) {
-      candidates.push({
-        value: price,
-        source: 'generic-price-class',
-        confidence: 60,
-        currency: 'USD',
-      });
-      break; // Only take the first
+  // A currency symbol next to the amount is the safest generic signal. It
+  // covers class names such as "price_color" and avoids bare numbers.
+  const priceClassPatterns = [
+    /class=["'][^"']*price[^"']*["'][^>]*>\s*([£€¥$])\s*([0-9][0-9,]*\.?[0-9]{0,2})/gi,
+    /class=["'][^"']*price[^"']*["'][^>]*>\s*([0-9][0-9,]*\.?[0-9]{0,2})\s*([£€¥$])/gi,
+  ];
+
+  for (const pattern of priceClassPatterns) {
+    let priceClassMatch;
+    while ((priceClassMatch = pattern.exec(html)) !== null) {
+      const symbol = /[£€¥$]/.test(priceClassMatch[1]) ? priceClassMatch[1] : priceClassMatch[2];
+      const amount = /[0-9]/.test(priceClassMatch[1]) ? priceClassMatch[1] : priceClassMatch[2];
+      const price = parseFloat(amount.replace(/,/g, ''));
+      if (!isNaN(price) && price > 0) {
+        candidates.push({
+          value: price,
+          source: 'generic-price-class',
+          confidence: 60,
+          currency: detectCurrencyFromText(symbol),
+        });
+        break; // Only take the first
+      }
     }
   }
 }
@@ -537,16 +544,16 @@ function collectGenericPriceCandidates(html: string, candidates: PriceCandidate[
 function collectBroadRegexCandidates(html: string, candidates: PriceCandidate[]): void {
   // Only use a very targeted broad pattern — look for price near buy/add-to-cart context
   const buyContextPattern =
-    /(?:add.to.cart|buy.now|purchase|checkout)[^>]{0,500}?\$([0-9,]+\.[0-9]{2})/i;
+    /(?:add.to.cart|buy.now|purchase|checkout)[^>]{0,500}?([£€¥$])\s?([0-9,]+(?:\.[0-9]{2})?)/i;
   const match = html.match(buyContextPattern);
   if (match) {
-    const price = parseFloat(match[1].replace(/,/g, ''));
+    const price = parseFloat(match[2].replace(/,/g, ''));
     if (!isNaN(price) && price > 0) {
       candidates.push({
         value: price,
         source: 'broad-regex-buy-context',
         confidence: 30,
-        currency: 'USD',
+        currency: detectCurrencyFromText(match[1]),
       });
     }
   }

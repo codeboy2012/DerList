@@ -1,16 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { UnsafeUrlError } from '@/lib/security/safe-fetch';
 import { GET, POST } from '@/app/api/v1/crawl/route';
 
-const { authenticate, consumeQuota, getQuota, getConfig, fetchPage, runPipeline } = vi.hoisted(
-  () => ({
-    authenticate: vi.fn(),
-    consumeQuota: vi.fn(),
-    getQuota: vi.fn(),
-    getConfig: vi.fn(),
-    fetchPage: vi.fn(),
-    runPipeline: vi.fn(),
-  })
-);
+const {
+  authenticate,
+  consumeQuota,
+  getQuota,
+  getConfig,
+  fetchPage,
+  runPipeline,
+  assertPublicHost,
+} = vi.hoisted(() => ({
+  authenticate: vi.fn(),
+  consumeQuota: vi.fn(),
+  getQuota: vi.fn(),
+  getConfig: vi.fn(),
+  fetchPage: vi.fn(),
+  runPipeline: vi.fn(),
+  assertPublicHost: vi.fn(),
+}));
 
 vi.mock('@/lib/api/tokens', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/tokens')>();
@@ -31,6 +39,11 @@ vi.mock('@/lib/products/crawl4ai', () => ({
 vi.mock('@/lib/products/engine', () => ({
   runExtractionPipeline: runPipeline,
 }));
+
+vi.mock('@/lib/security/safe-fetch', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/security/safe-fetch')>();
+  return { ...actual, assertPublicHost };
+});
 
 const USER = {
   id: 'user-1',
@@ -84,6 +97,7 @@ beforeEach(() => {
   authenticate.mockResolvedValue(USER);
   consumeQuota.mockResolvedValue({ ...QUOTA, allowed: true });
   getQuota.mockResolvedValue(QUOTA);
+  assertPublicHost.mockResolvedValue(undefined);
   getConfig.mockResolvedValue({
     baseUrl: 'http://crawler:11235',
     mode: 'self-hosted',
@@ -149,6 +163,17 @@ describe('POST /api/v1/crawl', () => {
 
   it('rejects a private URL before using quota', async () => {
     const response = await POST(request('POST', { url: 'http://127.0.0.1/product' }));
+
+    expect(response.status).toBe(400);
+    expect(consumeQuota).not.toHaveBeenCalled();
+  });
+
+  it('returns 400 without using quota when the host resolves private', async () => {
+    assertPublicHost.mockRejectedValue(
+      new UnsafeUrlError('URL points to a private or internal address.')
+    );
+
+    const response = await POST(request('POST', { url: 'https://internal.example.com/product' }));
 
     expect(response.status).toBe(400);
     expect(consumeQuota).not.toHaveBeenCalled();

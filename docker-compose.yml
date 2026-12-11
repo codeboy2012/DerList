@@ -82,6 +82,7 @@ services:
       retries: 3
     networks:
       - derlist
+      - crawler
 
   # ── Background removal (optional) ──
   # Enable with:
@@ -143,7 +144,7 @@ services:
       start_period: 20s
       retries: 3
     networks:
-      - derlist
+      - crawler
 
   # ── Background Worker ──
   # Runs the refresh scheduler and drains the durable job queue.
@@ -179,6 +180,7 @@ services:
       CRAWL4AI_TIMEOUT_MS: ${CRAWL4AI_TIMEOUT_MS:-45000}
     networks:
       - derlist
+      - crawler
 
   # ── Caddy Reverse Proxy (optional — activate with: docker compose --profile with-caddy up) ──
   caddy:
@@ -209,4 +211,6 @@ volumes:
 
 networks:
   derlist:
+    driver: bridge
+  crawler:
     driver: bridge
