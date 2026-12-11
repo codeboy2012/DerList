@@ -12,6 +12,7 @@ import {
   CRAWL4AI_CLOUD_URL,
   loadCrawlerSettings,
   normalizeCrawlerUrl,
+  resolveCrawlerConnection,
   saveCrawlerSettings,
 } from '@/lib/products/crawl4ai-settings';
 
@@ -54,12 +55,16 @@ export async function PUT(request: Request) {
 
   try {
     const saved = await saveCrawlerSettings({ provider, selfHostedUrl, apiKey: apiKey || null });
+    const connection = resolveCrawlerConnection(saved);
     return NextResponse.json(
       {
         success: true,
         provider: saved.provider,
         selfHostedUrl: saved.selfHostedUrl,
-        hasSelfHostedApiKey: Boolean(saved.selfHostedApiKey),
+        hasSelfHostedApiKey:
+          saved.provider === 'self-hosted'
+            ? Boolean(connection?.apiKey)
+            : Boolean(saved.selfHostedApiKey),
         hasCloudApiKey: Boolean(saved.cloudApiKey),
         cloudUrl: CRAWL4AI_CLOUD_URL,
       },
