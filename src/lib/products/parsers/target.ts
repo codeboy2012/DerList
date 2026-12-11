@@ -174,7 +174,12 @@ function readApiPrice(value: unknown): number | null {
     return Number.isFinite(value) && value > 0 ? value : null;
   }
   if (typeof value !== 'string') return null;
-  return parsePrice(value.replace(/[^0-9.,]/g, ''));
+
+  // A formatted range such as "$129.99 - $179.00" must not become
+  // "129.99179" when every non-numeric character is removed.
+  const firstAmount = value.match(/[0-9][0-9,]*(?:\.[0-9]{1,2})?/);
+  if (!firstAmount) return null;
+  return parsePrice(firstAmount[0]);
 }
 
 /** Only product URLs are eligible for the price fallback. */

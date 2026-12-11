@@ -142,6 +142,36 @@ describe('Target parser', () => {
     expect(requested).toContain(`visitor_id=${TEST_VISITOR_ID}`);
   });
 
+  it('reads the first amount from a formatted RedSky price range', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            product: {
+              price: {
+                current_retail: null,
+                formatted_current_price: '$129.99 - $179.00',
+              },
+            },
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await runExtractionPipeline({
+      html: noPriceHtml,
+      url: AIRPODS_URL,
+      domain: 'target.com',
+    });
+
+    expect(result.price).toBe(129.99);
+    expect(result.currency).toBe('USD');
+    expect(result.priceSource).toBe('target-redsky');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('does not call RedSky for a non-product Target URL', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
