@@ -183,10 +183,7 @@ describe('Crawl4AI over HTTP', () => {
     expect(request.headers.authorization).toBe('Bearer self-hosted-token');
     expect(JSON.parse(request.body)).toEqual({
       urls: ['https://shop.test/gpu'],
-      crawler_config: {
-        type: 'CrawlerRunConfig',
-        params: { cache_mode: 'bypass', stream: false },
-      },
+      crawler_config: { cache_mode: 'bypass', stream: false },
     });
   });
 

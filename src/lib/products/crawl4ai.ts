@@ -201,10 +201,9 @@ export async function fetchWithCrawl4AI(
     ? { url: target.toString(), format: 'both' }
     : {
         urls: [target.toString()],
-        crawler_config: {
-          type: 'CrawlerRunConfig',
-          params: { cache_mode: 'bypass', stream: false },
-        },
+        // Stock Crawl4AI 0.9.x expects CrawlerRunConfig fields directly, not
+        // a {type, params} wrapper. The bundled server ignores this field.
+        crawler_config: { cache_mode: 'bypass', stream: false },
       };
 
   const controller = new AbortController();

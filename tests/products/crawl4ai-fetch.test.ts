@@ -81,7 +81,7 @@ describe('Crawl4AI page fetching', () => {
     );
     const body = JSON.parse(String(requestInit?.body));
     expect(body.urls).toEqual(['https://shop.test/gpu']);
-    expect(body.crawler_config.type).toBe('CrawlerRunConfig');
+    expect(body.crawler_config).toEqual({ cache_mode: 'bypass', stream: false });
   });
 
   it('uses Crawl4AI Cloud when pointed at api.crawl4ai.com', async () => {
