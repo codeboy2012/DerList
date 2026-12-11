@@ -129,6 +129,19 @@ services:
       - ./scripts/crawl4ai-server.py:/crawl4ai-server.py:ro
     ports:
       - '127.0.0.1:11235:11235'
+    # The stock image healthcheck expects Redis. This server does not use it.
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          'import urllib.request; urllib.request.urlopen("http://127.0.0.1:11235/health", timeout=5)',
+        ]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
     networks:
       - derlist
 
