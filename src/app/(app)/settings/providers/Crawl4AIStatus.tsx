@@ -27,6 +27,10 @@ type CheckState =
 
 const CLIENT_TIMEOUT_MS = 12_000;
 
+function normalizeServerUrl(value: string): string {
+  return value.trim().replace(/\/+$/, '');
+}
+
 /** Keep in sync with src/lib/products/crawl4ai-settings.ts (server module). */
 const DEFAULT_SELF_HOSTED_URL = 'http://127.0.0.1:11235';
 const CLOUD_URL = 'https://api.crawl4ai.com';
@@ -63,12 +67,17 @@ export function Crawl4AIStatus({
   // until the owner saves the change.
   const [savedProvider, setSavedProvider] = useState<CrawlerProvider>(provider);
   const [serverUrl, setServerUrl] = useState(selfHostedUrl || DEFAULT_SELF_HOSTED_URL);
+  const [savedServerUrl, setSavedServerUrl] = useState(selfHostedUrl);
   const [apiKey, setApiKey] = useState('');
   const [savedKeys, setSavedKeys] = useState({
     'self-hosted': hasSelfHostedApiKey,
     cloud: hasCloudApiKey,
   });
   const keySaved = savedKeys[selected];
+  const urlChanged =
+    selected === 'self-hosted' &&
+    Boolean(normalizeServerUrl(savedServerUrl)) &&
+    normalizeServerUrl(serverUrl) !== normalizeServerUrl(savedServerUrl);
   const [configuredNow, setConfiguredNow] = useState(configured);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
@@ -144,9 +153,11 @@ export function Crawl4AIStatus({
         return;
       }
 
-      if (apiKey) {
-        setSavedKeys((previous) => ({ ...previous, [selected]: true }));
-      }
+      setSavedKeys({
+        'self-hosted': data.hasSelfHostedApiKey === true,
+        cloud: data.hasCloudApiKey === true,
+      });
+      setSavedServerUrl(serverUrl);
       setApiKey('');
       setSavedProvider(selected);
       setConfiguredNow(true);
@@ -313,7 +324,17 @@ export function Crawl4AIStatus({
               type="password"
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
-              placeholder={keySaved ? 'Saved — leave blank to keep it' : 'Paste the key'}
+              placeholder={
+                selected === 'cloud'
+                  ? keySaved
+                    ? 'Saved — leave blank to keep it'
+                    : 'Paste the key'
+                  : urlChanged
+                    ? 'Paste the token for this server'
+                    : keySaved
+                      ? 'Saved — leave blank to keep it'
+                      : 'Paste the key'
+              }
               className="font-mono text-sm"
               autoComplete="off"
             />

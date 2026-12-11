@@ -65,7 +65,7 @@ export interface CrawlerConnection {
  */
 function envSelfHostedApiKey(baseUrl: string): string | undefined {
   const envUrl = normalizeCrawlerUrl(process.env.CRAWL4AI_URL ?? '');
-  if (!envUrl || envUrl !== baseUrl) return undefined;
+  if (!envUrl || envUrl !== baseUrl || envUrl === CRAWL4AI_CLOUD_URL) return undefined;
   return (
     process.env.CRAWL4AI_API_KEY?.trim() || process.env.CRAWL4AI_API_TOKEN?.trim() || undefined
   );
@@ -121,10 +121,15 @@ export async function saveCrawlerSettings(
 
   const provider: CrawlerProviderId = input.provider === 'cloud' ? 'cloud' : 'self-hosted';
   const selfHostedUrl = input.selfHostedUrl?.trim() || existing?.selfHostedUrl || null;
+  const previousSelfHostedUrl = normalizeCrawlerUrl(existing?.selfHostedUrl ?? '');
+  const nextSelfHostedUrl = normalizeCrawlerUrl(selfHostedUrl ?? '');
+  const selfHostedUrlChanged = Boolean(
+    previousSelfHostedUrl && nextSelfHostedUrl && previousSelfHostedUrl !== nextSelfHostedUrl
+  );
 
   const selfHostedApiKey =
     provider === 'self-hosted'
-      ? input.apiKey?.trim() || existing?.selfHostedApiKey || null
+      ? input.apiKey?.trim() || (selfHostedUrlChanged ? null : existing?.selfHostedApiKey) || null
       : (existing?.selfHostedApiKey ?? null);
   const cloudApiKey =
     provider === 'cloud'
@@ -141,6 +146,10 @@ export async function saveCrawlerSettings(
       key: provider === 'cloud' ? CLOUD_SECRET_KEY : SELF_HOSTED_SECRET_KEY,
       value: JSON.stringify(encryptSecret(input.apiKey.trim())),
     });
+  } else if (provider === 'self-hosted' && selfHostedUrlChanged) {
+    // A token belongs to one server. Do not send the old server's token to a
+    // new URL; clear it and let the owner enter the new token.
+    writes.push({ key: SELF_HOSTED_SECRET_KEY, value: '' });
   }
 
   await prisma.$transaction(

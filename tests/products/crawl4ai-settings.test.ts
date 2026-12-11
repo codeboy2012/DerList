@@ -1,9 +1,28 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CRAWL4AI_CLOUD_URL,
   normalizeCrawlerUrl,
   resolveCrawlerConnection,
+  saveCrawlerSettings,
 } from '@/lib/products/crawl4ai-settings';
+
+const { findMany, upsert, transaction } = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  upsert: vi.fn(),
+  transaction: vi.fn(),
+}));
+
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    instanceSetting: { findMany, upsert },
+    $transaction: transaction,
+  },
+}));
+
+vi.mock('@/lib/security/secrets', () => ({
+  encryptSecret: vi.fn((value: string) => ({ encrypted: value, iv: 'iv', authTag: 'tag' })),
+  decryptSecret: vi.fn(() => 'stored-token'),
+}));
 
 let previousCrawlerUrl: string | undefined;
 let previousCrawlerKey: string | undefined;
@@ -13,6 +32,7 @@ beforeEach(() => {
   previousCrawlerUrl = process.env.CRAWL4AI_URL;
   previousCrawlerKey = process.env.CRAWL4AI_API_KEY;
   previousCrawlerToken = process.env.CRAWL4AI_API_TOKEN;
+  vi.clearAllMocks();
 });
 
 afterEach(() => {
@@ -81,6 +101,58 @@ describe('crawler provider settings', () => {
       apiKey: undefined,
       mode: 'self-hosted',
     });
+  });
+
+  it('clears the stored token when the self-hosted URL changes', async () => {
+    findMany.mockResolvedValue([
+      { key: 'crawl4ai.provider', value: 'self-hosted' },
+      { key: 'crawl4ai.selfHostedUrl', value: 'http://old-crawler:11235' },
+      {
+        key: 'crawl4ai.selfHostedApiKey',
+        value: JSON.stringify({ encrypted: 'x', iv: 'iv', authTag: 'tag' }),
+      },
+    ]);
+    upsert.mockResolvedValue({});
+    transaction.mockResolvedValue([]);
+
+    const saved = await saveCrawlerSettings({
+      provider: 'self-hosted',
+      selfHostedUrl: 'http://new-crawler:11235',
+      apiKey: null,
+    });
+
+    expect(saved.selfHostedApiKey).toBeNull();
+    expect(upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ key: 'crawl4ai.selfHostedApiKey', value: '' }),
+      })
+    );
+  });
+
+  it('keeps the stored token when the self-hosted URL is unchanged', async () => {
+    findMany.mockResolvedValue([
+      { key: 'crawl4ai.provider', value: 'self-hosted' },
+      { key: 'crawl4ai.selfHostedUrl', value: 'http://old-crawler:11235' },
+      {
+        key: 'crawl4ai.selfHostedApiKey',
+        value: JSON.stringify({ encrypted: 'x', iv: 'iv', authTag: 'tag' }),
+      },
+    ]);
+    upsert.mockResolvedValue({});
+    transaction.mockResolvedValue([]);
+
+    const saved = await saveCrawlerSettings({
+      provider: 'self-hosted',
+      selfHostedUrl: 'http://old-crawler:11235/',
+      apiKey: null,
+    });
+
+    expect(saved.selfHostedApiKey).toBe('stored-token');
+    expect(upsert).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ key: 'crawl4ai.selfHostedApiKey' }),
+      })
+    );
   });
 
   it('uses the fixed Cloud endpoint and requires a Cloud key', () => {
