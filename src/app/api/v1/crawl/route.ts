@@ -147,7 +147,7 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
         error: instanceBlocked
           ? 'The shared Crawl4AI crawler reached its daily safety cap. It resets at 00:00 UTC.'
           : 'Daily Crawl4AI limit reached. It resets at 00:00 UTC.',
-        usage: instanceBlocked ? instancePayload(quota) : quotaPayload(quota),
+        usage: quotaPayload(quota),
       },
       429,
       {

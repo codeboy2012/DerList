@@ -130,7 +130,8 @@ export function Crawl4AIApiCard({ baseUrl, crawlQuota, resetLabel }: Crawl4AIApi
           </p>
           <p className="text-muted-foreground text-[11px]">
             Shared crawler: {crawlQuota.instanceUsed.toLocaleString()} /{' '}
-            {crawlQuota.instanceLimit.toLocaleString()} requests today.
+            {crawlQuota.instanceLimit.toLocaleString()} requests today (
+            {crawlQuota.instanceRemaining.toLocaleString()} left).
           </p>
         </div>
       </CardContent>

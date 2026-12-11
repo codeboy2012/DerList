@@ -181,7 +181,12 @@ describe('POST /api/v1/crawl', () => {
     expect(response.headers.get('retry-after')).toBeTruthy();
     await expect(response.json()).resolves.toMatchObject({
       error: expect.stringContaining('shared Crawl4AI crawler'),
-      usage: { limit: 50000, used: 50000, remaining: 0 },
+      usage: {
+        limit: 5000,
+        used: 100,
+        remaining: 4900,
+        instance: { limit: 50000, used: 50000, remaining: 0 },
+      },
     });
   });
 
