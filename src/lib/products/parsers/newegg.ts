@@ -1,9 +1,10 @@
 import { htmlToText } from '@/lib/html/text';
 import type { ExtractionResult, RetailerParser } from '../engine/types';
+import { extractNeweggCurrentPrice, NEWEGG_DOMAINS } from './newegg-price';
 
 export const neweggParser: RetailerParser = {
   name: 'Newegg',
-  domains: ['newegg.com', 'newegg.ca'],
+  domains: [...NEWEGG_DOMAINS],
   extract(html: string): ExtractionResult {
     const result: ExtractionResult = {
       title: null,
@@ -26,18 +27,11 @@ export const neweggParser: RetailerParser = {
     const titleMatch = html.match(/class=["'][^"']*product-title[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i);
     if (titleMatch) result.title = htmlToText(titleMatch[1]);
 
-    // Price — price-current with strong tag or dollar sign
-    const priceMatch = html.match(
-      /class=["'][^"']*price-current[^"']*["'][^>]*>[\s\S]*?\$([0-9,]+)(?:<sup>\.(\d{2}))?/i
-    );
-    if (priceMatch) {
-      const whole = priceMatch[1].replace(/,/g, '');
-      const fraction = priceMatch[2] ?? '00';
-      const p = parseFloat(`${whole}.${fraction}`);
-      if (p > 0) {
-        result.price = p;
-        result.currency = 'USD';
-      }
+    // Price — use the main product price before older recommendations.
+    const price = extractNeweggCurrentPrice(html);
+    if (price !== null) {
+      result.price = price;
+      result.currency = 'USD';
     }
 
     // Image
@@ -46,13 +40,19 @@ export const neweggParser: RetailerParser = {
       html.match(/id=["']A2[^"']*["'][^>]*src=["']([^"']+)["']/i);
     if (imgMatch) result.image = imgMatch[1];
 
-    // Brand
-    const brandMatch = html.match(/Brand<\/td>[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/i);
-    if (brandMatch) result.brand = htmlToText(brandMatch[1]);
+    // Brand — prefer the product-view link; a page-level link may say "Visit SAMSUNG".
+    const brandMatch =
+      html.match(
+        /class=["'][^"']*product-view-brand[^"']*["'][\s\S]{0,800}?<a[^>]*title=["']([^"']+)["']/i
+      ) ??
+      html.match(/href=["'][^"']*\/BrandStore\/[^"']*["'][^>]*title=["']([^"']+)["']/i) ??
+      html.match(/Brand<\/td>[\s\S]*?<td[^>]*>([\s\S]*?)<\/td>/i);
+    if (brandMatch) result.brand = htmlToText(brandMatch[1]).replace(/^visit\s+/i, '');
 
-    // Item number (SKU)
+    // Item number (SKU). Require the # so CSS text such as "item:after" cannot match.
     const itemMatch =
-      html.match(/Item\s*#?:\s*<span[^>]*>([^<]+)/i) ?? html.match(/Item\s*#?:[\s]*([A-Z0-9]+)/i);
+      html.match(/Item\s*#\s*:\s*(?:&nbsp;)?\s*<em[^>]*>([^<]+)<\/em>/i) ??
+      html.match(/Item\s*#\s*:\s*(?:&nbsp;)?\s*([A-Z0-9-]+)/i);
     if (itemMatch) result.sku = itemMatch[1].trim();
 
     let conf = 0;

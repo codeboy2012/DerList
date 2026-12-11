@@ -7,6 +7,7 @@
  */
 
 import { isHostnameForDomain } from '@/lib/security/url';
+import { extractNeweggCurrentPrice, isNeweggDomain } from './parsers/newegg-price';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -363,20 +364,15 @@ function collectRetailerPriceCandidates(
   }
 
   // Newegg
-  if (isHostnameForDomain(domain, 'newegg.com')) {
-    const match = html.match(
-      /class=["'][^"']*price-current[^"']*["'][^>]*>[\s\S]*?\$([0-9,]+\.?[0-9]*)/i
-    );
-    if (match) {
-      const price = parseFloat(match[1].replace(/,/g, ''));
-      if (!isNaN(price) && price > 0) {
-        candidates.push({
-          value: price,
-          source: 'newegg-price-current',
-          confidence: 92,
-          currency: 'USD',
-        });
-      }
+  if (isNeweggDomain(domain)) {
+    const currentPrice = extractNeweggCurrentPrice(html);
+    if (currentPrice !== null) {
+      candidates.push({
+        value: currentPrice,
+        source: 'newegg-product-price',
+        confidence: 94,
+        currency: 'USD',
+      });
     }
   }
 

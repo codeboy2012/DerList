@@ -13,7 +13,13 @@ import {
 } from '../extractors';
 import { getParserForDomain } from '../parsers';
 import { buildConsensus } from './consensus';
-import type { ExtractionResult, PipelineInput, PipelineResult, VotableResult } from './types';
+import type {
+  ExtractionResult,
+  PipelineInput,
+  PipelineResult,
+  RetailerParser,
+  VotableResult,
+} from './types';
 
 /**
  * Run the full extraction pipeline on a product page.
@@ -38,9 +44,10 @@ export async function runExtractionPipeline(input: PipelineInput): Promise<Pipel
     Promise.resolve(extractFromHtmlHeuristic(html, domain)),
   ];
 
-  // Add retailer-specific parser if available
+  // Add retailer-specific parser if available. A parser may fill a missing
+  // price from a bounded fallback, such as Target's RedSky price API.
   if (retailerParser) {
-    extractorPromises.push(Promise.resolve(retailerParser.extract(html, url)));
+    extractorPromises.push(extractRetailerResult(retailerParser, html, url));
   }
 
   const settled = await Promise.allSettled(extractorPromises);
@@ -98,4 +105,31 @@ export async function runExtractionPipeline(input: PipelineInput): Promise<Pipel
   };
 
   return pipelineResult;
+}
+
+async function extractRetailerResult(
+  parser: RetailerParser,
+  html: string,
+  url: string
+): Promise<ExtractionResult> {
+  const result = parser.extract(html, url);
+  const resolvePrice = parser.resolvePrice;
+  if (result.price !== null || !resolvePrice) return result;
+
+  try {
+    const fallback = await resolvePrice(html, url);
+    if (!fallback || !Number.isFinite(fallback.price) || fallback.price <= 0) {
+      return result;
+    }
+
+    return {
+      ...result,
+      price: fallback.price,
+      currency: fallback.currency,
+      source: fallback.source,
+      confidence: Math.min(100, result.confidence + (fallback.confidence ?? 35)),
+    };
+  } catch {
+    return result;
+  }
 }

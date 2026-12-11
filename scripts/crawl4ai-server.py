@@ -15,6 +15,8 @@ Anti-bot behaviour (all configurable by environment variable):
 * If ``CAPSOLVER_API_KEY`` is set, reCAPTCHA v2/v3, hCaptcha and Cloudflare
   Turnstile widgets are solved through CapSolver and the token is injected
   into the page, the approach Crawl4AI documents for CAPTCHA walls.
+* Pages smaller than ``CRAWL4AI_MIN_HTML_BYTES`` are rejected instead of
+  being returned as successful crawls.
 
 Authentication: every request except /health must send
 `Authorization: Bearer <token>` using CRAWL4AI_API_TOKEN, the instance token
@@ -45,6 +47,9 @@ HEADLESS = os.environ.get("CRAWL4AI_HEADLESS", "1").strip() not in {"0", "false"
 CAPSOLVER_KEY = os.environ.get("CAPSOLVER_API_KEY", "").strip()
 CHALLENGE_WAIT_MS = int(os.environ.get("CRAWL4AI_CHALLENGE_WAIT_MS", "20000"))
 PAGE_TIMEOUT_MS = int(os.environ.get("CRAWL4AI_PAGE_TIMEOUT_MS", "30000"))
+# A real product page is never this small. Smaller pages are error shells or
+# empty bot responses and must not be saved as successful crawls.
+MIN_HTML_BYTES = int(os.environ.get("CRAWL4AI_MIN_HTML_BYTES", "4096"))
 
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -277,6 +282,15 @@ def _blocked_reason(html: str, status: int | None = None) -> str | None:
     return None
 
 
+def _tiny_page_reason(html: str) -> str | None:
+    """Reject pages too small to contain a product page."""
+
+    size = len(html.encode("utf-8"))
+    if size >= MIN_HTML_BYTES:
+        return None
+    return f"tiny page ({size} bytes)"
+
+
 async def _wait_past_challenge(page: Any, url: str) -> None:
     """Give browser challenges a chance to clear, then look for CAPTCHAs."""
 
@@ -445,20 +459,28 @@ async def crawl(request: Request) -> JSONResponse:
 
                 blocked_reason = _blocked_reason(html, result.status_code)
                 blocked = blocked_reason is not None
+                tiny_reason = None if blocked else _tiny_page_reason(html)
+                rejected = tiny_reason is not None
                 results.append(
                     {
-                        "success": bool(result.success) and not blocked,
+                        "success": bool(result.success) and not blocked and not rejected,
                         "url": result.url or raw_url,
                         "redirected_url": getattr(result, "redirected_url", None) or result.url,
                         "status_code": result.status_code or 200,
-                        "html": "" if blocked else html,
+                        "html": "" if blocked or rejected else html,
                         "blocked": blocked,
                         "blocked_reason": blocked_reason,
+                        "rejected": rejected,
+                        "rejection_reason": tiny_reason,
                         "captcha": _captcha_by_url.pop(raw_url, None),
                         **(
                             {"error": f"Blocked by bot protection: {blocked_reason}"}
                             if blocked
-                            else {}
+                            else (
+                                {"error": f"Rejected page: {tiny_reason}"}
+                                if rejected
+                                else {}
+                            )
                         ),
                     }
                 )

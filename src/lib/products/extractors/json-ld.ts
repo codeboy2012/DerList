@@ -129,21 +129,20 @@ function extractBrandFromLd(data: Record<string, unknown>): string | null {
 
 function extractImagesFromLd(data: Record<string, unknown>): string[] {
   const imgs: string[] = [];
+  const add = (url: string | null) => {
+    if (url && url.startsWith('http') && !imgs.includes(url)) imgs.push(url);
+  };
+
+  const imageUrl = (obj: Record<string, unknown>) => asStr(obj.contentUrl) ?? asStr(obj.url);
   const img = data.image;
-  if (typeof img === 'string' && img.startsWith('http')) imgs.push(img);
+  if (typeof img === 'string') add(img);
   else if (Array.isArray(img)) {
     for (const i of img) {
-      if (typeof i === 'string' && i.startsWith('http')) imgs.push(i);
-      else if (i && typeof i === 'object') {
-        const u = asStr((i as Record<string, unknown>).url);
-        if (u) imgs.push(u);
-      }
+      if (typeof i === 'string') add(i);
+      else if (i && typeof i === 'object') add(imageUrl(i as Record<string, unknown>));
     }
   } else if (img && typeof img === 'object') {
-    const u =
-      asStr((img as Record<string, unknown>).url) ??
-      asStr((img as Record<string, unknown>).contentUrl);
-    if (u) imgs.push(u);
+    add(imageUrl(img as Record<string, unknown>));
   }
   return imgs;
 }

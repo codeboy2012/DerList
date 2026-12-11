@@ -536,7 +536,8 @@ export CAPSOLVER_API_KEY=<your key>
 
 Each result then carries `captcha` details, and a solved token is injected into the page. Tuning
 variables: `CRAWL4AI_CHALLENGE_WAIT_MS` (default `20000`), `CRAWL4AI_PAGE_TIMEOUT_MS` (default
-`30000`), and `CRAWL4AI_HEADLESS=0` to watch the browser while debugging. IP-reputation walls
+`30000`), `CRAWL4AI_MIN_HTML_BYTES` (default `4096`; smaller pages are rejected), and
+`CRAWL4AI_HEADLESS=0` to watch the browser while debugging. IP-reputation walls
 (PerimeterX "Robot or human?", hard Cloudflare challenges) can still refuse home connections; a
 residential proxy or Crawl4AI Cloud is the reliable route for those.
 

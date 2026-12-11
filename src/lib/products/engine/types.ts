@@ -135,8 +135,20 @@ export interface ConsensusResult {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
+ * A price returned by an optional retailer price fallback.
+ */
+export interface PriceFallback {
+  price: number;
+  currency: string | null;
+  source: string;
+  /** Confidence added by this fallback. Defaults to 35 when omitted. */
+  confidence?: number;
+}
+
+/**
  * Interface for site-specific retailer parsers.
- * Each parser is a pure function that only works with HTML (no I/O).
+ * Most parsers are pure functions over HTML. A parser may add an optional
+ * price fallback for pages that do not render a usable price.
  */
 export interface RetailerParser {
   /** Display name (e.g., "Amazon", "Best Buy") */
@@ -145,4 +157,9 @@ export interface RetailerParser {
   domains: string[];
   /** Extract product data from HTML using retailer-specific selectors */
   extract(html: string, url: string): ExtractionResult;
+  /**
+   * Optional bounded fallback used when `extract` finds no price.
+   * It must return null on any failure.
+   */
+  resolvePrice?(html: string, url: string): Promise<PriceFallback | null>;
 }
