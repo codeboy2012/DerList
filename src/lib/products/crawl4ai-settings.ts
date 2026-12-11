@@ -59,6 +59,19 @@ export interface CrawlerConnection {
 }
 
 /**
+ * The environment token applies only when the stored self-hosted URL points
+ * at the same server. This keeps a saved setting from losing the operator's
+ * token.
+ */
+function envSelfHostedApiKey(baseUrl: string): string | undefined {
+  const envUrl = normalizeCrawlerUrl(process.env.CRAWL4AI_URL ?? '');
+  if (!envUrl || envUrl !== baseUrl) return undefined;
+  return (
+    process.env.CRAWL4AI_API_KEY?.trim() || process.env.CRAWL4AI_API_TOKEN?.trim() || undefined
+  );
+}
+
+/**
  * Turn a stored setting into a connection, or null when it is incomplete:
  * self-hosted needs a URL, Cloud needs an API key.
  */
@@ -74,7 +87,10 @@ export function resolveCrawlerConnection(
 
   if (!baseUrl) return null;
 
-  const apiKey = stored.provider === 'cloud' ? stored.cloudApiKey : stored.selfHostedApiKey;
+  const apiKey =
+    stored.provider === 'cloud'
+      ? stored.cloudApiKey
+      : (stored.selfHostedApiKey ?? envSelfHostedApiKey(baseUrl));
   if (stored.provider === 'cloud' && !apiKey) return null;
 
   return { baseUrl, apiKey: apiKey ?? undefined, mode: stored.provider };

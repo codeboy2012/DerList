@@ -87,6 +87,11 @@ export default async function ProvidersPage() {
 
   const crawl4ai = await getCrawl4AIConfig();
   const crawlerSettings = await loadCrawlerSettings().catch(() => null);
+  const selfHostedUrl =
+    crawlerSettings?.selfHostedUrl ?? (crawl4ai?.mode === 'self-hosted' ? crawl4ai.baseUrl : '');
+  const hasSelfHostedApiKey = Boolean(
+    crawlerSettings?.selfHostedApiKey ?? (crawl4ai?.mode === 'self-hosted' ? crawl4ai.apiKey : null)
+  );
 
   return (
     <div className="space-y-8">
@@ -103,8 +108,8 @@ export default async function ProvidersPage() {
         mode={crawl4ai?.mode ?? null}
         canManage={user.role === 'OWNER'}
         provider={crawlerSettings?.provider ?? crawl4ai?.mode ?? 'self-hosted'}
-        selfHostedUrl={crawlerSettings?.selfHostedUrl ?? ''}
-        hasSelfHostedApiKey={Boolean(crawlerSettings?.selfHostedApiKey)}
+        selfHostedUrl={selfHostedUrl}
+        hasSelfHostedApiKey={hasSelfHostedApiKey}
         hasCloudApiKey={Boolean(crawlerSettings?.cloudApiKey)}
       />
 
