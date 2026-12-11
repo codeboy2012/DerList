@@ -46,8 +46,8 @@ export function Crawl4AIApiCard({ baseUrl, crawlQuota, resetLabel }: Crawl4AIApi
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Read any public product page through the shared Crawl4AI crawler. The API reads a URL; it
-          does not search by product name.{' '}
+          Try to read a public product page through the shared Crawl4AI crawler. The API reads a
+          URL; it does not search by product name.{' '}
           <a href="#personal-api-tokens" className="text-accent underline-offset-2 hover:underline">
             Create a personal API token below
           </a>
