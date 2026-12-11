@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GET, POST } from '@/app/api/v1/crawl/route';
+
+const { authenticate, consumeQuota, getQuota, getConfig, fetchPage, runPipeline } = vi.hoisted(
+  () => ({
+    authenticate: vi.fn(),
+    consumeQuota: vi.fn(),
+    getQuota: vi.fn(),
+    getConfig: vi.fn(),
+    fetchPage: vi.fn(),
+    runPipeline: vi.fn(),
+  })
+);
+
+vi.mock('@/lib/api/tokens', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/tokens')>();
+  return { ...actual, authenticateApiRequest: authenticate };
+});
+
+vi.mock('@/lib/api/crawl-quota', () => ({
+  CRAWL_DAILY_LIMIT: 5000,
+  consumeCrawlQuota: consumeQuota,
+  getCrawlQuota: getQuota,
+}));
+
+vi.mock('@/lib/products/crawl4ai', () => ({
+  getCrawl4AIConfig: getConfig,
+  fetchWithCrawl4AI: fetchPage,
+}));
+
+vi.mock('@/lib/products/engine', () => ({
+  runExtractionPipeline: runPipeline,
+}));
+
+const USER = {
+  id: 'user-1',
+  username: 'tester',
+  displayName: 'Tester',
+  email: 'tester@example.com',
+  role: 'USER',
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+};
+
+const QUOTA = {
+  limit: 5000,
+  used: 1,
+  remaining: 4999,
+  resetAt: new Date('2026-12-12T00:00:00.000Z'),
+};
+
+const EXTRACTION = {
+  title: 'Test product',
+  description: 'A product',
+  price: 19.99,
+  currency: 'USD',
+  image: 'https://example.com/image.jpg',
+  gallery: [],
+  brand: 'Test',
+  sku: null,
+  mpn: null,
+  gtin: null,
+  inStock: true,
+  availability: null,
+  retailer: null,
+  confidence: 90,
+  priceSource: 'json-ld',
+  needsReview: false,
+  priceCandidates: [],
+};
+
+function request(method: string, body?: unknown, url = 'https://derlist.test/api/v1/crawl') {
+  return new Request(url, {
+    method,
+    headers: {
+      authorization: 'Bearer dl_test',
+      ...(body ? { 'content-type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  authenticate.mockResolvedValue(USER);
+  consumeQuota.mockResolvedValue({ ...QUOTA, allowed: true });
+  getQuota.mockResolvedValue(QUOTA);
+  getConfig.mockResolvedValue({
+    baseUrl: 'http://crawler:11235',
+    mode: 'self-hosted',
+    timeoutMs: 1000,
+  });
+  fetchPage.mockResolvedValue({
+    html: '<html><title>Test product</title></html>',
+    finalUrl: 'https://example.com/product',
+    status: 200,
+  });
+  runPipeline.mockResolvedValue(EXTRACTION);
+});
+
+describe('POST /api/v1/crawl', () => {
+  it('returns the page and product fields', async () => {
+    const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.success).toBe(true);
+    expect(payload.data.title).toBe('Test product');
+    expect(payload.data.html).toContain('<html>');
+    expect(payload.usage.remaining).toBe(4999);
+    expect(response.headers.get('x-ratelimit-limit')).toBe('5000');
+    expect(response.headers.get('x-ratelimit-remaining')).toBe('4999');
+  });
+
+  it('omits HTML when includeHtml is false', async () => {
+    const response = await POST(
+      request('POST', { url: 'https://example.com/product', includeHtml: false })
+    );
+
+    const payload = await response.json();
+    expect(payload.data.html).toBeUndefined();
+    expect(payload.data.title).toBe('Test product');
+  });
+
+  it('returns 429 when the daily limit is reached', async () => {
+    consumeQuota.mockResolvedValue({
+      ...QUOTA,
+      used: 5000,
+      remaining: 0,
+      allowed: false,
+    });
+
+    const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBeTruthy();
+    await expect(response.json()).resolves.toMatchObject({
+      error: expect.stringContaining('Daily Crawl4AI limit'),
+    });
+  });
+
+  it('returns 503 when the crawler is not configured', async () => {
+    getConfig.mockResolvedValue(null);
+
+    const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+    expect(response.status).toBe(503);
+    expect(consumeQuota).not.toHaveBeenCalled();
+  });
+
+  it('rejects a private URL before using quota', async () => {
+    const response = await POST(request('POST', { url: 'http://127.0.0.1/product' }));
+
+    expect(response.status).toBe(400);
+    expect(consumeQuota).not.toHaveBeenCalled();
+  });
+
+  it('returns 401 without a valid token', async () => {
+    authenticate.mockResolvedValue(null);
+
+    const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+    expect(response.status).toBe(401);
+  });
+});
+
+describe('GET /api/v1/crawl', () => {
+  it('returns usage without a URL', async () => {
+    const response = await GET(request('GET'));
+
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.data.limit).toBe(5000);
+    expect(payload.data.used).toBe(1);
+    expect(consumeQuota).not.toHaveBeenCalled();
+  });
+
+  it('crawls a URL from the query string', async () => {
+    const response = await GET(
+      request(
+        'GET',
+        undefined,
+        'https://derlist.test/api/v1/crawl?url=https%3A%2F%2Fexample.com%2Fproduct'
+      )
+    );
+
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.data.finalUrl).toBe('https://example.com/product');
+  });
+});

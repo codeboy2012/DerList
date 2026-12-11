@@ -140,6 +140,9 @@ model User {
   /// Personal API tokens.
   apiTokens ApiToken[]
 
+  /// Daily Crawl4AI API usage.
+  crawlUsage CrawlUsage[]
+
   /// Outbound webhooks.
   webhooks Webhook[]
 
@@ -1681,7 +1684,7 @@ model ApiToken {
 
   name String
 
-  tokenHash   String  @unique
+  tokenHash   String @unique
   tokenPrefix String
 
   lastUsedAt DateTime?
@@ -1689,6 +1692,20 @@ model ApiToken {
 
   @@index([userId])
   @@map("api_tokens")
+}
+
+/// Daily Crawl4AI API usage. One row per user per UTC day.
+model CrawlUsage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       DateTime @db.Date
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, day])
+  @@index([day])
+  @@map("crawl_usage")
 }
 
 /// An outbound webhook. Events are a JSON array of event names.

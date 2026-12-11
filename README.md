@@ -258,6 +258,12 @@ dashboard statistics and global search until restored.
   `GET /api/v1/wishlists/:id/items`.
 - One write endpoint: `POST /api/v1/wishlists/:id/items` with a JSON body. `title` is required;
   `url`, prices, notes, priority and decision are optional.
+- Crawl4AI endpoint: `POST /api/v1/crawl` with `{"url":"https://..."}`. It returns the page HTML
+  and extracted product fields. `GET /api/v1/crawl?url=...` works too, and `GET /api/v1/crawl`
+  returns today's usage. Each account gets 5,000 requests per UTC day; the limit resets at 00:00
+  UTC. The endpoint uses the shared crawler and a personal token.
+- Crawl4AI reads a page; it does not search by product name. SerpAPI and Brave remain the search
+  providers.
 - Webhooks send a JSON POST for **Product added**, **Target price reached** and **Back in stock**.
   Each delivery has `X-DerList-Event` and an HMAC-SHA256 `X-DerList-Signature` of the raw body.
 - A webhook URL must be public HTTP(S). Loopback, private and link-local addresses are refused, and
@@ -483,6 +489,10 @@ product save.
 Product-page imports and price sync prefer
 [Crawl4AI](https://crawl4ai.com/) when it is configured. If Crawl4AI is unreachable or cannot
 read a page, DerList falls back to a direct request, so the crawler is optional.
+
+Crawl4AI is a page reader, not a product search engine. It can read a product URL, but it cannot
+search by name, list sellers, or return Google Shopping results. Keep SerpAPI and Brave for those
+features; URL imports and the Crawl4AI API work without them.
 
 Both Compose files include a `web-tools` profile that runs the bundled stealth crawler
 (`scripts/crawl4ai-server.py`) inside the official Crawl4AI image. Generate a token, add the

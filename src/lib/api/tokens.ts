@@ -97,12 +97,17 @@ export function unauthorizedResponse(): Response {
   );
 }
 
-export function apiJson(data: unknown, status = 200): Response {
+export function apiJson(
+  data: unknown,
+  status = 200,
+  headers: Record<string, string> = {}
+): Response {
   return Response.json(data, {
     status,
     headers: {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
+      ...headers,
     },
   });
 }

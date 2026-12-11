@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getCrawlQuota } from '@/lib/api/crawl-quota';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { siteConfig } from '@/lib/site-config';
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 export default async function ApiSettingsPage() {
   const user = await requireUser();
 
-  const [tokens, webhooks] = await Promise.all([
+  const [tokens, webhooks, crawlQuota] = await Promise.all([
     prisma.apiToken.findMany({
       where: { userId: user.id, revokedAt: null },
       orderBy: { createdAt: 'desc' },
@@ -30,6 +31,7 @@ export default async function ApiSettingsPage() {
         lastError: true,
       },
     }),
+    getCrawlQuota(user.id),
   ]);
 
   return (
@@ -54,6 +56,12 @@ export default async function ApiSettingsPage() {
           events: parseWebhookEvents(hook.events),
           lastDeliveryAt: hook.lastDeliveryAt?.toISOString() ?? null,
         }))}
+        crawlQuota={{
+          limit: crawlQuota.limit,
+          used: crawlQuota.used,
+          remaining: crawlQuota.remaining,
+          resetAt: crawlQuota.resetAt.toISOString(),
+        }}
       />
     </div>
   );
