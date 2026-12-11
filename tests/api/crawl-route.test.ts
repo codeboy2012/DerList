@@ -179,6 +179,25 @@ describe('POST /api/v1/crawl', () => {
     expect(consumeQuota).not.toHaveBeenCalled();
   });
 
+  it('returns a JSON 422 when the crawler cannot read the page', async () => {
+    fetchPage.mockRejectedValue(new Error('Crawl4AI returned no page result.'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+      expect(response.status).toBe(422);
+      expect(response.headers.get('content-type')).toContain('application/json');
+      await expect(response.json()).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining('could not read this page'),
+        usage: { limit: 5000, used: 1, remaining: 4999 },
+      });
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('returns 401 without a valid token', async () => {
     authenticate.mockResolvedValue(null);
 

@@ -184,13 +184,15 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
       '[api/v1/crawl] Crawl4AI failed:',
       error instanceof Error ? error.message : 'unknown error'
     );
+    // Caddy replaces a 5xx body with its own error page. A 422 keeps the
+    // API's JSON error visible to the caller.
     return apiJson(
       {
         success: false,
         error: 'Crawl4AI could not read this page. Try another URL or try again shortly.',
         usage: quotaPayload(quota),
       },
-      502,
+      422,
       quotaHeaders(quota)
     );
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Copy, Globe } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { GlassPanel } from '@/components/ui/GlassPanel';
@@ -53,6 +53,17 @@ export function Crawl4AIApiCard({ baseUrl, crawlQuota, resetLabel }: Crawl4AIApi
           </a>
           ; it also works with the rest of the personal API.
         </p>
+
+        <div className="border-warning/25 bg-warning/[0.03] rounded-lg border p-3">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="text-warning mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              Some sites block automated reads. The API returns an error for those pages. Try
+              another URL or add the product by hand.
+            </p>
+          </div>
+        </div>
+
         <p className="text-muted-foreground text-xs leading-relaxed">
           Each account gets 5,000 requests per UTC day. Each accepted crawl counts, even if the page
           read fails.
