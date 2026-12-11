@@ -4,7 +4,8 @@
  * A personal API token authenticates the account. The shared Crawl4AI crawler
  * reads one public product page, and the normal extraction pipeline returns the
  * product fields plus the page HTML. Each account gets 5,000 requests per UTC
- * day; the counter is stored in PostgreSQL.
+ * day; the shared crawler also has a 50,000-request daily safety cap across
+ * all accounts. Both counters are stored in PostgreSQL.
  *
  * Crawl4AI reads a URL. It does not search by product name.
  */
@@ -38,12 +39,30 @@ function quotaHeaders(quota: CrawlQuota): Record<string, string> {
   };
 }
 
+function instanceQuotaHeaders(quota: CrawlQuota): Record<string, string> {
+  return {
+    'X-RateLimit-Limit': String(quota.instanceLimit),
+    'X-RateLimit-Remaining': String(quota.instanceRemaining),
+    'X-RateLimit-Reset': String(Math.floor(quota.resetAt.getTime() / 1000)),
+  };
+}
+
+function instancePayload(quota: CrawlQuota) {
+  return {
+    limit: quota.instanceLimit,
+    used: quota.instanceUsed,
+    remaining: quota.instanceRemaining,
+    resetAt: quota.resetAt.toISOString(),
+  };
+}
+
 function quotaPayload(quota: CrawlQuota) {
   return {
     limit: quota.limit,
     used: quota.used,
     remaining: quota.remaining,
     resetAt: quota.resetAt.toISOString(),
+    instance: instancePayload(quota),
   };
 }
 
@@ -118,13 +137,19 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
   }
 
   if (!quota.allowed) {
+    const instanceBlocked = quota.blockedBy === 'instance';
     return apiJson(
       {
-        error: 'Daily Crawl4AI limit reached. It resets at 00:00 UTC.',
-        usage: quotaPayload(quota),
+        error: instanceBlocked
+          ? 'The shared Crawl4AI crawler reached its daily safety cap. It resets at 00:00 UTC.'
+          : 'Daily Crawl4AI limit reached. It resets at 00:00 UTC.',
+        usage: instanceBlocked ? instancePayload(quota) : quotaPayload(quota),
       },
       429,
-      { ...quotaHeaders(quota), 'Retry-After': retryAfterSeconds(quota) }
+      {
+        ...(instanceBlocked ? instanceQuotaHeaders(quota) : quotaHeaders(quota)),
+        'Retry-After': retryAfterSeconds(quota),
+      }
     );
   }
 
@@ -221,6 +246,7 @@ export async function GET(request: Request) {
           used: quota.used,
           remaining: quota.remaining,
           resetAt: quota.resetAt.toISOString(),
+          instance: instancePayload(quota),
         },
       },
       200,

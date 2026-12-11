@@ -11,6 +11,9 @@ export interface CrawlQuotaView {
   used: number;
   remaining: number;
   resetAt: string;
+  instanceLimit: number;
+  instanceUsed: number;
+  instanceRemaining: number;
 }
 
 interface Crawl4AIApiCardProps {
@@ -65,8 +68,9 @@ export function Crawl4AIApiCard({ baseUrl, crawlQuota, resetLabel }: Crawl4AIApi
         </div>
 
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Each account gets 5,000 requests per UTC day. Each accepted crawl counts, even if the page
-          read fails.
+          Each account gets {crawlQuota.limit.toLocaleString()} requests per UTC day. The shared
+          crawler also has a {crawlQuota.instanceLimit.toLocaleString()}-request daily safety cap
+          across all accounts. Each accepted crawl counts, even if the page read fails.
         </p>
 
         <div className="flex flex-col gap-1.5">
@@ -105,7 +109,7 @@ export function Crawl4AIApiCard({ baseUrl, crawlQuota, resetLabel }: Crawl4AIApi
 
         <div className="flex flex-col gap-2">
           <div className="text-muted-foreground flex items-center justify-between text-xs">
-            <span>Today</span>
+            <span>Your requests today</span>
             <span>
               {crawlQuota.used.toLocaleString()} / {crawlQuota.limit.toLocaleString()}
             </span>
@@ -123,6 +127,10 @@ export function Crawl4AIApiCard({ baseUrl, crawlQuota, resetLabel }: Crawl4AIApi
           <p className="text-muted-foreground text-[11px]">
             {crawlQuota.remaining.toLocaleString()} requests left. Resets at 00:00 UTC ({resetLabel}
             ).
+          </p>
+          <p className="text-muted-foreground text-[11px]">
+            Shared crawler: {crawlQuota.instanceUsed.toLocaleString()} /{' '}
+            {crawlQuota.instanceLimit.toLocaleString()} requests today.
           </p>
         </div>
       </CardContent>

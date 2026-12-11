@@ -1708,6 +1708,15 @@ model CrawlUsage {
   @@map("crawl_usage")
 }
 
+/// Daily Crawl4AI API usage across all accounts. One row per UTC day.
+model CrawlGlobalUsage {
+  day       DateTime @id @db.Date
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("crawl_global_usage")
+}
+
 /// An outbound webhook. Events are a JSON array of event names.
 model Webhook {
   id        String   @id @default(cuid())

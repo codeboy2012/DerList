@@ -1,24 +1,35 @@
 /**
  * Daily Crawl4AI API quota.
  *
- * Every account gets 5,000 crawler requests per UTC day. The counter lives in
- * PostgreSQL so it survives restarts and is shared by every app process.
+ * Every account gets 5,000 crawler requests per UTC day. The shared crawler
+ * also has a 50,000-request daily safety cap across all accounts, so creating
+ * more accounts cannot make the total unlimited.
+ *
+ * Both counters live in PostgreSQL so they survive restarts and are shared by
+ * every app process.
  */
 
-import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/prisma';
 
 export const CRAWL_DAILY_LIMIT = 5_000;
+export const CRAWL_INSTANCE_DAILY_LIMIT = 50_000;
+
+// Serializes the two counter updates. The lock is released at commit.
+const CRAWL_QUOTA_LOCK_KEY = 20_261_211;
 
 export interface CrawlQuota {
   limit: number;
   used: number;
   remaining: number;
   resetAt: Date;
+  instanceLimit: number;
+  instanceUsed: number;
+  instanceRemaining: number;
 }
 
 export interface CrawlQuotaDecision extends CrawlQuota {
   allowed: boolean;
+  blockedBy: 'account' | 'instance' | null;
 }
 
 /** Midnight UTC at the start of the day that contains `now`. */
@@ -31,29 +42,44 @@ export function utcDayEnd(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 }
 
-function quotaFromCount(count: number, resetAt: Date): CrawlQuota {
-  const used = Math.min(Math.max(0, count), CRAWL_DAILY_LIMIT);
+function quotaFromCounts(accountCount: number, instanceCount: number, resetAt: Date): CrawlQuota {
+  const used = Math.min(Math.max(0, accountCount), CRAWL_DAILY_LIMIT);
+  const instanceUsed = Math.min(Math.max(0, instanceCount), CRAWL_INSTANCE_DAILY_LIMIT);
+
   return {
     limit: CRAWL_DAILY_LIMIT,
     used,
     remaining: Math.max(0, CRAWL_DAILY_LIMIT - used),
     resetAt,
+    instanceLimit: CRAWL_INSTANCE_DAILY_LIMIT,
+    instanceUsed,
+    instanceRemaining: Math.max(0, CRAWL_INSTANCE_DAILY_LIMIT - instanceUsed),
   };
 }
 
-/** Read today's usage without consuming a request. */
+/** Read today's account and shared usage without consuming a request. */
 export async function getCrawlQuota(userId: string, now: Date = new Date()): Promise<CrawlQuota> {
-  const row = await prisma.crawlUsage.findUnique({
-    where: { userId_day: { userId, day: utcDayStart(now) } },
-    select: { count: true },
-  });
+  const day = utcDayStart(now);
+  const [account, instance] = await Promise.all([
+    prisma.crawlUsage.findUnique({
+      where: { userId_day: { userId, day } },
+      select: { count: true },
+    }),
+    prisma.crawlGlobalUsage.findUnique({
+      where: { day },
+      select: { count: true },
+    }),
+  ]);
 
-  return quotaFromCount(row?.count ?? 0, utcDayEnd(now));
+  return quotaFromCounts(account?.count ?? 0, instance?.count ?? 0, utcDayEnd(now));
 }
 
 /**
- * Consume one request. The insert-or-increment is atomic, so two concurrent
- * requests cannot both take the last slot.
+ * Consume one request.
+ *
+ * A transaction-scoped lock serializes the account and shared counters. The
+ * request is accepted only when both counters are below their caps, so the
+ * shared cap cannot be exceeded by concurrent requests or multiple processes.
  */
 export async function consumeCrawlQuota(
   userId: string,
@@ -62,18 +88,52 @@ export async function consumeCrawlQuota(
   const day = utcDayStart(now);
   const resetAt = utcDayEnd(now);
 
-  const rows = await prisma.$queryRaw<Array<{ count: number }>>`
-    INSERT INTO "crawl_usage" ("id", "userId", "day", "count", "updatedAt")
-    VALUES (${randomUUID()}, ${userId}, ${day}, 1, NOW())
-    ON CONFLICT ("userId", "day")
-    DO UPDATE SET "count" = "crawl_usage"."count" + 1, "updatedAt" = NOW()
-    WHERE "crawl_usage"."count" < ${CRAWL_DAILY_LIMIT}
-    RETURNING "count"
-  `;
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${CRAWL_QUOTA_LOCK_KEY})`;
 
-  if (rows.length === 0) {
-    return { ...quotaFromCount(CRAWL_DAILY_LIMIT, resetAt), allowed: false };
-  }
+    const account = await tx.crawlUsage.findUnique({
+      where: { userId_day: { userId, day } },
+      select: { count: true },
+    });
+    const instance = await tx.crawlGlobalUsage.findUnique({
+      where: { day },
+      select: { count: true },
+    });
 
-  return { ...quotaFromCount(Number(rows[0].count), resetAt), allowed: true };
+    const accountCount = account?.count ?? 0;
+    const instanceCount = instance?.count ?? 0;
+
+    if (accountCount >= CRAWL_DAILY_LIMIT) {
+      return {
+        ...quotaFromCounts(accountCount, instanceCount, resetAt),
+        allowed: false,
+        blockedBy: 'account' as const,
+      };
+    }
+
+    if (instanceCount >= CRAWL_INSTANCE_DAILY_LIMIT) {
+      return {
+        ...quotaFromCounts(accountCount, instanceCount, resetAt),
+        allowed: false,
+        blockedBy: 'instance' as const,
+      };
+    }
+
+    await tx.crawlUsage.upsert({
+      where: { userId_day: { userId, day } },
+      create: { userId, day, count: 1 },
+      update: { count: { increment: 1 } },
+    });
+    await tx.crawlGlobalUsage.upsert({
+      where: { day },
+      create: { day, count: 1 },
+      update: { count: { increment: 1 } },
+    });
+
+    return {
+      ...quotaFromCounts(accountCount + 1, instanceCount + 1, resetAt),
+      allowed: true,
+      blockedBy: null,
+    };
+  });
 }

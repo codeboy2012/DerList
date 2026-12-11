@@ -61,6 +61,9 @@ export default async function ApiSettingsPage() {
           used: crawlQuota.used,
           remaining: crawlQuota.remaining,
           resetAt: crawlQuota.resetAt.toISOString(),
+          instanceLimit: crawlQuota.instanceLimit,
+          instanceUsed: crawlQuota.instanceUsed,
+          instanceRemaining: crawlQuota.instanceRemaining,
         }}
       />
     </div>

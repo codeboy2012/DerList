@@ -59,6 +59,9 @@ const QUOTA = {
   used: 1,
   remaining: 4999,
   resetAt: new Date('2026-12-12T00:00:00.000Z'),
+  instanceLimit: 50000,
+  instanceUsed: 10,
+  instanceRemaining: 49990,
 };
 
 const EXTRACTION = {
@@ -95,7 +98,7 @@ function request(method: string, body?: unknown, url = 'https://derlist.test/api
 beforeEach(() => {
   vi.clearAllMocks();
   authenticate.mockResolvedValue(USER);
-  consumeQuota.mockResolvedValue({ ...QUOTA, allowed: true });
+  consumeQuota.mockResolvedValue({ ...QUOTA, allowed: true, blockedBy: null });
   getQuota.mockResolvedValue(QUOTA);
   assertPublicHost.mockResolvedValue(undefined);
   getConfig.mockResolvedValue({
@@ -121,6 +124,11 @@ describe('POST /api/v1/crawl', () => {
     expect(payload.data.title).toBe('Test product');
     expect(payload.data.html).toContain('<html>');
     expect(payload.usage.remaining).toBe(4999);
+    expect(payload.usage.instance).toMatchObject({
+      limit: 50000,
+      used: 10,
+      remaining: 49990,
+    });
     expect(response.headers.get('x-ratelimit-limit')).toBe('5000');
     expect(response.headers.get('x-ratelimit-remaining')).toBe('4999');
   });
@@ -135,12 +143,13 @@ describe('POST /api/v1/crawl', () => {
     expect(payload.data.title).toBe('Test product');
   });
 
-  it('returns 429 when the daily limit is reached', async () => {
+  it('returns 429 when the daily account limit is reached', async () => {
     consumeQuota.mockResolvedValue({
       ...QUOTA,
       used: 5000,
       remaining: 0,
       allowed: false,
+      blockedBy: 'account',
     });
 
     const response = await POST(request('POST', { url: 'https://example.com/product' }));
@@ -149,6 +158,30 @@ describe('POST /api/v1/crawl', () => {
     expect(response.headers.get('retry-after')).toBeTruthy();
     await expect(response.json()).resolves.toMatchObject({
       error: expect.stringContaining('Daily Crawl4AI limit'),
+      usage: { limit: 5000, used: 5000, remaining: 0 },
+    });
+  });
+
+  it('returns 429 when the shared safety cap is reached', async () => {
+    consumeQuota.mockResolvedValue({
+      ...QUOTA,
+      used: 100,
+      remaining: 4900,
+      instanceUsed: 50000,
+      instanceRemaining: 0,
+      allowed: false,
+      blockedBy: 'instance',
+    });
+
+    const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('x-ratelimit-limit')).toBe('50000');
+    expect(response.headers.get('x-ratelimit-remaining')).toBe('0');
+    expect(response.headers.get('retry-after')).toBeTruthy();
+    await expect(response.json()).resolves.toMatchObject({
+      error: expect.stringContaining('shared Crawl4AI crawler'),
+      usage: { limit: 50000, used: 50000, remaining: 0 },
     });
   });
 
@@ -215,6 +248,11 @@ describe('GET /api/v1/crawl', () => {
     const payload = await response.json();
     expect(payload.data.limit).toBe(5000);
     expect(payload.data.used).toBe(1);
+    expect(payload.data.instance).toMatchObject({
+      limit: 50000,
+      used: 10,
+      remaining: 49990,
+    });
     expect(consumeQuota).not.toHaveBeenCalled();
   });
 
