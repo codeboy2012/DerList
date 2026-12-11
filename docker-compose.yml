@@ -110,10 +110,10 @@ services:
   # ── Crawl4AI page crawler (optional) ──
   # Enable with:
   #   CRAWL4AI_URL=http://crawl4ai:11235 docker compose --profile web-tools up
-  # Crawl4AI 0.9+ requires CRAWL4AI_API_TOKEN inside the container; DerList
-  # passes its CRAWL4AI_API_KEY to the service. Without a token the server
-  # binds to loopback inside the container and DerList falls back to direct
-  # page fetches.
+  # Runs the bundled stealth server (scripts/crawl4ai-server.py) inside the
+  # official Crawl4AI image. It uses Patchright's undetected Chromium and
+  # rejects bot-wall pages. DerList passes CRAWL4AI_API_KEY as the token;
+  # without one, crawl requests are rejected.
   crawl4ai:
     image: unclecode/crawl4ai:latest
     restart: unless-stopped
@@ -122,6 +122,11 @@ services:
     shm_size: 1g
     environment:
       CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_KEY:-}
+      CRAWL4AI_HOST: 0.0.0.0
+      CRAWL4AI_PORT: 11235
+    command: ['python', '/crawl4ai-server.py']
+    volumes:
+      - ./scripts/crawl4ai-server.py:/crawl4ai-server.py:ro
     ports:
       - '127.0.0.1:11235:11235'
     networks:

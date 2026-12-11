@@ -484,8 +484,9 @@ Product-page imports and price sync prefer
 [Crawl4AI](https://crawl4ai.com/) when it is configured. If Crawl4AI is unreachable or cannot
 read a page, DerList falls back to a direct request, so the crawler is optional.
 
-Both Compose files include a `web-tools` profile that runs a self-hosted Crawl4AI server. Generate a
-token, add the values to `.env`, and start the profile:
+Both Compose files include a `web-tools` profile that runs the bundled stealth crawler
+(`scripts/crawl4ai-server.py`) inside the official Crawl4AI image. Generate a token, add the
+values to `.env`, and start the profile:
 
 ```bash
 openssl rand -hex 32
@@ -501,9 +502,10 @@ CRAWL4AI_TIMEOUT_MS=45000
 docker compose -f docker-compose.ghcr.yml --profile web-tools up -d
 ```
 
-For the source-build stack, use `docker compose --profile web-tools up -d`. The playground is at
-`http://127.0.0.1:11235/playground` on the Docker host. Crawl4AI 0.9+ requires an API token; the
-bundled service receives `CRAWL4AI_API_KEY` as `CRAWL4AI_API_TOKEN`.
+For the source-build stack, use `docker compose --profile web-tools up -d`. The server answers
+`GET http://127.0.0.1:11235/health` on the Docker host. Crawl4AI 0.9+ requires an API token; the
+bundled service receives `CRAWL4AI_API_KEY` as `CRAWL4AI_API_TOKEN`, and rejects crawl requests
+without it.
 
 Without Docker, run the bundled local server (Python 3.12, headless Chromium, and OpenSSL 3 on Intel macOS):
 
