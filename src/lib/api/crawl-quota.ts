@@ -89,7 +89,9 @@ export async function consumeCrawlQuota(
   const resetAt = utcDayEnd(now);
 
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(${CRAWL_QUOTA_LOCK_KEY})`;
+    // The function returns void, which $queryRaw cannot deserialize. Execute
+    // it without reading a result so the transaction-scoped lock is held.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CRAWL_QUOTA_LOCK_KEY})`;
 
     const account = await tx.crawlUsage.findUnique({
       where: { userId_day: { userId, day } },

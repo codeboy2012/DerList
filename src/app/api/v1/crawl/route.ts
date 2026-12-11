@@ -132,7 +132,11 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
   let quota: CrawlQuotaDecision;
   try {
     quota = await consumeCrawlQuota(userId);
-  } catch {
+  } catch (error) {
+    console.warn(
+      '[api/v1/crawl] quota check failed:',
+      error instanceof Error ? error.message : 'unknown error'
+    );
     return apiJson({ error: 'Usage tracking is unavailable. Try again shortly.' }, 503);
   }
 
@@ -233,7 +237,11 @@ export async function GET(request: Request) {
     let quota: CrawlQuota;
     try {
       quota = await getCrawlQuota(user.id);
-    } catch {
+    } catch (error) {
+      console.warn(
+        '[api/v1/crawl] usage read failed:',
+        error instanceof Error ? error.message : 'unknown error'
+      );
       return apiJson({ error: 'Usage tracking is unavailable. Try again shortly.' }, 503);
     }
 

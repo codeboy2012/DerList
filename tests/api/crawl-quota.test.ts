@@ -20,7 +20,7 @@ const { findUnique, globalFindUnique, accountUpsert, globalUpsert, lock, transac
 );
 
 const tx = {
-  $queryRaw: lock,
+  $executeRaw: lock,
   crawlUsage: { findUnique, upsert: accountUpsert },
   crawlGlobalUsage: { findUnique: globalFindUnique, upsert: globalUpsert },
 };
@@ -38,7 +38,7 @@ beforeEach(() => {
   transaction.mockImplementation((callback: (client: typeof tx) => Promise<unknown>) =>
     callback(tx)
   );
-  lock.mockResolvedValue([{ lock: null }]);
+  lock.mockResolvedValue(1);
   accountUpsert.mockResolvedValue({});
   globalUpsert.mockResolvedValue({});
 });
