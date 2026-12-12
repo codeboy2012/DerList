@@ -191,7 +191,7 @@ export default async function WishlistsPage({ searchParams }: PageProps) {
             return (
               <div
                 key={wl.id}
-                className="group border-border bg-card hover:border-border/60 min-w-0 rounded-md border p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/10"
+                className="group border-border bg-card hover:border-border/60 relative min-w-0 rounded-md border p-5 transition-all focus-within:z-20 hover:z-20 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/10"
               >
                 <div className="flex items-start justify-between gap-2">
                   <Link

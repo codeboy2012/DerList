@@ -281,17 +281,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       id,
       wishlistItems: { some: { wishlist: { ownerId: user.id }, archived: false } },
     },
-    select: {
-      title: true,
-      wishlistItems: {
-        where: { wishlist: { ownerId: user.id }, archived: false },
-        orderBy: { updatedAt: 'desc' },
-        take: 1,
-        select: { title: true },
-      },
-    },
+    select: { title: true },
   });
-  const title = product?.wishlistItems[0]?.title || product?.title;
+  const title = product?.title;
   return {
     title: title ? `${title} — ${siteConfig.name}` : `Product — ${siteConfig.name}`,
   };
@@ -426,7 +418,9 @@ export default async function ProductDetailPage({ params }: PageProps) {
         }));
   const primarySeller = sellerAtCurrentPrice ?? preferredSeller;
 
-  const title = primaryItem.title || product.title;
+  // Product View aggregates every tracked copy, so its heading stays the
+  // canonical product title even when a copy has a custom item title.
+  const title = product.title;
   const brand = primaryItem.brand || product.brand || '';
   const description = primaryItem.description || product.description || '';
   const condition = primaryItem.condition || '';

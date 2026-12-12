@@ -215,7 +215,7 @@ test.describe('product editor live preview and Product View sellers', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: productTitle })).toBeVisible();
     const sellerCard = page
-      .getByRole('heading', { name: /All sellers/ })
+      .getByRole('heading', { name: /^Sellers/ })
       .locator('..')
       .locator('..');
     await expect(sellerCard.getByText('3', { exact: true })).toBeVisible();
@@ -223,22 +223,18 @@ test.describe('product editor live preview and Product View sellers', () => {
     await expect(sellerCard.getByText('B&H Photo Video', { exact: true })).toBeVisible();
     await expect(sellerCard.getByText('Amazon', { exact: true })).toBeVisible();
     await expect(sellerCard.getByText('Preferred', { exact: true })).toBeVisible();
-    await expect(sellerCard.getByText('USD 328.00', { exact: true })).toBeVisible();
-    await expect(sellerCard.getByText('USD 319.00', { exact: true })).toBeVisible();
-    await expect(sellerCard.getByText('USD 349.99', { exact: true })).toBeVisible();
+    await expect(sellerCard.getByText('$328.00', { exact: true })).toBeVisible();
+    await expect(sellerCard.getByText('$319.00', { exact: true })).toBeVisible();
+    await expect(sellerCard.getByText('$349.99', { exact: true })).toBeVisible();
 
-    await expect(sellerCard.getByRole('link', { name: 'Open Best Buy' })).toHaveAttribute(
-      'href',
-      'https://bestbuy.test/sony-wh-1000xm5'
-    );
-    await expect(sellerCard.getByRole('link', { name: 'Open B&H Photo Video' })).toHaveAttribute(
+    const offerLinks = sellerCard.getByRole('link', { name: 'View offer' });
+    await expect(offerLinks).toHaveCount(3);
+    await expect(offerLinks.nth(0)).toHaveAttribute('href', 'https://bestbuy.test/sony-wh-1000xm5');
+    await expect(offerLinks.nth(1)).toHaveAttribute(
       'href',
       'https://bhphotovideo.test/sony-wh-1000xm5'
     );
-    await expect(sellerCard.getByRole('link', { name: 'Open Amazon' })).toHaveAttribute(
-      'href',
-      'https://amazon.test/sony-wh-1000xm5'
-    );
+    await expect(offerLinks.nth(2)).toHaveAttribute('href', 'https://amazon.test/sony-wh-1000xm5');
 
     // Amazon exists only on the second tracked copy, so the card proves both
     // copies were merged instead of reading only the product's main item.

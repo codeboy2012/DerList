@@ -28,5 +28,12 @@ export default defineConfig({
         url: `${baseURL}/login`,
         reuseExistingServer: true,
         timeout: 120_000,
+        // The suite creates several accounts from one runner. Production
+        // defaults are covered by the auth-limits unit tests.
+        env: {
+          SIGNUP_IP_LIMIT: process.env.SIGNUP_IP_LIMIT ?? '1000',
+          INVITE_IP_LIMIT: process.env.INVITE_IP_LIMIT ?? '1000',
+          SIGNUP_DOMAIN_LIMIT: process.env.SIGNUP_DOMAIN_LIMIT ?? '1000',
+        },
       },
 });

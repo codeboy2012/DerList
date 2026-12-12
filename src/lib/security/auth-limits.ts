@@ -30,11 +30,19 @@ import {
  * caller therefore cannot use failed requests to block sign-ups for a whole
  * email domain.
  */
-export const SIGNUP_IP_LIMIT = 5;
+function envLimit(name: string, fallback: number): number {
+  const parsed = Number.parseInt(process.env[name] ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+// The browser suite creates many accounts from one test runner. These
+// overrides keep the production defaults covered by the unit tests while
+// stopping the E2E suite from spending its daily signup allowance.
+export const SIGNUP_IP_LIMIT = envLimit('SIGNUP_IP_LIMIT', 5);
 export const SIGNUP_IP_WINDOW_MS = 24 * 60 * 60 * 1000;
-export const INVITE_IP_LIMIT = 20;
+export const INVITE_IP_LIMIT = envLimit('INVITE_IP_LIMIT', 20);
 /** Strict daily cap for a custom domain shared by an organization. */
-export const SIGNUP_DOMAIN_LIMIT = 20;
+export const SIGNUP_DOMAIN_LIMIT = envLimit('SIGNUP_DOMAIN_LIMIT', 20);
 /** Safety cap for public providers only when the client IP is unknown. */
 export const PUBLIC_DOMAIN_UNKNOWN_IP_LIMIT = 500;
 export const SIGNUP_DOMAIN_WINDOW_MS = 24 * 60 * 60 * 1000;
