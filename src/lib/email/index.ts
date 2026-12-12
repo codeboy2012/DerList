@@ -73,7 +73,13 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function layout(title: string, body: string, actionLabel: string, url: string): string {
+function layout(
+  title: string,
+  body: string,
+  actionLabel: string,
+  url: string,
+  footer = 'If you did not request this email, you can ignore it.'
+): string {
   return `<!doctype html>
 <html lang="en">
   <body style="margin:0;padding:0;background:#0b0d12;color:#e6e8ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
@@ -93,7 +99,7 @@ function layout(title: string, body: string, actionLabel: string, url: string): 
               If the button does not work, copy this link into your browser:<br>
               <span style="word-break:break-all;color:#a9b0c1">${escapeHtml(url)}</span>
             </td></tr>
-            <tr><td style="font-size:12px;color:#6f778a;padding-top:12px">If you did not request this email, you can ignore it.</td></tr>
+            <tr><td style="font-size:12px;color:#6f778a;padding-top:12px">${escapeHtml(footer)}</td></tr>
           </table>
         </td>
       </tr>
@@ -176,6 +182,64 @@ export async function sendStockAlertEmail(
       `<strong>${title}</strong> is available again at the retailer.`,
       'View product',
       url
+    ),
+  });
+}
+
+export interface CrawlUsageAlertEmailInput {
+  threshold: 80 | 100;
+  used: number;
+  limit: number;
+  consumers: Array<{ username: string; email: string; count: number }>;
+  resetAt: Date;
+}
+
+function countLabel(value: number): string {
+  return value.toLocaleString('en-US');
+}
+
+/** Tell the instance owner that shared Crawl4AI usage reached a threshold. */
+export async function sendCrawlUsageAlertEmail(
+  to: string,
+  details: CrawlUsageAlertEmailInput
+): Promise<void> {
+  const resets = details.resetAt.toUTCString();
+  const percent = Math.min(100, Math.floor((details.used / details.limit) * 100));
+  const headline =
+    details.threshold === 100
+      ? `The shared Crawl4AI crawler reached its ${countLabel(details.limit)}-request daily cap. New crawls are blocked until ${resets}.`
+      : `The shared Crawl4AI crawler used ${countLabel(details.used)} of ${countLabel(details.limit)} requests today (${percent}%). The counter resets at ${resets}.`;
+  const lines =
+    details.consumers.length > 0
+      ? details.consumers.map(
+          (consumer) =>
+            `${consumer.username} (${consumer.email}): ${countLabel(consumer.count)} requests`
+        )
+      : ['No account usage was recorded.'];
+  const list =
+    details.consumers.length > 0
+      ? `<ul>${details.consumers
+          .map(
+            (consumer) =>
+              `<li><strong>${escapeHtml(consumer.username)}</strong> (${escapeHtml(consumer.email)}): ${countLabel(consumer.count)} requests</li>`
+          )
+          .join('')}</ul>`
+      : '<p>No account usage was recorded.</p>';
+  const adminUrl = `${siteConfig.url.replace(/\/$/, '')}/admin`;
+
+  await sendEmail({
+    to,
+    subject:
+      details.threshold === 100
+        ? 'Crawl4AI shared daily cap reached'
+        : 'Crawl4AI usage at 80% of the daily cap',
+    text: `${headline}\n\nTop accounts today:\n${lines.join('\n')}\n\nOpen the admin panel:\n${adminUrl}`,
+    html: layout(
+      'Crawl4AI usage alert',
+      `<p>${escapeHtml(headline)}</p><p><strong>Top accounts today</strong></p>${list}`,
+      'Open admin',
+      adminUrl,
+      'This is an automated message about this DerList instance.'
     ),
   });
 }

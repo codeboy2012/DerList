@@ -1717,6 +1717,22 @@ model CrawlGlobalUsage {
   @@map("crawl_global_usage")
 }
 
+/// One row per UTC day and shared-usage threshold. The unique key keeps owner
+/// alerts idempotent, and an unsent row lets a failed delivery retry. The worker
+/// deletes rows older than 30 days.
+model CrawlUsageAlert {
+  id        String   @id @default(cuid())
+  day       DateTime @db.Date
+  /// 80 or 100, as a percentage of the shared daily cap.
+  threshold Int
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([day, threshold])
+  @@map("crawl_usage_alerts")
+}
+
 /// An outbound webhook. Events are a JSON array of event names.
 model Webhook {
   id        String   @id @default(cuid())

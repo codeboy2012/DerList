@@ -7,6 +7,7 @@
  * - A PostgreSQL advisory lock guarantees only one worker processes jobs, even
  *   if the container is accidentally scaled or a cron invocation overlaps.
  * - Jobs stuck in RUNNING after a crash are recovered back to PENDING.
+ * - Each schedule run removes Crawl4AI usage-alert rows older than 30 days.
  * - SIGTERM/SIGINT finish the current batch, release the lock and disconnect.
  *
  * Usage:
@@ -15,6 +16,7 @@
  */
 
 import { Client } from 'pg';
+import { cleanupOldCrawlUsageAlerts } from '../src/lib/api/crawl-alerts';
 import { recoverStaleJobs } from '../src/lib/jobs/queue';
 import { scheduleProductRefreshes } from '../src/lib/jobs/scheduler';
 import { processJobs } from '../src/lib/jobs/worker';
@@ -42,6 +44,15 @@ function sleep(ms: number): Promise<void> {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+async function cleanupAlerts(): Promise<number> {
+  try {
+    return await cleanupOldCrawlUsageAlerts();
+  } catch (error) {
+    log('crawl-alerts.cleanup.error', { error: errorMessage(error) });
+    return 0;
+  }
 }
 
 async function acquireLock(): Promise<Client | null> {
@@ -77,6 +88,7 @@ async function releaseLock(client: Client): Promise<void> {
 
 async function runOnce(): Promise<void> {
   const recovered = await recoverStaleJobs();
+  const alertsRemoved = await cleanupAlerts();
   const scheduled = await scheduleProductRefreshes();
 
   let processed = 0;
@@ -86,7 +98,7 @@ async function runOnce(): Promise<void> {
     processed += batch;
   }
 
-  log('worker.once.complete', { recovered, scheduled, processed });
+  log('worker.once.complete', { recovered, alertsRemoved, scheduled, processed });
 }
 
 async function runForever(): Promise<void> {
@@ -118,8 +130,9 @@ async function runForever(): Promise<void> {
     try {
       if (Date.now() - lastScheduleAt >= config.scheduleIntervalMs) {
         lastScheduleAt = Date.now();
+        const alertsRemoved = await cleanupAlerts();
         const queued = await scheduleProductRefreshes();
-        log('scheduler.run', { queued });
+        log('scheduler.run', { queued, alertsRemoved });
       }
 
       const processed = await processJobs(config.batchSize);

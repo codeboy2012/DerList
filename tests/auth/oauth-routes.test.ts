@@ -17,6 +17,7 @@ const harness = vi.hoisted(() => {
 });
 
 vi.mock('next/headers', () => ({
+  headers: async () => new Headers(),
   cookies: async () => ({
     get: (name: string) => {
       const value = harness.cookieJar.get(name);
@@ -129,7 +130,8 @@ describe('GitHub OAuth callback route', () => {
         providerAccountId: '42',
         email: 'verified@example.com',
         emailVerifiedByProvider: true,
-      })
+      }),
+      'unknown'
     );
   });
 
@@ -159,7 +161,8 @@ describe('GitHub OAuth callback route', () => {
       expect.objectContaining({
         email: null,
         emailVerifiedByProvider: false,
-      })
+      }),
+      'unknown'
     );
   });
 });

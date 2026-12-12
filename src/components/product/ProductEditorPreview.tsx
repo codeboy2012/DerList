@@ -75,7 +75,7 @@ export function ProductEditorPreview({
               </Badge>
             </div>
             <p className="text-muted-foreground mt-0.5 text-[11px]">
-              This is how the saved product will look.
+              Quick preview of the saved product.
             </p>
           </div>
           {productId && (

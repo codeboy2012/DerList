@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearRateLimits } from '@/lib/security/rate-limit';
 
 const mocks = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
@@ -53,11 +54,14 @@ const baseProfile = {
   accessToken: 'token',
 };
 
+const oauthIpAddress = '203.0.113.9';
+
 const { handleOAuthCallback } = await import('@/lib/auth/oauth-helpers');
 
 describe('handleOAuthCallback', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearRateLimits();
     mocks.getCurrentUser.mockResolvedValue(null);
     mocks.countUsers.mockResolvedValue(1);
     mocks.findOAuth.mockResolvedValue(null);
@@ -76,10 +80,13 @@ describe('handleOAuthCallback', () => {
   });
 
   it('refuses to link or create an account using an unverified email', async () => {
-    const result = await handleOAuthCallback({
-      ...baseProfile,
-      emailVerifiedByProvider: false,
-    });
+    const result = await handleOAuthCallback(
+      {
+        ...baseProfile,
+        emailVerifiedByProvider: false,
+      },
+      oauthIpAddress
+    );
 
     expect(result).toBe('/login?error=email_unverified');
     expect(mocks.createOAuth).not.toHaveBeenCalled();
@@ -88,11 +95,14 @@ describe('handleOAuthCallback', () => {
   });
 
   it('refuses to create an account when the provider shares no email', async () => {
-    const result = await handleOAuthCallback({
-      ...baseProfile,
-      email: null,
-      emailVerifiedByProvider: true,
-    });
+    const result = await handleOAuthCallback(
+      {
+        ...baseProfile,
+        email: null,
+        emailVerifiedByProvider: true,
+      },
+      oauthIpAddress
+    );
 
     expect(result).toBe('/login?error=email_missing');
     expect(mocks.createAccount).not.toHaveBeenCalled();
@@ -106,10 +116,13 @@ describe('handleOAuthCallback', () => {
       emailVerified: false,
     });
 
-    const result = await handleOAuthCallback({
-      ...baseProfile,
-      emailVerifiedByProvider: true,
-    });
+    const result = await handleOAuthCallback(
+      {
+        ...baseProfile,
+        emailVerifiedByProvider: true,
+      },
+      oauthIpAddress
+    );
 
     expect(result).toBe('/dashboard');
     expect(mocks.createAccount).not.toHaveBeenCalled();
@@ -126,10 +139,13 @@ describe('handleOAuthCallback', () => {
   });
 
   it('creates a new account for a first-time verified provider email', async () => {
-    const result = await handleOAuthCallback({
-      ...baseProfile,
-      emailVerifiedByProvider: true,
-    });
+    const result = await handleOAuthCallback(
+      {
+        ...baseProfile,
+        emailVerifiedByProvider: true,
+      },
+      oauthIpAddress
+    );
 
     expect(result).toBe('/dashboard?welcome=1');
     expect(mocks.createAccount).toHaveBeenCalledWith({
@@ -150,10 +166,13 @@ describe('handleOAuthCallback', () => {
       user: { id: 'user-9', disabled: false },
     });
 
-    const result = await handleOAuthCallback({
-      ...baseProfile,
-      emailVerifiedByProvider: true,
-    });
+    const result = await handleOAuthCallback(
+      {
+        ...baseProfile,
+        emailVerifiedByProvider: true,
+      },
+      oauthIpAddress
+    );
 
     expect(result).toBe('/dashboard');
     expect(mocks.createAccount).not.toHaveBeenCalled();
@@ -169,10 +188,13 @@ describe('handleOAuthCallback', () => {
       user: { id: 'user-9', disabled: true },
     });
 
-    const result = await handleOAuthCallback({
-      ...baseProfile,
-      emailVerifiedByProvider: true,
-    });
+    const result = await handleOAuthCallback(
+      {
+        ...baseProfile,
+        emailVerifiedByProvider: true,
+      },
+      oauthIpAddress
+    );
 
     expect(result).toBe('/login?error=account_disabled');
     expect(mocks.createSession).not.toHaveBeenCalled();
@@ -181,10 +203,13 @@ describe('handleOAuthCallback', () => {
   it('still allows an already-signed-in user to link an account', async () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 'user-2', avatarUrl: null });
 
-    const result = await handleOAuthCallback({
-      ...baseProfile,
-      emailVerifiedByProvider: false,
-    });
+    const result = await handleOAuthCallback(
+      {
+        ...baseProfile,
+        emailVerifiedByProvider: false,
+      },
+      oauthIpAddress
+    );
 
     expect(result).toBe('/settings/account?success=provider_linked');
     expect(mocks.createOAuth.mock.calls[0][0].data.userId).toBe('user-2');
@@ -195,10 +220,13 @@ describe('handleOAuthCallback', () => {
     mocks.getCurrentUser.mockResolvedValue({ id: 'user-2', avatarUrl: null });
     mocks.findOAuth.mockResolvedValue({ userId: 'user-3' });
 
-    const result = await handleOAuthCallback({
-      ...baseProfile,
-      emailVerifiedByProvider: true,
-    });
+    const result = await handleOAuthCallback(
+      {
+        ...baseProfile,
+        emailVerifiedByProvider: true,
+      },
+      oauthIpAddress
+    );
 
     expect(result).toBe('/settings/account?error=oauth_already_linked_other');
     expect(mocks.createOAuth).not.toHaveBeenCalled();

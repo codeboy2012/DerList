@@ -1,11 +1,12 @@
 'use server';
 
-import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import type { Prisma } from '@prisma/client';
 import { hashPassword } from '@/lib/auth/password';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
+import { checkAccountCreationLimits, recordAccountCreation } from '@/lib/security/auth-limits';
+import { getRequestContext } from '@/lib/security/request';
 import { acceptInvitationSchema } from '@/lib/validations/auth';
 import type { ActionState } from '../../actions';
 
@@ -65,6 +66,16 @@ export async function acceptInvitationAction(
     };
   }
 
+  // Acceptance creates an account, so it shares the public sign-up allowance.
+  const { ipAddress, userAgent } = await getRequestContext();
+  const limit = checkAccountCreationLimits(ipAddress, invitation.email, { flow: 'invite' });
+  if (!limit.allowed) {
+    return {
+      success: false,
+      error: 'Too many account creation attempts. Please try again later.',
+    };
+  }
+
   // Check if email is already taken (someone else was created with same email)
   const existingEmail = await prisma.user.findUnique({
     where: { email: invitation.email },
@@ -114,14 +125,9 @@ export async function acceptInvitationAction(
     return newUser;
   });
 
-  // Create session and log them in
-  const headerStore = await headers();
-  const ipAddress =
-    headerStore.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    headerStore.get('x-real-ip') ??
-    undefined;
-  const userAgent = headerStore.get('user-agent') ?? undefined;
+  recordAccountCreation(invitation.email, ipAddress);
 
+  // Create session and log them in
   const sessionToken = await createSession({
     userId: user.id,
     ipAddress,

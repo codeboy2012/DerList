@@ -6,7 +6,7 @@ import { createSession, setSessionCookie } from '@/lib/auth/session';
 import { buildEmailLink, issueEmailToken } from '@/lib/auth/tokens';
 import { isEmailConfigured, sendVerificationEmail } from '@/lib/email';
 import { prisma } from '@/lib/prisma';
-import { checkRegistrationLimits } from '@/lib/security/auth-limits';
+import { checkAccountCreationLimits, recordAccountCreation } from '@/lib/security/auth-limits';
 import { getRequestContext } from '@/lib/security/request';
 import { registerEmailSchema, registerUsernameSchema } from '@/lib/validations/auth';
 import type { ActionState } from '../actions';
@@ -65,11 +65,11 @@ export async function registerAction(
 
   const { ipAddress, userAgent } = await getRequestContext();
 
-  const limit = checkRegistrationLimits(ipAddress, email);
+  const limit = checkAccountCreationLimits(ipAddress, email);
   if (!limit.allowed) {
     return {
       success: false,
-      error: 'Too many registration attempts. Please try again later.',
+      error: 'Too many account creation attempts. Please try again later.',
     };
   }
 
@@ -98,6 +98,8 @@ export async function registerAction(
       error: 'Could not create your account. Please try again.',
     };
   }
+
+  recordAccountCreation(email, ipAddress);
 
   // Send a verification link only when this instance can actually deliver mail.
   let verificationSent = false;

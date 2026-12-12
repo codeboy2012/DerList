@@ -31,9 +31,9 @@ const practices = [
   },
   {
     icon: Shield,
-    title: 'Rate-limited registration',
+    title: 'Rate-limited sign-ups',
     description:
-      'Registration is rate-limited per IP and per email. Sessions are issued only after validation, and an administrator can disable an account.',
+      'Account creation and invitation acceptance are rate-limited per IP, with a strict daily cap for custom domains. Public email providers such as Gmail use the per-IP limit, so one attacker cannot block normal sign-ups; a high fallback applies only when the proxy supplies no client IP. Sessions are issued only after validation, and an administrator can disable an account.',
   },
   {
     icon: Share2,

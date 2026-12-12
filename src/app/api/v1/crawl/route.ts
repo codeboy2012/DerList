@@ -10,6 +10,8 @@
  * Crawl4AI reads a URL. It does not search by product name.
  */
 
+import { after } from 'next/server';
+import { crawlAlertThresholds, notifyCrawlUsageThresholds } from '@/lib/api/crawl-alerts';
 import {
   consumeCrawlQuota,
   getCrawlQuota,
@@ -139,6 +141,14 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
       error instanceof Error ? error.message : 'unknown error'
     );
     return apiJson({ error: 'Usage tracking is unavailable. Try again shortly.' }, 503);
+  }
+
+  // A threshold is checked at or above its value, so a restart or a failed
+  // delivery recovers on the next request. A blocked request still carries the
+  // reached 100% signal. The alert row makes this idempotent.
+  const alertThresholds = crawlAlertThresholds(quota.instanceUsed);
+  if (alertThresholds.length > 0) {
+    after(() => notifyCrawlUsageThresholds(alertThresholds, quota.instanceUsed, quota.resetAt));
   }
 
   if (!quota.allowed) {

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getGitHub } from '@/lib/auth/oauth';
 import { handleOAuthCallback } from '@/lib/auth/oauth-helpers';
+import { requestContextFrom } from '@/lib/security/request';
 
 interface GitHubUser {
   id: number;
@@ -67,15 +68,19 @@ export async function GET(request: Request) {
   // allow account takeover. Only /user/emails entries marked verified are used.
 
   // Handle callback with shared logic
-  const redirectUrl = await handleOAuthCallback({
-    provider: 'github',
-    providerAccountId: String(ghUser.id),
-    email: primaryEmail,
-    emailVerifiedByProvider: primaryEmail !== null,
-    name: ghUser.name ?? ghUser.login,
-    avatar: ghUser.avatar_url,
-    accessToken,
-  });
+  const { ipAddress } = requestContextFrom(request);
+  const redirectUrl = await handleOAuthCallback(
+    {
+      provider: 'github',
+      providerAccountId: String(ghUser.id),
+      email: primaryEmail,
+      emailVerifiedByProvider: primaryEmail !== null,
+      name: ghUser.name ?? ghUser.login,
+      avatar: ghUser.avatar_url,
+      accessToken,
+    },
+    ipAddress
+  );
 
   redirect(redirectUrl);
 }

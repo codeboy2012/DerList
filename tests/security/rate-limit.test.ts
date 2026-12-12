@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { checkRateLimit, clearRateLimits, resetRateLimit } from '@/lib/security/rate-limit';
+import {
+  checkRateLimit,
+  clearRateLimits,
+  peekRateLimit,
+  recordRateLimit,
+  resetRateLimit,
+} from '@/lib/security/rate-limit';
 
 describe('checkRateLimit', () => {
   beforeEach(() => clearRateLimits());
@@ -26,6 +32,20 @@ describe('checkRateLimit', () => {
   it('isolates keys from each other', () => {
     checkRateLimit('a', 1, 60_000, 1_000_000);
     expect(checkRateLimit('b', 1, 60_000, 1_000_000).allowed).toBe(true);
+  });
+
+  it('peeks without consuming and records explicitly', () => {
+    const now = 1_000_000;
+
+    expect(peekRateLimit('signup:domain', 1, 60_000, now)).toMatchObject({
+      allowed: true,
+      remaining: 1,
+    });
+    expect(peekRateLimit('signup:domain', 1, 60_000, now).allowed).toBe(true);
+
+    recordRateLimit('signup:domain', 60_000, now);
+    expect(peekRateLimit('signup:domain', 1, 60_000, now).allowed).toBe(false);
+    expect(peekRateLimit('signup:domain', 1, 60_000, now + 60_001).allowed).toBe(true);
   });
 
   it('can be reset explicitly after a successful login', () => {

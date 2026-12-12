@@ -10,6 +10,8 @@ const {
   fetchPage,
   runPipeline,
   assertPublicHost,
+  afterCallbacks,
+  notifyThresholds,
 } = vi.hoisted(() => ({
   authenticate: vi.fn(),
   consumeQuota: vi.fn(),
@@ -18,7 +20,20 @@ const {
   fetchPage: vi.fn(),
   runPipeline: vi.fn(),
   assertPublicHost: vi.fn(),
+  afterCallbacks: [] as Array<() => unknown>,
+  notifyThresholds: vi.fn(),
 }));
+
+vi.mock('next/server', () => ({
+  after: (callback: () => unknown) => {
+    afterCallbacks.push(callback);
+  },
+}));
+
+vi.mock('@/lib/api/crawl-alerts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api/crawl-alerts')>();
+  return { ...actual, notifyCrawlUsageThresholds: notifyThresholds };
+});
 
 vi.mock('@/lib/api/tokens', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api/tokens')>();
@@ -27,6 +42,9 @@ vi.mock('@/lib/api/tokens', async (importOriginal) => {
 
 vi.mock('@/lib/api/crawl-quota', () => ({
   CRAWL_DAILY_LIMIT: 5000,
+  CRAWL_INSTANCE_DAILY_LIMIT: 50000,
+  utcDayStart: (now: Date) =>
+    new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())),
   consumeCrawlQuota: consumeQuota,
   getCrawlQuota: getQuota,
 }));
@@ -97,6 +115,8 @@ function request(method: string, body?: unknown, url = 'https://derlist.test/api
 
 beforeEach(() => {
   vi.clearAllMocks();
+  afterCallbacks.length = 0;
+  notifyThresholds.mockReset();
   authenticate.mockResolvedValue(USER);
   consumeQuota.mockResolvedValue({ ...QUOTA, allowed: true, blockedBy: null });
   getQuota.mockResolvedValue(QUOTA);
@@ -131,6 +151,41 @@ describe('POST /api/v1/crawl', () => {
     });
     expect(response.headers.get('x-ratelimit-limit')).toBe('5000');
     expect(response.headers.get('x-ratelimit-remaining')).toBe('4999');
+    expect(afterCallbacks).toHaveLength(0);
+  });
+
+  it('schedules an owner alert when shared usage is above the 80% threshold', async () => {
+    consumeQuota.mockResolvedValue({
+      ...QUOTA,
+      instanceUsed: 45000,
+      instanceRemaining: 5000,
+      allowed: true,
+      blockedBy: null,
+    });
+
+    const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+    expect(response.status).toBe(200);
+    expect(afterCallbacks).toHaveLength(1);
+    await (afterCallbacks[0] as () => Promise<void>)();
+    expect(notifyThresholds).toHaveBeenCalledWith([80], 45000, QUOTA.resetAt);
+  });
+
+  it('schedules the 100% alert when the shared cap blocks the request', async () => {
+    consumeQuota.mockResolvedValue({
+      ...QUOTA,
+      instanceUsed: 50000,
+      instanceRemaining: 0,
+      allowed: false,
+      blockedBy: 'instance',
+    });
+
+    const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+    expect(response.status).toBe(429);
+    expect(afterCallbacks).toHaveLength(1);
+    await (afterCallbacks[0] as () => Promise<void>)();
+    expect(notifyThresholds).toHaveBeenCalledWith([80, 100], 50000, QUOTA.resetAt);
   });
 
   it('decodes HTML entities in the image and description', async () => {

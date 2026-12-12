@@ -85,6 +85,29 @@ describe('email delivery', () => {
     expect(message.html).toContain('https://derlist.example.test/verify-email?token=abc');
   });
 
+  it('sends a crawl usage alert with escaped top accounts', async () => {
+    process.env.SMTP_HOST = 'smtp.example.test';
+    process.env.SMTP_PORT = '587';
+    process.env.SMTP_FROM = 'no-reply@example.test';
+
+    const { sendCrawlUsageAlertEmail } = await import('@/lib/email');
+    await sendCrawlUsageAlertEmail('owner@example.test', {
+      threshold: 80,
+      used: 40000,
+      limit: 50000,
+      consumers: [{ username: 'heavy<', email: 'heavy@example.test', count: 9000 }],
+      resetAt: new Date('2026-12-12T00:00:00.000Z'),
+    });
+
+    const message = mail.sendMail.mock.calls[0][0];
+    expect(message.subject).toBe('Crawl4AI usage at 80% of the daily cap');
+    expect(message.text).toContain('40,000 of 50,000');
+    expect(message.text).toContain('heavy< (heavy@example.test): 9,000 requests');
+    expect(message.html).toContain('heavy&lt;');
+    expect(message.html).not.toContain('heavy< (');
+    expect(message.html).toContain('automated message');
+  });
+
   it('uses secure SMTP on port 465 and sends a password reset link', async () => {
     process.env.SMTP_HOST = 'smtp.example.test';
     process.env.SMTP_PORT = '465';

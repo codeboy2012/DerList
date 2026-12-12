@@ -275,6 +275,8 @@ dashboard statistics and global search until restored.
 | 429    | The 5,000-request account limit or the 50,000-request shared daily cap is reached. Check `Retry-After`. |
 | 503    | Crawl4AI is not configured, or usage tracking is unavailable.                                           |
 
+- The instance owner gets an in-app notification, and an email when SMTP is configured, when
+  shared usage reaches 80% and 100% of the daily cap. Each message lists the top five accounts.
 - Crawl4AI reads a page; it does not search by product name. SerpAPI and Brave remain the search
   providers.
 - Webhooks send a JSON POST for **Product added**, **Target price reached** and **Back in stock**.
@@ -288,7 +290,11 @@ dashboard statistics and global search until restored.
 - Authorization checks on collection, product, category, upload, and top-pick operations.
 - Argon2id password hashing and hashed session tokens.
 - HttpOnly, SameSite session cookies and security headers.
-- Rate-limited registration and password-recovery endpoints.
+- Rate-limited account creation and invitation acceptance: per-IP caps for registration,
+  invite acceptance, and public email providers such as Gmail and Outlook.com. A high
+  500-per-day fallback per public-provider domain applies only when no client IP is
+  available. Custom domains keep a strict 20-per-day cap. Password recovery is
+  rate-limited separately.
 - Encrypted provider credentials using `PROVIDER_ENCRYPTION_KEY`.
 - SSRF protections and URL validation around product importing and image fetching.
 - Published collections are read-only and expose only the products visible on that list.
@@ -296,8 +302,9 @@ dashboard statistics and global search until restored.
   is referenced by a visible item on a published, non-archived collection.
 - No public product catalogue, cross-account search, or social graph.
 
-Operational note: the shipped Compose stack runs one application process. Registration and
-password-recovery limits are in-process, and the rate limiter trusts the first forwarded hop.
+Operational note: the shipped Compose stack runs one application process. Account-creation,
+invitation and password-recovery limits are in-process, and the rate limiter trusts the first
+forwarded hop.
 Keep DerList behind the provided Caddy proxy or another trusted reverse proxy, and do not scale
 the app horizontally without a shared rate-limit store. The worker must not be scaled above one
 replica; it uses a PostgreSQL advisory lock.

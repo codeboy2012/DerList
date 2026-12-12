@@ -11,6 +11,7 @@ import { claimConfiguredOwnership } from '@/lib/auth/ownership';
 import { createAccount, DuplicateAccountError } from '@/lib/auth/registration';
 import { createSession, setSessionCookie } from '@/lib/auth/session';
 import { prisma } from '@/lib/prisma';
+import { checkAccountCreationLimits, recordAccountCreation } from '@/lib/security/auth-limits';
 
 export interface OAuthProfile {
   provider: string;
@@ -83,7 +84,10 @@ async function linkProvider(
  * 4. Otherwise → create a new account, but only when the provider verified the
  *    email address. An unverified profile email never creates or links an account.
  */
-export async function handleOAuthCallback(profile: OAuthProfile): Promise<string> {
+export async function handleOAuthCallback(
+  profile: OAuthProfile,
+  ipAddress: string | null
+): Promise<string> {
   const {
     provider,
     providerAccountId,
@@ -166,6 +170,13 @@ export async function handleOAuthCallback(profile: OAuthProfile): Promise<string
   }
 
   // ── First-time OAuth registration ──
+  // This is the third account-creation path, so it shares the same allowance
+  // as public registration. It runs only after the provider verified the email.
+  const limit = checkAccountCreationLimits(ipAddress, email);
+  if (!limit.allowed) {
+    return '/login?error=oauth_rate_limited';
+  }
+
   try {
     const user = await createAccount({
       email,
@@ -173,6 +184,7 @@ export async function handleOAuthCallback(profile: OAuthProfile): Promise<string
       emailVerified: true,
     });
 
+    recordAccountCreation(email, ipAddress);
     await linkProvider(user.id, profile, user.avatarUrl);
     await signIn(user.id);
     return '/dashboard?welcome=1';

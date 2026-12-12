@@ -58,6 +58,44 @@ export function checkRateLimit(
   };
 }
 
+/**
+ * Report whether a key has room without changing its count. Use this when
+ * only completed work should count, such as a successful sign-up.
+ */
+export function peekRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+  now: number = Date.now()
+): RateLimitResult {
+  const existing = buckets.get(key);
+  const active = existing && existing.resetAt > now ? existing : undefined;
+  const count = active?.count ?? 0;
+
+  if (active && count >= limit) {
+    return {
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: Math.max(1, Math.ceil((active.resetAt - now) / 1000)),
+    };
+  }
+
+  return { allowed: true, remaining: Math.max(0, limit - count), retryAfterSeconds: 0 };
+}
+
+/** Add one event to a key's window, starting the window when needed. */
+export function recordRateLimit(key: string, windowMs: number, now: number = Date.now()): void {
+  const existing = buckets.get(key);
+
+  if (!existing || existing.resetAt <= now) {
+    buckets.set(key, { count: 1, resetAt: now + windowMs });
+    prune(now);
+    return;
+  }
+
+  existing.count += 1;
+}
+
 export function resetRateLimit(key: string): void {
   buckets.delete(key);
 }

@@ -1,48 +1,912 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>API Reference — DerList Docs</title>
-  <link rel="stylesheet" href="../assets/css/style.css">
-</head>
-<body>
-  <nav class="nav">
-    <div class="nav-inner">
-      <a href="../index.html" class="nav-brand">📋 DerList Docs</a>
-      <div class="nav-links">
-        <a href="../guides/getting-started.html">Getting Started</a>
-        <a href="../guides/features.html">Features</a>
-        <a href="../api/index.html">API</a>
-        <a href="../database/index.html">Database</a>
-        <a href="../development/index.html">Development</a>
-        <a href="https://github.com/codeboy2012/DerList" target="_blank">GitHub ↗</a>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>API Reference — DerList Docs</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+  </head>
+  <body>
+    <nav class="nav">
+      <div class="nav-inner">
+        <a href="../index.html" class="nav-brand">📋 DerList Docs</a>
+        <div class="nav-links">
+          <a href="../guides/getting-started.html">Getting Started</a>
+          <a href="../guides/features.html">Features</a>
+          <a href="../api/index.html">API</a>
+          <a href="../database/index.html">Database</a>
+          <a href="../development/index.html">Development</a>
+          <a href="https://github.com/codeboy2012/DerList" target="_blank">GitHub ↗</a>
+        </div>
       </div>
-    </div>
-  </nav>
-  <div class="container page">
-    <div class="page-header">
-      <h1>API Reference</h1>
-      <p>REST API endpoints for DerList. All endpoints require authentication unless noted otherwise.</p>
-    </div>
-    <div class="content">
+    </nav>
+    <div class="page container">
+      <div class="page-header">
+        <h1>API Reference</h1>
+        <p>
+          REST API endpoints for DerList. App routes use a session cookie; personal API routes use a
+          bearer token.
+        </p>
+      </div>
+      <div class="content">
+        <h2>Authentication</h2>
+        <p>
+          App routes use a valid session cookie. Sessions are created via the login flow and use
+          SHA-256 hashed tokens stored in the database. Public routes under
+          <code>/api/v1/</code> use a personal token; the Personal API section below covers token
+          setup.
+        </p>
 
-      <h2>Authentication</h2>
-      <p>App routes use a valid session cookie. Sessions are created via the login flow and use SHA-256 hashed tokens stored in the database. Public routes under <code>/api/v1/</code> use a personal token instead: create it in <strong>Settings → API &amp; webhooks</strong> and send it as <code>Authorization: Bearer &lt;personal token&gt;</code>.</p>
+        <h2>Personal API</h2>
+        <p>
+          Create a personal token in <strong>Settings → API &amp; webhooks</strong>. The raw token
+          is shown once; DerList stores only its SHA-256 hash. Send the token with every request:
+        </p>
+        <pre><code>Authorization: Bearer &lt;personal token&gt;</code></pre>
+        <p>
+          Each account can have up to 20 active tokens. A revoked token, or a token for a disabled
+          account, stops working. A token can read and write only the account that owns it.
+        </p>
+        <p>
+          Wishlists are called collections in the app; the API uses <code>wishlists</code> in its
+          paths. All <code>/api/v1/</code> responses use JSON and
+          <code>Cache-Control: no-store</code>. A successful response wraps the result in
+          <code>data</code>. An error response has an <code>error</code> string, for example:
+        </p>
+        <pre><code>{
+  "error": "Send a valid personal API token in the Authorization header."
+}</code></pre>
+        <p>
+          A missing, invalid, revoked or disabled-account token returns <code>401</code> with
+          <code>WWW-Authenticate: Bearer realm="DerList"</code>.
+        </p>
 
-      <h2>Wishlists</h2>
+        <h3>Get Current Account</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>GET</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/v1/me</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td><code>Authorization: Bearer &lt;personal token&gt;</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <pre><code>{
+  "data": {
+    "id": "cm...",
+    "username": "codeboy2012",
+    "displayName": "Chris",
+    "email": "owner@example.com",
+    "role": "OWNER",
+    "createdAt": "2026-12-12T03:15:35.000Z",
+    "counts": {
+      "collections": 4,
+      "items": 27
+    }
+  }
+}</code></pre>
+        <p>
+          <code>counts.collections</code> excludes archived collections.
+          <code>counts.items</code> excludes archived items, but it also counts unarchived items
+          inside archived collections. <code>role</code> is <code>OWNER</code>,
+          <code>ADMIN</code> or <code>USER</code>.
+        </p>
 
-      <h3>Add Item to Wishlist</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/wishlists/add-item</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-          <tr><td><strong>Content-Type</strong></td><td><code>application/json</code> or <code>multipart/form-data</code></td></tr>
-        </tbody>
-      </table>
-      <p><strong>Request Body (JSON):</strong></p>
-      <pre><code>{
+        <h3>List Wishlists</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>GET</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/v1/wishlists</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td><code>Authorization: Bearer &lt;personal token&gt;</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Returns every wishlist owned by the account, including archived wishlists. Archived
+          wishlists come last; the order is archived state, then <code>sortOrder</code>, then newest
+          update.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Type</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>id</code></td>
+              <td>string</td>
+              <td>Wishlist ID.</td>
+            </tr>
+            <tr>
+              <td><code>title</code></td>
+              <td>string</td>
+              <td>Display name.</td>
+            </tr>
+            <tr>
+              <td><code>description</code></td>
+              <td>string or null</td>
+              <td>Optional description.</td>
+            </tr>
+            <tr>
+              <td><code>slug</code></td>
+              <td>string</td>
+              <td>URL slug.</td>
+            </tr>
+            <tr>
+              <td><code>visibility</code></td>
+              <td>string</td>
+              <td><code>PRIVATE</code>, <code>UNLISTED</code> or <code>PUBLIC</code>.</td>
+            </tr>
+            <tr>
+              <td><code>icon</code></td>
+              <td>string or null</td>
+              <td>Emoji or icon value.</td>
+            </tr>
+            <tr>
+              <td><code>color</code></td>
+              <td>string or null</td>
+              <td>Hex colour.</td>
+            </tr>
+            <tr>
+              <td><code>archived</code></td>
+              <td>boolean</td>
+              <td>Archive state.</td>
+            </tr>
+            <tr>
+              <td><code>sortOrder</code></td>
+              <td>number</td>
+              <td>Manual order.</td>
+            </tr>
+            <tr>
+              <td><code>createdAt</code>, <code>updatedAt</code></td>
+              <td>ISO 8601 string</td>
+              <td>Timestamps.</td>
+            </tr>
+            <tr>
+              <td><code>itemCount</code></td>
+              <td>number</td>
+              <td>All items, including archived items.</td>
+            </tr>
+          </tbody>
+        </table>
+        <pre><code>{
+  "data": [
+    {
+      "id": "cm...",
+      "title": "Desk setup",
+      "description": "Parts for the new desk.",
+      "slug": "desk-setup",
+      "visibility": "PRIVATE",
+      "icon": "🖥️",
+      "color": "#3b82f6",
+      "archived": false,
+      "sortOrder": 0,
+      "createdAt": "2026-12-01T10:00:00.000Z",
+      "updatedAt": "2026-12-12T12:00:00.000Z",
+      "itemCount": 12
+    }
+  ]
+}</code></pre>
+
+        <h3>Get One Wishlist</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>GET</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/v1/wishlists/:id</code></td>
+            </tr>
+            <tr>
+              <td><strong>Query</strong></td>
+              <td>
+                <code>limit</code> (1–200, default 100), <code>offset</code> (0–100000, default 0)
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td><code>Authorization: Bearer &lt;personal token&gt;</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Returns one wishlist owned by the account and a page of its items. Values outside the
+          query ranges are clamped.
+        </p>
+        <p>
+          The detail object adds <code>notice</code> (string or null) and does not include
+          <code>sortOrder</code> or <code>itemCount</code>. The page also has <code>items</code> and
+          <code>pagination</code>.
+        </p>
+        <pre><code>{
+  "data": {
+    "id": "cm...",
+    "title": "Desk setup",
+    "description": "Parts for the new desk.",
+    "slug": "desk-setup",
+    "visibility": "PRIVATE",
+    "icon": "🖥️",
+    "color": "#3b82f6",
+    "archived": false,
+    "notice": null,
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "updatedAt": "2026-12-12T12:00:00.000Z",
+    "items": [
+      {
+        "id": "cm...",
+        "title": "Example headphones",
+        "url": "https://example.com/product",
+        "currentPrice": "79.99",
+        "targetPrice": "70.00",
+        "originalPrice": "99.99",
+        "currency": "USD",
+        "priority": "HIGH",
+        "starPriority": 3,
+        "quantity": 1,
+        "purchased": false,
+        "decision": "WAIT",
+        "archived": false,
+        "productId": "cm...",
+        "position": 0,
+        "createdAt": "2026-12-01T10:05:00.000Z",
+        "updatedAt": "2026-12-12T12:00:00.000Z"
+      }
+    ]
+  },
+  "pagination": {
+    "total": 12,
+    "limit": 100,
+    "offset": 0,
+    "hasMore": false
+  }
+}</code></pre>
+        <p>
+          <code>pagination.total</code> counts every item in the wishlist. <code>hasMore</code> is
+          true when more items follow this page.
+        </p>
+        <p><strong>Item fields:</strong></p>
+        <table>
+          <thead>
+            <tr>
+              <th>Field(s)</th>
+              <th>Type</th>
+              <th>Nullable</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>id</code>, <code>title</code></td>
+              <td>string</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>
+                <code>description</code>, <code>url</code>, <code>image</code>, <code>brand</code>,
+                <code>model</code>, <code>condition</code>, <code>retailer</code>,
+                <code>purchaseRetailer</code>, <code>decisionNote</code>, <code>notes</code>,
+                <code>category</code>, <code>productId</code>
+              </td>
+              <td>string</td>
+              <td>Yes</td>
+            </tr>
+            <tr>
+              <td>
+                <code>currentPrice</code>, <code>targetPrice</code>, <code>originalPrice</code>,
+                <code>purchasePrice</code>
+              </td>
+              <td>decimal string</td>
+              <td>Yes</td>
+            </tr>
+            <tr>
+              <td><code>currency</code></td>
+              <td>string</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><code>priority</code></td>
+              <td>
+                <code>LOW</code>, <code>MEDIUM</code>, <code>HIGH</code> or <code>CRITICAL</code>
+              </td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><code>starPriority</code></td>
+              <td>number from 1 to 4</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><code>quantity</code>, <code>position</code></td>
+              <td>number</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><code>purchased</code>, <code>archived</code></td>
+              <td>boolean</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td>
+                <code>purchasedAt</code>, <code>returnBy</code>, <code>warrantyUntil</code>,
+                <code>decidedAt</code>
+              </td>
+              <td>ISO 8601 string</td>
+              <td>Yes</td>
+            </tr>
+            <tr>
+              <td><code>decision</code></td>
+              <td>
+                <code>UNDECIDED</code>, <code>BUY</code>, <code>WAIT</code> or <code>SKIP</code>
+              </td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <td><code>createdAt</code>, <code>updatedAt</code></td>
+              <td>ISO 8601 string</td>
+              <td>No</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          A decimal string is a number encoded as a string, for example <code>"79.99"</code>.
+          Nullable fields can be null.
+        </p>
+
+        <h3>List Wishlist Items</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>GET</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/v1/wishlists/:id/items</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td><code>Authorization: Bearer &lt;personal token&gt;</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Returns up to 500 items for one wishlist owned by the account, including archived items.
+          Items are ordered by position, then newest. The response is a <code>data</code> array of
+          item objects; it has no pagination fields. Each item uses the same fields as Get One
+          Wishlist.
+        </p>
+        <p>
+          A missing or unowned wishlist returns <code>404</code> with
+          <code>{ "error": "Collection not found." }</code>.
+        </p>
+
+        <h3>Add One Item</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>POST</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/v1/wishlists/:id/items</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td><code>Authorization: Bearer &lt;personal token&gt;</code></td>
+            </tr>
+            <tr>
+              <td><strong>Content-Type</strong></td>
+              <td><code>application/json</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Adds one item to a wishlist owned by the account. The wishlist must not be archived. The
+          endpoint allows 120 requests per minute per account.
+        </p>
+        <pre><code>{
+  "title": "Example headphones",
+  "url": "https://example.com/product",
+  "currentPrice": 79.99,
+  "targetPrice": 70,
+  "currency": "USD",
+  "priority": "HIGH",
+  "decision": "WAIT",
+  "quantity": 1,
+  "notes": "Wait for a sale."
+}</code></pre>
+        <table>
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Required</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>title</code></td>
+              <td>Yes</td>
+              <td>String, up to 200 characters.</td>
+            </tr>
+            <tr>
+              <td><code>url</code></td>
+              <td>No</td>
+              <td>Absolute HTTP(S) URL, up to 2,048 characters.</td>
+            </tr>
+            <tr>
+              <td><code>description</code></td>
+              <td>No</td>
+              <td>Up to 2,000 characters.</td>
+            </tr>
+            <tr>
+              <td><code>image</code></td>
+              <td>No</td>
+              <td>Safe image URL, up to 2,048 characters.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>brand</code>, <code>model</code>, <code>condition</code>,
+                <code>retailer</code>, <code>category</code>
+              </td>
+              <td>No</td>
+              <td>Up to 100 characters each.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>currentPrice</code>, <code>targetPrice</code>, <code>originalPrice</code>
+              </td>
+              <td>No</td>
+              <td>
+                Non-negative number, rounded to 2 decimals. Invalid values are stored as null.
+              </td>
+            </tr>
+            <tr>
+              <td><code>currency</code></td>
+              <td>No</td>
+              <td>Three-letter code; defaults to <code>USD</code>.</td>
+            </tr>
+            <tr>
+              <td><code>priority</code></td>
+              <td>No</td>
+              <td>
+                <code>LOW</code>, <code>MEDIUM</code>, <code>HIGH</code> or <code>CRITICAL</code>;
+                defaults to <code>MEDIUM</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>decision</code></td>
+              <td>No</td>
+              <td>
+                <code>UNDECIDED</code>, <code>BUY</code>, <code>WAIT</code> or <code>SKIP</code>;
+                defaults to <code>UNDECIDED</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>quantity</code></td>
+              <td>No</td>
+              <td>Integer from 1 to 999; defaults to 1.</td>
+            </tr>
+            <tr>
+              <td><code>notes</code></td>
+              <td>No</td>
+              <td>Up to 2,000 characters.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>Response:</strong> <code>201</code> —
+          <code
+            >{ "data": { "id": "cm...", "title": "Example headphones", "wishlistId": "cm..." }
+            }</code
+          >
+        </p>
+        <p>
+          A missing or invalid JSON body, a missing <code>title</code>, or an invalid
+          <code>url</code> returns <code>400</code>. A missing, unowned or archived wishlist returns
+          <code>404</code>. More than 120 requests in a minute returns <code>429</code> with
+          <code>{ "error": "Rate limit reached. Try again shortly." }</code>.
+        </p>
+        <p>After the item is saved, DerList sends the <code>item.created</code> webhook.</p>
+
+        <h3>Get One Product</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>GET</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/v1/products/:id</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td><code>Authorization: Bearer &lt;personal token&gt;</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Returns one product that the account tracks through at least one unarchived item in its
+          wishlists. A product outside the account returns <code>404</code> with
+          <code>{ "error": "Product not found." }</code>.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Type</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>id</code>, <code>title</code></td>
+              <td>string</td>
+              <td>Product identity.</td>
+            </tr>
+            <tr>
+              <td>
+                <code>description</code>, <code>brand</code>, <code>sku</code>, <code>mpn</code>,
+                <code>gtin</code>, <code>canonicalUrl</code>, <code>retailer</code>,
+                <code>image</code>
+              </td>
+              <td>string or null</td>
+              <td>Product details and identifiers.</td>
+            </tr>
+            <tr>
+              <td><code>currentPrice</code></td>
+              <td>decimal string or null</td>
+              <td>Newest observed price.</td>
+            </tr>
+            <tr>
+              <td><code>currency</code></td>
+              <td>string</td>
+              <td>Price currency.</td>
+            </tr>
+            <tr>
+              <td><code>inStock</code></td>
+              <td>boolean or null</td>
+              <td>Unknown when null.</td>
+            </tr>
+            <tr>
+              <td><code>availability</code></td>
+              <td>string or null</td>
+              <td>Retailer availability text.</td>
+            </tr>
+            <tr>
+              <td><code>specifications</code></td>
+              <td>parsed JSON value or string or null</td>
+              <td>Parsed JSON when valid; otherwise the stored string. Null when absent.</td>
+            </tr>
+            <tr>
+              <td><code>lastFetchedAt</code></td>
+              <td>ISO 8601 string or null</td>
+              <td>Last successful fetch.</td>
+            </tr>
+            <tr>
+              <td><code>createdAt</code>, <code>updatedAt</code></td>
+              <td>ISO 8601 string</td>
+              <td>Timestamps.</td>
+            </tr>
+            <tr>
+              <td><code>priceHistory</code></td>
+              <td>array</td>
+              <td>
+                Up to 50 newest entries with <code>price</code>, <code>currency</code>,
+                <code>recordedAt</code> and <code>availability</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>sellers</code></td>
+              <td>number</td>
+              <td>Distinct seller names across the account's copies of the product.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Prices in <code>priceHistory</code> are decimal strings. <code>recordedAt</code> is an ISO
+          8601 string.
+        </p>
+
+        <h3>Crawl4AI: Crawl a Page</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Methods</strong></td>
+              <td><code>GET</code>, <code>POST</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/v1/crawl</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td><code>Authorization: Bearer &lt;personal token&gt;</code></td>
+            </tr>
+            <tr>
+              <td><strong>Content-Type</strong></td>
+              <td><code>application/json</code> (POST only)</td>
+            </tr>
+          </tbody>
+        </table>
+        <pre><code>{
+  "url": "https://example.com/product"
+}</code></pre>
+        <p>
+          Returns the page HTML and extracted product fields.
+          <code>GET /api/v1/crawl?url=...</code> works too, and
+          <code>GET /api/v1/crawl</code> returns today's usage. Each account gets 5,000 requests per
+          UTC day; the shared crawler also has a 50,000-request daily safety cap across all
+          accounts. Both limits reset at 00:00 UTC. Each accepted crawl counts, even if the page
+          read fails. A failed page read returns HTTP 422 with a JSON error. The endpoint uses the
+          shared crawler and a personal token.
+        </p>
+        <p>
+          Crawl4AI reads a page; it does not search by product name. SerpAPI and Brave remain the
+          search providers. The instance owner gets an in-app notification, and an email when SMTP
+          is configured, when shared usage reaches 80% and 100% of the daily cap. Each message lists
+          the top five accounts.
+        </p>
+
+        <h3>Crawl4AI Status Codes</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>400</code></td>
+              <td>
+                A POST body is missing or malformed, or the URL is too long or is not a public
+                HTTP(S) URL.
+              </td>
+            </tr>
+            <tr>
+              <td><code>401</code></td>
+              <td>The personal token is missing or invalid.</td>
+            </tr>
+            <tr>
+              <td><code>422</code></td>
+              <td>Crawl4AI could not read the page, or extraction failed.</td>
+            </tr>
+            <tr>
+              <td><code>429</code></td>
+              <td>
+                The 5,000-request account limit or the 50,000-request shared daily cap is reached.
+                Check <code>Retry-After</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>503</code></td>
+              <td>Crawl4AI is not configured, or usage tracking is unavailable.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Personal API Errors</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>400</code></td>
+              <td>Invalid JSON, a missing title, or an invalid URL.</td>
+            </tr>
+            <tr>
+              <td><code>401</code></td>
+              <td>
+                The personal token is missing, invalid or revoked, or the account is disabled.
+              </td>
+            </tr>
+            <tr>
+              <td><code>404</code></td>
+              <td>The wishlist or product is missing or does not belong to the account.</td>
+            </tr>
+            <tr>
+              <td><code>429</code></td>
+              <td>The item write limit is reached. Wait a minute and try again.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>Webhooks</h2>
+        <p>
+          Create and manage webhooks in <strong>Settings → API &amp; webhooks</strong>. DerList
+          sends a JSON POST when a selected event happens. Each account can have up to five
+          webhooks, and each webhook can subscribe to one or more events.
+        </p>
+        <p>
+          The endpoint URL must be public HTTP(S). DerList refuses loopback, private, link-local and
+          documentation addresses. It checks the host at delivery time and does not follow
+          redirects.
+        </p>
+
+        <h3>Events</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Event ID</th>
+              <th>Label</th>
+              <th>When DerList sends it</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>item.created</code></td>
+              <td>Product added</td>
+              <td>An item is added to a wishlist.</td>
+            </tr>
+            <tr>
+              <td><code>price.target</code></td>
+              <td>Target price reached</td>
+              <td>A tracked product reaches its target price after a price sync.</td>
+            </tr>
+            <tr>
+              <td><code>stock.back</code></td>
+              <td>Back in stock</td>
+              <td>A tracked product changes from out of stock to in stock after a sync.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Delivery</h3>
+        <p>
+          Each delivery is a POST with <code>Content-Type: application/json</code> and
+          <code>User-Agent: DerList-Webhook/1.0</code>. The body has this shape:
+        </p>
+        <pre><code>{
+  "event": "price.target",
+  "createdAt": "2026-12-12T12:00:00.000Z",
+  "data": {
+    "productId": "cm...",
+    "title": "Example headphones",
+    "price": 79.99,
+    "target": 80,
+    "currency": "USD",
+    "href": "/products/cm..."
+  }
+}</code></pre>
+        <table>
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th><code>data</code> fields</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>item.created</code></td>
+              <td>
+                <code>itemId</code>, <code>wishlistId</code>, <code>title</code>,
+                <code>url</code> (string or null)
+              </td>
+            </tr>
+            <tr>
+              <td><code>price.target</code></td>
+              <td>
+                <code>productId</code>, <code>title</code>, <code>price</code> (number),
+                <code>target</code> (number), <code>currency</code>, <code>href</code>
+              </td>
+            </tr>
+            <tr>
+              <td><code>stock.back</code></td>
+              <td>
+                <code>productId</code>, <code>title</code>, <code>currency</code>, <code>href</code>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <code>href</code> is an app-relative path such as <code>/products/&lt;id&gt;</code>.
+          DerList waits up to 5 seconds for a 2xx response. A non-2xx response or a timeout is
+          stored as the webhook's last error. DerList does not retry failed deliveries. A failed
+          delivery does not fail the action that triggered it.
+        </p>
+
+        <h3>Signature</h3>
+        <p>
+          Every delivery has an <code>X-DerList-Event</code> header and an
+          <code>X-DerList-Signature</code> header. The signature is <code>sha256=&lt;hex&gt;</code>:
+          an HMAC-SHA256 of the raw request body using the webhook secret. DerList shows the secret
+          once when the webhook is created. The secret is excluded from account exports.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Header</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>X-DerList-Event</code></td>
+              <td>
+                The event ID: <code>item.created</code>, <code>price.target</code> or
+                <code>stock.back</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>X-DerList-Signature</code></td>
+              <td><code>sha256=&lt;hex&gt;</code> HMAC of the raw body.</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>Verify the signature against the raw body before you parse the JSON:</p>
+        <pre><code>import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function verifyDerListSignature(rawBody, signature, secret) {
+  if (typeof signature !== 'string') return false;
+  const expected = Buffer.from(
+    `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`,
+  );
+  const received = Buffer.from(signature);
+  return expected.length === received.length &amp;&amp; timingSafeEqual(expected, received);
+}</code></pre>
+        <p>
+          Each account can have up to five webhooks and twenty active personal tokens. The two
+          limits are separate.
+        </p>
+
+        <hr />
+
+        <p>
+          <strong>App routes.</strong> The Wishlists, Products, Providers and Upload sections below
+          use the app session cookie. They are not personal-token endpoints.
+        </p>
+
+        <h2>Wishlists (App Route)</h2>
+
+        <h3>Add Item to Wishlist</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>POST</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/wishlists/add-item</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+            <tr>
+              <td><strong>Content-Type</strong></td>
+              <td><code>application/json</code> or <code>multipart/form-data</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p><strong>Request Body (JSON):</strong></p>
+        <pre><code>{
   "wishlistId": "string",
   "title": "string",
   "url": "string (optional)",
@@ -51,119 +915,159 @@
   "image": "string (optional)",
   "category": "string (optional)"
 }</code></pre>
-      <p><strong>Response:</strong> <code>201</code> — Created wishlist item object.</p>
+        <p><strong>Response:</strong> <code>201</code> — Created wishlist item object.</p>
 
-      <h3>Get / Update / Delete Wishlist Item</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Methods</strong></td><td><code>GET</code>, <code>PATCH</code>, <code>DELETE</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/wishlists/items/[id]</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <p><strong>GET</strong> — Returns the full item with all fields including metadata, specifications, and price history.</p>
-      <p><strong>PATCH</strong> — Partial update. Send only the fields you want to change.</p>
-      <p><strong>DELETE</strong> — Removes the item from the wishlist. Returns <code>204 No Content</code>.</p>
+        <h3>Get / Update / Delete Wishlist Item</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Methods</strong></td>
+              <td><code>GET</code>, <code>PATCH</code>, <code>DELETE</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/wishlists/items/[id]</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>GET</strong> — Returns the full item with all fields including metadata,
+          specifications, and price history.
+        </p>
+        <p><strong>PATCH</strong> — Partial update. Send only the fields you want to change.</p>
+        <p>
+          <strong>DELETE</strong> — Removes the item from the wishlist. Returns
+          <code>204 No Content</code>.
+        </p>
 
-      <h3>Copy Wishlist</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/wishlists/copy</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
+        <h3>Copy Wishlist</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>POST</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/wishlists/copy</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+          </tbody>
+        </table>
+        <pre><code>{
   "wishlistId": "string",
   "title": "string (optional, defaults to 'Copy of ...')",
   "includeCategories": "boolean (default: true)",
   "includeItems": "boolean (default: true)"
 }</code></pre>
-      <p><strong>Response:</strong> <code>201</code> — New wishlist object.</p>
+        <p><strong>Response:</strong> <code>201</code> — New wishlist object.</p>
 
-      <h2>Products</h2>
+        <h2>Products (App Route)</h2>
 
-      <h3>Lookup Products</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>GET</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/products/lookup?q=...</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <p>SerpAPI returns Google Shopping matches, and Brave can return web results when Google Shopping finds no products. The browser never receives either key.</p>
-      <p><strong>Response:</strong> <code>200</code> — <code>{ success, products, webResults, providers, serpapiConfigured }</code>.</p>
+        <h3>Lookup Products</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>GET</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/products/lookup?q=...</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          SerpAPI returns Google Shopping matches, and Brave can return web results when Google
+          Shopping finds no products. The browser never receives either key.
+        </p>
+        <p>
+          <strong>Response:</strong> <code>200</code> —
+          <code>{ success, products, webResults, providers, serpapiConfigured }</code>.
+        </p>
 
-      <h3>Product Detail</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>GET</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/products/detail?productId=...&amp;pageToken=...</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <p>Returns the SerpAPI gallery, every seller with price/shipping/availability, attributes, and Google price history when published.</p>
+        <h3>Product Detail</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>GET</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/products/detail?productId=...&amp;pageToken=...</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          Returns the SerpAPI gallery, every seller with price/shipping/availability, attributes,
+          and Google price history when published.
+        </p>
 
-      <h3>Import Product URL</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/products/url</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
+        <h3>Import Product URL</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>POST</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/products/url</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+          </tbody>
+        </table>
+        <pre><code>{
   "url": "https://example.com/product"
 }</code></pre>
-      <p><strong>Response:</strong> <code>200</code> — One draft for the normal ProductEditor review.</p>
+        <p>
+          <strong>Response:</strong> <code>200</code> — One draft for the normal ProductEditor
+          review.
+        </p>
 
-      <hr>
+        <hr />
 
-      <h2>Crawl4AI</h2>
+        <h2>Providers (App Route)</h2>
 
-      <h3>Crawl a Page</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Methods</strong></td><td><code>GET</code>, <code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/v1/crawl</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required — <code>Authorization: Bearer &lt;personal token&gt;</code></td></tr>
-          <tr><td><strong>Content-Type</strong></td><td><code>application/json</code> (POST only)</td></tr>
-        </tbody>
-      </table>
-      <pre><code>{
-  "url": "https://example.com/product"
-}</code></pre>
-      <p>Returns the page HTML and extracted product fields. <code>GET /api/v1/crawl?url=...</code> works too, and <code>GET /api/v1/crawl</code> returns today's usage. Each account gets 5,000 requests per UTC day; the shared crawler also has a 50,000-request daily safety cap across all accounts. Both limits reset at 00:00 UTC. Each accepted crawl counts, even if the page read fails. A failed page read returns HTTP 422 with a JSON error. The endpoint uses the shared crawler and a personal token.</p>
-
-      <h3>Status Codes</h3>
-      <table>
-        <thead>
-          <tr><th>Status</th><th>Meaning</th></tr>
-        </thead>
-        <tbody>
-          <tr><td><code>400</code></td><td>A POST body is missing or malformed, or the URL is too long or is not a public HTTP(S) URL.</td></tr>
-          <tr><td><code>401</code></td><td>The personal token is missing or invalid.</td></tr>
-          <tr><td><code>422</code></td><td>Crawl4AI could not read the page, or extraction failed.</td></tr>
-          <tr><td><code>429</code></td><td>The 5,000-request account limit or the 50,000-request shared daily cap is reached. Check <code>Retry-After</code>.</td></tr>
-          <tr><td><code>503</code></td><td>Crawl4AI is not configured, or usage tracking is unavailable.</td></tr>
-        </tbody>
-      </table>
-
-      <hr>
-
-      <h2>Providers</h2>
-
-      <h3>List / Create / Delete Providers</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Methods</strong></td><td><code>GET</code>, <code>POST</code>, <code>DELETE</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/providers</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <p><strong>GET</strong> — Returns all configured providers for the current user.</p>
-      <p><strong>POST</strong> — Create a new provider configuration:</p>
-      <pre><code>{
+        <h3>List / Create / Delete Providers</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Methods</strong></td>
+              <td><code>GET</code>, <code>POST</code>, <code>DELETE</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/providers</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+          </tbody>
+        </table>
+        <p><strong>GET</strong> — Returns all configured providers for the current user.</p>
+        <p><strong>POST</strong> — Create a new provider configuration:</p>
+        <pre><code>{
   "category": "SHOPPING_SEARCH",
   "providerId": "serpapi | brave",
   "name": "string",
@@ -171,43 +1075,72 @@
   "priority": "number",
   "enabled": "boolean"
 }</code></pre>
-      <p><strong>DELETE</strong> — Remove a provider by ID (passed as query param).</p>
+        <p><strong>DELETE</strong> — Remove a provider by ID (passed as query param).</p>
 
-      <h3>Test Provider Connection</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/providers/[id]/test</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-        </tbody>
-      </table>
-      <p><strong>Response:</strong> <code>200</code> — <code>{ "success": true, "latency": 230 }</code> or error details.</p>
+        <h3>Test Provider Connection</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>POST</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/providers/[id]/test</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          <strong>Response:</strong> <code>200</code> —
+          <code>{ "success": true, "latency": 230 }</code> or error details.
+        </p>
 
-      <hr>
+        <hr />
 
-      <h2>Upload</h2>
+        <h2>Upload (App Route)</h2>
 
-      <h3>Upload File</h3>
-      <table>
-        <tbody>
-          <tr><td><strong>Method</strong></td><td><code>POST</code></td></tr>
-          <tr><td><strong>Path</strong></td><td><code>/api/upload</code></td></tr>
-          <tr><td><strong>Auth</strong></td><td>Required</td></tr>
-          <tr><td><strong>Content-Type</strong></td><td><code>multipart/form-data</code></td></tr>
-        </tbody>
-      </table>
-      <p><strong>Form Fields:</strong></p>
-      <ul>
-        <li><code>file</code> — The file to upload</li>
-      </ul>
-      <p><strong>Response:</strong> <code>201</code> — <code>{ "id": "string", "url": "string", "filename": "string" }</code></p>
+        <h3>Upload File</h3>
+        <table>
+          <tbody>
+            <tr>
+              <td><strong>Method</strong></td>
+              <td><code>POST</code></td>
+            </tr>
+            <tr>
+              <td><strong>Path</strong></td>
+              <td><code>/api/upload</code></td>
+            </tr>
+            <tr>
+              <td><strong>Auth</strong></td>
+              <td>Required</td>
+            </tr>
+            <tr>
+              <td><strong>Content-Type</strong></td>
+              <td><code>multipart/form-data</code></td>
+            </tr>
+          </tbody>
+        </table>
+        <p><strong>Form Fields:</strong></p>
+        <ul>
+          <li><code>file</code> — The file to upload</li>
+        </ul>
+        <p>
+          <strong>Response:</strong> <code>201</code> —
+          <code>{ "id": "string", "url": "string", "filename": "string" }</code>
+        </p>
 
-      <hr>
-
+        <hr />
+      </div>
     </div>
-  </div>
-  <footer class="footer">
-    <p>DerList Documentation · MIT License · <a href="https://github.com/codeboy2012/DerList">GitHub</a></p>
-  </footer>
-</body>
+    <footer class="footer">
+      <p>
+        DerList Documentation · MIT License ·
+        <a href="https://github.com/codeboy2012/DerList">GitHub</a>
+      </p>
+    </footer>
+  </body>
 </html>

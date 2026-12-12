@@ -44,6 +44,7 @@ const OAUTH_ERRORS: Record<string, string> = {
     'Authentication failed while contacting the provider. Please try again.',
   oauth_profile_failed: 'The provider profile could not be loaded. Please try again.',
   oauth_registration_failed: 'Your account could not be created. Please try again.',
+  oauth_rate_limited: 'Too many accounts were created from this network. Please try again later.',
   oauth_already_linked_other: 'That provider account is already linked to a different user.',
 };
 
