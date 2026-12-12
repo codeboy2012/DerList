@@ -35,6 +35,7 @@ describe('container and supply-chain hygiene', () => {
     expect(compose).toContain('pgdata:/var/lib/postgresql/data');
     expect(compose).toContain('uploads:/app/uploads');
     expect(compose).toContain('127.0.0.1:${APP_PORT:-3000}:3000');
+    expect(compose).toContain('[::1]:${APP_PORT:-3000}:3000');
   });
 
   it('fails builds if Next.js error checking or TLS verification is disabled', () => {

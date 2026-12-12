@@ -469,9 +469,10 @@ curl -fsS http://127.0.0.1:3000/api/health
 Open `http://localhost:3000` on the server, or the public URL you configured. Registration is at
 `/register`.
 
-The published-image Compose file binds the app to `127.0.0.1:${APP_PORT:-3000}` by default. That is
-intentional: use the Caddy profile or another trusted reverse proxy for internet access rather than
-exposing the app port directly.
+The published-image Compose file binds the app to `127.0.0.1` and `[::1]` on
+`${APP_PORT:-3000}` by default. IPv6 loopback must be enabled on the host. That is intentional: use
+the Caddy profile or another trusted reverse proxy for internet access rather than exposing the app
+port directly.
 
 ### Optional background removal
 
