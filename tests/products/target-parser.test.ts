@@ -12,6 +12,9 @@ const airPodsHtml = `
   <head><title>Apple AirPods Pro 3 : Target</title></head>
   <body>
     <div data-test="product-title"><h1>Apple AirPods Pro 3 Wireless Earbuds</h1></div>
+    <div data-module-type="ProductDetailRelatedLinks">
+      <a data-test="shopAllBrandLink" href="/b/apple/-/N-5y3ej"><span>Shop all <!-- -->Apple</span></a>
+    </div>
     <div data-module-type="ProductDetailPrice">
       <div data-test="module-product-detail-price-v2">
         <div data-test="price-cdui">
@@ -61,6 +64,13 @@ describe('Target parser', () => {
     expect(result.confidence).toBeGreaterThanOrEqual(70);
   });
 
+  it('reads the brand and SKU from the page and product URL', () => {
+    const result = targetParser.extract(airPodsHtml, AIRPODS_URL);
+
+    expect(result.brand).toBe('Apple');
+    expect(result.sku).toBe('85978609');
+  });
+
   it('does not read a recommendation price after a malformed price block', () => {
     const malformedPriceHtml = `
       <div data-test="price-cdui"><span>See price in cart</span></div>
@@ -90,8 +100,29 @@ describe('Target parser', () => {
     expect(result.price).toBeNull();
   });
 
-  it('does not call RedSky when the rendered price is present', async () => {
-    const fetchMock = vi.fn();
+  it('fills stock from RedSky without replacing the rendered price', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            product: {
+              price: { current_retail: 199.99, formatted_current_price: '$199.99' },
+              variation_hierarchy: [
+                {
+                  tcin: '85978609',
+                  availability: {
+                    is_shipping_available: false,
+                    is_primary_store_available: false,
+                    is_sold_out: false,
+                  },
+                },
+              ],
+            },
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     const result = await runExtractionPipeline({
@@ -100,9 +131,42 @@ describe('Target parser', () => {
       domain: 'target.com',
     });
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(result.price).toBe(199.99);
     expect(result.priceSource).toBe('target-parser');
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.inStock).toBe(true);
+    expect(result.availability).toBe('InStock');
+  });
+
+  it('marks the selected variant out of stock when Target says it is sold out', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            product: {
+              price: { current_retail: 199.99 },
+              variation_hierarchy: [
+                {
+                  tcin: '85978609',
+                  availability: { is_sold_out: true },
+                },
+              ],
+            },
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      )
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await runExtractionPipeline({
+      html: airPodsHtml,
+      url: AIRPODS_URL,
+      domain: 'target.com',
+    });
+
+    expect(result.inStock).toBe(false);
+    expect(result.availability).toBe('OutOfStock');
   });
 
   it('uses RedSky when the page has no rendered price', async () => {

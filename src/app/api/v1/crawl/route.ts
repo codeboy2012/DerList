@@ -17,6 +17,7 @@ import {
   type CrawlQuotaDecision,
 } from '@/lib/api/crawl-quota';
 import { apiJson, authenticateApiRequest, unauthorizedResponse } from '@/lib/api/tokens';
+import { decodeHtmlEntitiesOnce } from '@/lib/html/text';
 import { fetchWithCrawl4AI, getCrawl4AIConfig } from '@/lib/products/crawl4ai';
 import { runExtractionPipeline } from '@/lib/products/engine';
 import { extractDomain, getRetailerName, normalizeUrl } from '@/lib/products/normalize';
@@ -175,10 +176,11 @@ async function crawl(userId: string, input: CrawlInput): Promise<Response> {
           finalUrl: page.finalUrl,
           status: page.status,
           title: extraction.title,
-          description: extraction.description,
+          description:
+            extraction.description === null ? null : decodeHtmlEntitiesOnce(extraction.description),
           price: extraction.price,
           currency: extraction.currency,
-          image: extraction.image,
+          image: extraction.image === null ? null : decodeHtmlEntitiesOnce(extraction.image),
           gallery: extraction.gallery,
           brand: extraction.brand,
           sku: extraction.sku,

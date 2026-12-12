@@ -135,12 +135,17 @@ export interface ConsensusResult {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * A price returned by an optional retailer price fallback.
+ * Details returned by an optional retailer fallback. A fallback may be used
+ * for a missing price, a missing stock state, or both.
  */
-export interface PriceFallback {
+export interface RetailerDetails {
   price: number;
   currency: string | null;
   source: string;
+  /** Optional stock state from the same product response. */
+  inStock?: boolean | null;
+  /** Optional stock label such as InStock or OutOfStock. */
+  availability?: string | null;
   /** Confidence added by this fallback. Defaults to 35 when omitted. */
   confidence?: number;
 }
@@ -158,8 +163,8 @@ export interface RetailerParser {
   /** Extract product data from HTML using retailer-specific selectors */
   extract(html: string, url: string): ExtractionResult;
   /**
-   * Optional bounded fallback used when `extract` finds no price.
-   * It must return null on any failure.
+   * Optional bounded fallback used when `extract` finds no price or stock
+   * state. It must return null on any failure.
    */
-  resolvePrice?(html: string, url: string): Promise<PriceFallback | null>;
+  resolveDetails?(html: string, url: string): Promise<RetailerDetails | null>;
 }

@@ -113,21 +113,30 @@ async function extractRetailerResult(
   url: string
 ): Promise<ExtractionResult> {
   const result = parser.extract(html, url);
-  const resolvePrice = parser.resolvePrice;
-  if (result.price !== null || !resolvePrice) return result;
+  const resolveDetails = parser.resolveDetails;
+  if (!resolveDetails) return result;
+
+  const needsPrice = result.price === null;
+  const needsStock = result.inStock === null || result.availability === null;
+  if (!needsPrice && !needsStock) return result;
 
   try {
-    const fallback = await resolvePrice(html, url);
-    if (!fallback || !Number.isFinite(fallback.price) || fallback.price <= 0) {
-      return result;
-    }
+    const fallback = await resolveDetails(html, url);
+    if (!fallback) return result;
 
+    const usePrice = needsPrice && Number.isFinite(fallback.price) && fallback.price > 0;
     return {
       ...result,
-      price: fallback.price,
-      currency: fallback.currency,
-      source: fallback.source,
-      confidence: Math.min(100, result.confidence + (fallback.confidence ?? 35)),
+      ...(usePrice
+        ? {
+            price: fallback.price,
+            currency: fallback.currency,
+            source: fallback.source,
+            confidence: Math.min(100, result.confidence + (fallback.confidence ?? 35)),
+          }
+        : {}),
+      inStock: result.inStock ?? fallback.inStock ?? null,
+      availability: result.availability ?? fallback.availability ?? null,
     };
   } catch {
     return result;

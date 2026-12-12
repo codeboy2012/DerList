@@ -6,6 +6,6 @@ export type {
   PipelineResult,
   VotableResult,
   ConsensusResult,
-  PriceFallback,
+  RetailerDetails,
   RetailerParser,
 } from './types';

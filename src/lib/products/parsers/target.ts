@@ -1,5 +1,5 @@
 import { htmlToText } from '@/lib/html/text';
-import type { ExtractionResult, PriceFallback, RetailerParser } from '../engine/types';
+import type { ExtractionResult, RetailerDetails, RetailerParser } from '../engine/types';
 
 const TARGET_REDSKY_ENDPOINT = 'https://redsky.target.com/redsky_aggregations/v1/web/pdp_client_v1';
 
@@ -19,6 +19,10 @@ interface TargetRedSkyResponse {
         current_retail?: unknown;
         formatted_current_price?: unknown;
       };
+      variation_hierarchy?: Array<{
+        tcin?: unknown;
+        availability?: Record<string, unknown>;
+      }>;
     };
   };
 }
@@ -35,7 +39,7 @@ const LEGACY_PRICE_PATTERNS = [
 export const targetParser: RetailerParser = {
   name: 'Target',
   domains: ['target.com'],
-  extract(html: string): ExtractionResult {
+  extract(html: string, url: string): ExtractionResult {
     const result: ExtractionResult = {
       title: null,
       description: null,
@@ -67,15 +71,32 @@ export const targetParser: RetailerParser = {
     );
     if (imgMatch) result.image = imgMatch[1];
 
+    // Brand — the related-links module names the product's brand.
+    const brandMatch = html.match(
+      /data-test=["']shopAllBrandLink["'][^>]*>[\s\S]*?<span[^>]*>([\s\S]*?)<\/span>/i
+    );
+    if (brandMatch) {
+      const brand = htmlToText(brandMatch[1])
+        .replace(/^shop all\s+/i, '')
+        .trim();
+      if (brand) result.brand = brand;
+    }
+
+    // Target's product ID is the TCIN in the URL (A-<tcin>), with the page
+    // value as a fallback for links that use a different URL shape.
+    const tcin = extractTcin(url) ?? extractTcinFromHtml(html);
+    if (tcin) result.sku = tcin;
+
     let conf = 0;
     if (result.title) conf += 25;
     if (result.price) conf += 35;
     if (result.image) conf += 20;
+    if (result.brand) conf += 10;
     result.confidence = conf;
     return result;
   },
 
-  async resolvePrice(html: string, url: string): Promise<PriceFallback | null> {
+  async resolveDetails(html: string, url: string): Promise<RetailerDetails | null> {
     const tcin = extractTcin(url);
     if (!tcin) return null;
 
@@ -110,7 +131,13 @@ export const targetParser: RetailerParser = {
         readApiPrice(price?.current_retail) ?? readApiPrice(price?.formatted_current_price);
       if (value === null) return null;
 
-      return { price: value, currency: 'USD', source: 'target-redsky', confidence: 35 };
+      return {
+        price: value,
+        currency: 'USD',
+        source: 'target-redsky',
+        confidence: 35,
+        ...readRedSkyAvailability(payload.data?.product, tcin),
+      };
     } catch {
       return null;
     } finally {
@@ -185,6 +212,42 @@ function readApiPrice(value: unknown): number | null {
 /** Only product URLs are eligible for the price fallback. */
 function extractTcin(url: string): string | null {
   return url.match(/\/A-(\d{5,})(?:[/?#]|$)/i)?.[1] ?? null;
+}
+
+function extractTcinFromHtml(html: string): string | null {
+  return html.match(/"tcin"\s*:\s*"(\d{5,})"/i)?.[1] ?? null;
+}
+
+function readRedSkyAvailability(
+  product: unknown,
+  tcin: string
+): { inStock: boolean | null; availability: string | null } {
+  if (!product || typeof product !== 'object') return { inStock: null, availability: null };
+
+  const hierarchy = (product as Record<string, unknown>).variation_hierarchy;
+  if (!Array.isArray(hierarchy)) return { inStock: null, availability: null };
+
+  const variations = hierarchy.filter(
+    (variation): variation is Record<string, unknown> =>
+      Boolean(variation) && typeof variation === 'object'
+  );
+  if (variations.length === 0) return { inStock: null, availability: null };
+
+  const selected = variations.find((variation) => String(variation.tcin) === tcin) ?? variations[0];
+  const availability = selected.availability;
+  if (!availability || typeof availability !== 'object') {
+    return { inStock: null, availability: null };
+  }
+
+  // A product is sold out only when Target's own sold-out flag says so. The
+  // individual channel flags can all be false while the item remains listed.
+  const soldOut = (availability as Record<string, unknown>).is_sold_out;
+  if (typeof soldOut !== 'boolean') return { inStock: null, availability: null };
+
+  return {
+    inStock: !soldOut,
+    availability: soldOut ? 'OutOfStock' : 'InStock',
+  };
 }
 
 function extractApiKey(html: string): string {

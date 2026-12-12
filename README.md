@@ -264,6 +264,17 @@ dashboard statistics and global search until restored.
   a 50,000-request daily safety cap across all accounts. Both limits reset at 00:00 UTC. Each
   accepted crawl counts, even if the page read fails. A failed page read returns HTTP 422 with a
   JSON error. The endpoint uses the shared crawler and a personal token.
+
+#### Crawl API status codes
+
+| Status | Meaning                                                                                                 |
+| ------ | ------------------------------------------------------------------------------------------------------- |
+| 400    | A POST body is missing or malformed, or the URL is too long or is not a public HTTP(S) URL.             |
+| 401    | The personal token is missing or invalid.                                                               |
+| 422    | Crawl4AI could not read the page, or extraction failed.                                                 |
+| 429    | The 5,000-request account limit or the 50,000-request shared daily cap is reached. Check `Retry-After`. |
+| 503    | Crawl4AI is not configured, or usage tracking is unavailable.                                           |
+
 - Crawl4AI reads a page; it does not search by product name. SerpAPI and Brave remain the search
   providers.
 - Webhooks send a JSON POST for **Product added**, **Target price reached** and **Back in stock**.

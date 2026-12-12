@@ -133,6 +133,23 @@ describe('POST /api/v1/crawl', () => {
     expect(response.headers.get('x-ratelimit-remaining')).toBe('4999');
   });
 
+  it('decodes HTML entities in the image and description', async () => {
+    runPipeline.mockResolvedValue({
+      ...EXTRACTION,
+      description: 'The 6.9&quot; display &amp; more',
+      image: 'https://target.scene7.com/is/image/Target/GUEST_1?wid=100&amp;hei=100',
+    });
+
+    const response = await POST(request('POST', { url: 'https://example.com/product' }));
+
+    expect(response.status).toBe(200);
+    const payload = await response.json();
+    expect(payload.data.description).toBe('The 6.9" display & more');
+    expect(payload.data.image).toBe(
+      'https://target.scene7.com/is/image/Target/GUEST_1?wid=100&hei=100'
+    );
+  });
+
   it('omits HTML when includeHtml is false', async () => {
     const response = await POST(
       request('POST', { url: 'https://example.com/product', includeHtml: false })

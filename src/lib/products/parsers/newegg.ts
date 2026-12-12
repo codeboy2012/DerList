@@ -55,12 +55,31 @@ export const neweggParser: RetailerParser = {
       html.match(/Item\s*#\s*:\s*(?:&nbsp;)?\s*([A-Z0-9-]+)/i);
     if (itemMatch) result.sku = itemMatch[1].trim();
 
+    // Stock — the embedded product JSON carries the selected item's state.
+    const stockMatch = result.sku
+      ? html.match(
+          new RegExp(
+            `"Item"\\s*:\\s*"${escapeRegExp(result.sku)}"[\\s\\S]{0,4000}?"Instock"\\s*:\\s*(true|false)`,
+            'i'
+          )
+        )
+      : null;
+    if (stockMatch) {
+      result.inStock = stockMatch[1].toLowerCase() === 'true';
+      result.availability = result.inStock ? 'InStock' : 'OutOfStock';
+    }
+
     let conf = 0;
     if (result.title) conf += 25;
     if (result.price) conf += 35;
     if (result.image) conf += 20;
     if (result.brand) conf += 10;
+    if (result.inStock !== null) conf += 5;
     result.confidence = conf;
     return result;
   },
 };
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

@@ -28,7 +28,7 @@
     <div class="content">
 
       <h2>Authentication</h2>
-      <p>All API requests must include a valid session cookie. Sessions are created via the login flow and use SHA-256 hashed tokens stored in the database.</p>
+      <p>App routes use a valid session cookie. Sessions are created via the login flow and use SHA-256 hashed tokens stored in the database. Public routes under <code>/api/v1/</code> use a personal token instead: create it in <strong>Settings → API &amp; webhooks</strong> and send it as <code>Authorization: Bearer &lt;personal token&gt;</code>.</p>
 
       <h2>Wishlists</h2>
 
@@ -116,6 +116,38 @@
   "url": "https://example.com/product"
 }</code></pre>
       <p><strong>Response:</strong> <code>200</code> — One draft for the normal ProductEditor review.</p>
+
+      <hr>
+
+      <h2>Crawl4AI</h2>
+
+      <h3>Crawl a Page</h3>
+      <table>
+        <tbody>
+          <tr><td><strong>Methods</strong></td><td><code>GET</code>, <code>POST</code></td></tr>
+          <tr><td><strong>Path</strong></td><td><code>/api/v1/crawl</code></td></tr>
+          <tr><td><strong>Auth</strong></td><td>Required — <code>Authorization: Bearer &lt;personal token&gt;</code></td></tr>
+          <tr><td><strong>Content-Type</strong></td><td><code>application/json</code> (POST only)</td></tr>
+        </tbody>
+      </table>
+      <pre><code>{
+  "url": "https://example.com/product"
+}</code></pre>
+      <p>Returns the page HTML and extracted product fields. <code>GET /api/v1/crawl?url=...</code> works too, and <code>GET /api/v1/crawl</code> returns today's usage. Each account gets 5,000 requests per UTC day; the shared crawler also has a 50,000-request daily safety cap across all accounts. Both limits reset at 00:00 UTC. Each accepted crawl counts, even if the page read fails. A failed page read returns HTTP 422 with a JSON error. The endpoint uses the shared crawler and a personal token.</p>
+
+      <h3>Status Codes</h3>
+      <table>
+        <thead>
+          <tr><th>Status</th><th>Meaning</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>400</code></td><td>A POST body is missing or malformed, or the URL is too long or is not a public HTTP(S) URL.</td></tr>
+          <tr><td><code>401</code></td><td>The personal token is missing or invalid.</td></tr>
+          <tr><td><code>422</code></td><td>Crawl4AI could not read the page, or extraction failed.</td></tr>
+          <tr><td><code>429</code></td><td>The 5,000-request account limit or the 50,000-request shared daily cap is reached. Check <code>Retry-After</code>.</td></tr>
+          <tr><td><code>503</code></td><td>Crawl4AI is not configured, or usage tracking is unavailable.</td></tr>
+        </tbody>
+      </table>
 
       <hr>
 

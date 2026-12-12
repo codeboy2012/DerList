@@ -23,6 +23,9 @@ const productHtml = `
     </div>
     <div id="product-content" style="display:none;">408.99</div>
     <h2 class="text-darkgray">Item#:&nbsp;<em>9SIBFJRK7T1631</em></h2>
+    <script>
+      {"ProductInfo":{"Item":"9SIBFJRK7T1631","Qty":11,"Instock":true,"Stock":1}}
+    </script>
     <img class="product-view-img-original" src="https://example.test/product.jpg" />
   </body>
 </html>
@@ -39,6 +42,27 @@ describe('Newegg parser', () => {
     expect(result.currency).toBe('USD');
     expect(result.sku).toBe('9SIBFJRK7T1631');
     expect(result.brand).toBe('SAMSUNG');
+    expect(result.inStock).toBe(true);
+    expect(result.availability).toBe('InStock');
+  });
+
+  it('marks an item out of stock when its embedded state is false', () => {
+    const html = productHtml.replace('"Instock":true', '"Instock":false');
+    const result = neweggParser.extract(html, 'https://www.newegg.com/p/N82E16820147861');
+
+    expect(result.inStock).toBe(false);
+    expect(result.availability).toBe('OutOfStock');
+  });
+
+  it('does not read another item’s stock state', () => {
+    const html = productHtml.replace(
+      '<script>\n      {"ProductInfo"',
+      '<script>{"OtherItem":{"Item":"DECOY-123","Instock":false}}</script>\n    <script>\n      {"ProductInfo"'
+    );
+    const result = neweggParser.extract(html, 'https://www.newegg.com/p/N82E16820147861');
+
+    expect(result.inStock).toBe(true);
+    expect(result.availability).toBe('InStock');
   });
 
   it('prefers the product-view brand over a page-level Visit link', () => {
