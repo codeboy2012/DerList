@@ -2,7 +2,7 @@
 # These releases fix the Dependabot critical and high alerts in this file.
 # cryptography has no Intel macOS wheel; scripts/local-crawler.sh builds
 # it against OpenSSL 3 on those hosts.
-crawl4ai==0.9.6
+crawl4ai==0.9.7
 cryptography==51.0.1
 pyopenssl==26.5.1
 fastapi
